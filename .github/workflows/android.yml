@@ -29,23 +29,13 @@ jobs:
 
       - name: Update Firebase Configuration
         run: |
-          if [ ! -f google-services.json ]; then
-            echo "google-services.json not found"
-            exit 1
-          fi
+          test -f google-services.json
           cp google-services.json source/app/google-services.json
 
-      - name: Fix Firestore Database ID
+      - name: Inspect Firestore Database ID
         run: |
-          FILE=$(find source -type f -name strings.xml | head -n 1)
-          if [ -z "$FILE" ]; then
-            echo "ERROR: strings.xml not found"
-            find source -type f -name '*.xml' | head -n 50
-            exit 1
-          fi
-          echo "Found: $FILE"
-          sed -i 's#<string name="firestore_database_id">[^<]*</string>#<string name="firestore_database_id">(default)</string>#' "$FILE"
-          grep 'firestore_database_id' "$FILE"
+          echo "Searching project for Firestore database ID..."
+          grep -Rni --include='*.xml' --include='*.kt' --include='*.java' --include='*.gradle' --include='*.kts' 'firestore_database_id\|ai-studio-android-socialba' source || true
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -82,10 +72,7 @@ jobs:
       - name: Print APK Certificate
         run: |
           APK=$(find source/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "APK not found"
-            exit 1
-          fi
+          test -n "$APK"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "$APK"
 
