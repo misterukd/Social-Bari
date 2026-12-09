@@ -33,24 +33,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Create debug keystore
-        run: |
-          keytool -genkeypair \
-            -v \
-            -keystore source/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
       - name: Build Android APK
         run: |
           cd source
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
+
+      - name: Print APK Certificate
+        run: |
+          APK=$(find source/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -58,9 +51,4 @@ jobs:
           name: Social-Bari-APK
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-                - name: Print APK Certificate
-        run: |
-          APK=$(find source/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" verify --print-certs "$APK"
+          
