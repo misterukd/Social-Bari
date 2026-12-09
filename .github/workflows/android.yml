@@ -33,8 +33,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-        
+      - name: Restore Debug Keystore
+        uses: actions/cache@v4
+        with:
+          path: source/debug.keystore
+          key: social-bari-debug-keystore-v1
+
       - name: Create debug keystore
+        if: ${{ !hashFiles('source/debug.keystore') }}
         run: |
           keytool -genkeypair \
             -v \
@@ -46,15 +52,6 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-
-            
-      - name: Save Debug Keystore
-        uses: actions/upload-artifact@v4
-        with:
-          name: Social-Bari-Keystore
-          path: source/debug.keystore
-        
-
 
       - name: Build Android APK
         run: |
