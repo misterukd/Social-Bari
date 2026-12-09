@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "386623891344",
+    "project_id": "social-bari",
+    "storage_bucket": "social-bari.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:386623891344:android:41aab1aa81bc0dd9193515",
+        "android_client_info": {
+          "package_name": "com.socialbari.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "386623891344-v15ep8edgnfp40odqqdi761nca94ot9i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.socialbari.app",
+            "certificate_hash": "7102f7dca634c00269c0bac2e24bbd2659d50b03"
+          }
+        },
+        {
+          "client_id": "386623891344-v5ilpq7890ulpig2u8ev798076b9ejn9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBxr35RcrrWMh2Grexc11j1iReecLeZLFU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "386623891344-v5ilpq7890ulpig2u8ev798076b9ejn9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
