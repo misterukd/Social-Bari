@@ -47,6 +47,14 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+            
+      - name: Save Debug Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Keystore
+          path: source/debug.keystore
+        
+
 
       - name: Build Android APK
         run: |
