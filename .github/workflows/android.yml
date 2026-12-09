@@ -27,11 +27,19 @@ jobs:
           test -f source/settings.gradle.kts
           test -f source/gradlew
 
-          
       - name: Update Firebase Configuration
         run: |
           cp google-services.json source/app/google-services.json
-          
+
+      - name: Fix Firestore Database ID
+        run: |
+          FILE=$(find source/app/src/main/res -path '*/values/strings.xml' -type f | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "strings.xml not found"
+            exit 1
+          fi
+          sed -i 's#<string name="firestore_database_id">.*</string>#<string name="firestore_database_id">(default)</string>#' "$FILE"
+          grep 'firestore_database_id' "$FILE"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -58,10 +66,6 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-
-                  - name: Fix Firestore Database ID
-        run: |
-          sed -i 's#<string name="firestore_database_id">.*</string>#<string name="firestore_database_id">(default)</string>#' source/app/src/main/res/values/strings.xml
 
       - name: Build Android APK
         run: |
