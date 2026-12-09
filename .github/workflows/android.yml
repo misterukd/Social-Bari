@@ -1,3 +1,4 @@
+
 name: Build Social Bari APK
 
 on:
@@ -14,7 +15,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract project ZIP
+      - name: Extract Android project
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
@@ -24,6 +25,7 @@ jobs:
           mkdir source
           unzip -q "$ZIP_FILE" -d source
           test -f source/settings.gradle.kts
+          test -f source/gradlew
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -31,17 +33,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
+      - name: Create debug keystore
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore source/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Build APK
-        run: gradle -p source --no-daemon assembleDebug
+      - name: Build Android APK
+        run: |
+          cd source
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Social-Bari-APK
           path: source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           
