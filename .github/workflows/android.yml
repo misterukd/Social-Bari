@@ -27,6 +27,12 @@ jobs:
           test -f source/settings.gradle.kts
           test -f source/gradlew
 
+          
+      - name: Update Firebase Configuration
+        run: |
+          cp google-services.json source/app/google-services.json
+          
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
