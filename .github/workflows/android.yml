@@ -18,24 +18,40 @@ jobs:
       - name: Extract Android project
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+
           if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP not found"
+            echo "ERROR: Project ZIP not found"
             exit 1
           fi
-          mkdir source
+
+          mkdir -p source
           unzip -q "$ZIP_FILE" -d source
+
           test -f source/settings.gradle.kts
           test -f source/gradlew
 
       - name: Update Firebase Configuration
         run: |
-          test -f google-services.json
           cp google-services.json source/app/google-services.json
 
-      - name: Inspect Firestore Database ID
+      - name: Fix Firestore Database ID
         run: |
-          echo "Searching project for Firestore database ID..."
-          grep -Rni --include='*.xml' --include='*.kt' --include='*.java' --include='*.gradle' --include='*.kts' 'firestore_database_id\|ai-studio-android-socialba' source || true
+          FILE="source/app/src/main/res/values/firebase_applet_config.xml"
+
+          if [ ! -f "$FILE" ]; then
+            echo "ERROR: Firebase config file not found"
+            exit 1
+          fi
+
+          if ! grep -q 'name="firestore_database_id"' "$FILE"; then
+            echo "ERROR: Firestore database ID not found"
+            exit 1
+          fi
+
+          sed -i 's#\(<string name="firestore_database_id"[^>]*>\)[^<]*\(</string>\)#\1(default)\2#' "$FILE"
+
+          echo "Verified Firestore Database ID:"
+          grep 'firestore_database_id' "$FILE"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -72,7 +88,6 @@ jobs:
       - name: Print APK Certificate
         run: |
           APK=$(find source/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
-          test -n "$APK"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "$APK"
 
