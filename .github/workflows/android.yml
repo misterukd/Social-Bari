@@ -59,6 +59,10 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+                  - name: Fix Firestore Database ID
+        run: |
+          sed -i 's#<string name="firestore_database_id">.*</string>#<string name="firestore_database_id">(default)</string>#' source/app/src/main/res/values/strings.xml
+
       - name: Build Android APK
         run: |
           cd source
