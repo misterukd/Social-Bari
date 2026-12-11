@@ -17,10 +17,11 @@ jobs:
 
       - name: Extract Android project
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+          ZIP_FILE="./Social-Bari-firebase-fixed.zip"
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Project ZIP not found"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Social-Bari-firebase-fixed.zip not found"
+            ls -la
             exit 1
           fi
 
@@ -32,6 +33,11 @@ jobs:
 
       - name: Update Firebase Configuration
         run: |
+          if [ ! -f google-services.json ]; then
+            echo "ERROR: google-services.json not found"
+            exit 1
+          fi
+
           cp google-services.json source/app/google-services.json
 
       - name: Fix Firestore Database ID
