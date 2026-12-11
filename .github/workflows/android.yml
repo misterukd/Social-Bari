@@ -17,10 +17,10 @@ jobs:
 
       - name: Extract Android project
         run: |
-          ZIP_FILE="./Social-Bari-firebase-fixed.zip"
+          ZIP_FILE="./Social-Bari-social-graph-fixed.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Social-Bari-firebase-fixed.zip not found"
+            echo "ERROR: Corrected project ZIP not found"
             ls -la
             exit 1
           fi
@@ -28,17 +28,29 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
-          test -f source/settings.gradle.kts
-          test -f source/gradlew
-
-      - name: Update Firebase Configuration
-        run: |
-          if [ ! -f google-services.json ]; then
-            echo "ERROR: google-services.json not found"
+          if [ ! -f source/settings.gradle.kts ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            find source -maxdepth 3 -type f | head -50
             exit 1
           fi
 
-          cp google-services.json source/app/google-services.json
+          if [ ! -f source/gradlew ]; then
+            echo "ERROR: gradlew not found"
+            exit 1
+          fi
+
+          echo "Project extracted successfully"
+
+      - name: Update Firebase Configuration
+        run: |
+          if [ -f google-services.json ]; then
+            cp google-services.json source/app/google-services.json
+          elif [ -f source/app/google-services.json ]; then
+            echo "Using google-services.json from project ZIP"
+          else
+            echo "ERROR: google-services.json not found"
+            exit 1
+          fi
 
       - name: Fix Firestore Database ID
         run: |
@@ -56,7 +68,7 @@ jobs:
 
           sed -i 's#\(<string name="firestore_database_id"[^>]*>\)[^<]*\(</string>\)#\1(default)\2#' "$FILE"
 
-          echo "Verified Firestore Database ID:"
+          echo "Firestore Database ID:"
           grep 'firestore_database_id' "$FILE"
 
       - name: Setup Java
@@ -64,6 +76,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Restore Debug Keystore
         uses: actions/cache@v4
@@ -72,18 +85,19 @@ jobs:
           key: social-bari-debug-keystore-v1
 
       - name: Create debug keystore
-        if: ${{ !hashFiles('source/debug.keystore') }}
         run: |
-          keytool -genkeypair \
-            -v \
-            -keystore source/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f source/debug.keystore ]; then
+            keytool -genkeypair \
+              -v \
+              -keystore source/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Android APK
         run: |
@@ -91,9 +105,17 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Print APK Certificate
+      - name: Verify APK
         run: |
           APK=$(find source/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not generated"
+            exit 1
+          fi
+
+          echo "APK generated: $APK"
+
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "$APK"
 
