@@ -58,6 +58,12 @@ jobs:
             exit 1
           fi
 
+          # Apply one shared premium Royal Blue + Gold palette used by every Material 3 screen.
+          COLOR_FILE="$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
+          sed -i 's/0xFF1457C5/0xFF0B55D9/g; s/0xFF0A347E/0xFF082B72/g; s/0xFF8AB8FF/0xFF8BB9FF/g; s/0xFFE5EEFF/0xFFE7EFFF/g; s/0xFFC58A12/0xFFD6A21D/g; s/0xFFFFD978/0xFFFFE08A/g; s/0xFFFFF3D1/0xFFFFF5D8/g; s/0xFF315FA8/0xFF2359B5/g; s/0xFFF4F7FD/0xFFF3F6FF/g; s/0xFFEAF0FA/0xFFEAF0FC/g' "$COLOR_FILE"
+          # Keep story background choices within the same brand palette (remove unrelated magenta/green/orange).
+          sed -i 's/listOf("#1457C5", "#D946EF", "#059669", "#EA580C")/listOf("#0B55D9", "#082B72", "#D6A21D", "#FFE08A")/' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          sed -i 's/mutableStateOf("#1457C5")/mutableStateOf("#0B55D9")/g; s/"#1457C5"/"#0B55D9"/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           # Apply the verified Blue-Gold theme overrides to the extracted source.
           sed -i 's/Color(0xFF061B72)/Color(0xFF0A347E)/; s/Color(0xFF075BEB)/Color(0xFF1457C5)/; s/Color(0xFF00134F)/Color(0xFFC58A12)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
           sed -i 's/#1877F2/#1457C5/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
