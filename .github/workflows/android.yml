@@ -68,8 +68,8 @@ jobs:
           sed -i 's/mutableStateOf("#1457C5")/mutableStateOf("#0A3478")/g; s/"#1457C5"/"#0A3478"/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           # Apply the verified Blue-Gold theme overrides to the extracted source.
           sed -i 's/Color(0xFF061B72)/Color(0xFF061D4A)/; s/Color(0xFF075BEB)/Color(0xFF0A3478)/; s/Color(0xFF00134F)/Color(0xFFC89B2C)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
-          sed -i 's/#1877F2/#1457C5/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
-          sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0A347E)/; s/Color(0xFFFF8F6B)/Color(0xFF1457C5)/; s/Color(0xFF007B83)/Color(0xFF1457C5)/; s/Color(0xFF17A589)/Color(0xFF91B7F2)/; s/Color(0xFF3949AB)/Color(0xFF0A347E)/; s/Color(0xFF5E35B1)/Color(0xFFC58A12)/; s/Color(0xFFD97706)/Color(0xFFC58A12)/; s/Color(0xFFF59E0B)/Color(0xFFF4D77D)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
+          sed -i 's/#1877F2/#0A3478/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          sed -i 's/Color(0xFFFF6B4A)/Color(0xFF061D4A)/; s/Color(0xFFFF8F6B)/Color(0xFF0A3478)/; s/Color(0xFF007B83)/Color(0xFF0A3478)/; s/Color(0xFF17A589)/Color(0xFF91B7F2)/; s/Color(0xFF3949AB)/Color(0xFF061D4A)/; s/Color(0xFF5E35B1)/Color(0xFFC89B2C)/; s/Color(0xFFD97706)/Color(0xFFC89B2C)/; s/Color(0xFFF59E0B)/Color(0xFFF4D77D)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
           # Apply Blue-Gold styling to phone navigation and story composer.
           MAIN_FILE="$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
           echo "Story palette patch step reached"
@@ -110,9 +110,9 @@ jobs:
           stories = root / "app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           t = stories.read_text()
           t = t.replace('var bgHex by remember { mutableStateOf("#1457C5") }',
-                        'var bgHex by remember { mutableStateOf("#0B55D9") }')
+                        'var bgHex by remember { mutableStateOf("#0A3478") }')
           t = t.replace('listOf("#1457C5", "#D946EF", "#059669", "#EA580C")',
-                        'listOf("#0B55D9", "#082B72", "#D6A21D", "#FFE08A")')
+                        'listOf("#0A3478", "#061D4A", "#C89B2C", "#F4D77D")')
           stories.write_text(t)
           PY
           echo "Navigation color patch step reached"
