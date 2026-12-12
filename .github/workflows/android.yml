@@ -63,6 +63,19 @@ jobs:
           sed -i 's/#1877F2/#1457C5/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0A347E)/; s/Color(0xFFFF8F6B)/Color(0xFF1457C5)/; s/Color(0xFF007B83)/Color(0xFF1457C5)/; s/Color(0xFF17A589)/Color(0xFF8AB8FF)/; s/Color(0xFF3949AB)/Color(0xFF0A347E)/; s/Color(0xFF5E35B1)/Color(0xFFC58A12)/; s/Color(0xFFD97706)/Color(0xFFC58A12)/; s/Color(0xFFF59E0B)/Color(0xFFFFD978)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
 
+      - name: Archive complete Android source for full theme audit
+        run: |
+          cd source
+          zip -qr ../Social-Bari-Full-Android-Source.zip socialbari_work
+          cd ..
+
+      - name: Upload complete Android source for theme audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Full-Android-Source
+          path: Social-Bari-Full-Android-Source.zip
+          if-no-files-found: error
+
       - name: Package extracted source for code review
         run: |
           mkdir -p .diagnostics/source
