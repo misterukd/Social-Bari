@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,6 +17,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Extract Android project
         run: |
@@ -30,7 +46,7 @@ jobs:
 
           if [ ! -f source/settings.gradle.kts ]; then
             echo "ERROR: settings.gradle.kts not found"
-            find source -maxdepth 3 -type f | head -50
+            find source -maxdepth 4 -type f | head -50
             exit 1
           fi
 
@@ -46,7 +62,7 @@ jobs:
           if [ -f google-services.json ]; then
             cp google-services.json source/app/google-services.json
           elif [ -f source/app/google-services.json ]; then
-            echo "Using google-services.json from project ZIP"
+            echo "Using Firebase configuration from ZIP"
           else
             echo "ERROR: google-services.json not found"
             exit 1
@@ -70,13 +86,6 @@ jobs:
 
           echo "Firestore Database ID:"
           grep 'firestore_database_id' "$FILE"
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
 
       - name: Restore Debug Keystore
         uses: actions/cache@v4
@@ -117,6 +126,12 @@ jobs:
           echo "APK generated: $APK"
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found"
+            exit 1
+          fi
+
           "$APKSIGNER" verify --print-certs "$APK"
 
       - name: Upload APK
