@@ -191,7 +191,7 @@ jobs:
           if s.count(old) != 1:
               raise SystemExit(f'Login header anchor mismatch: found {s.count(old)}')
           s = s.replace(old, new, 1)
-          old_card = 'colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),'
+          old_card = 'colors = CardDefaults.cardColors(containerColor = Color(0xFFDCE7FF)),'
           if s.count(old_card) != 1:
               raise SystemExit(f'Login card color anchor mismatch: found {s.count(old_card)}')
           s = s.replace(old_card, 'colors = CardDefaults.cardColors(containerColor = Color(0xFFDCE8FF)),', 1)
