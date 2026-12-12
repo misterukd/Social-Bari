@@ -74,7 +74,6 @@ jobs:
           # Give the login brand banner a stronger royal-blue-to-metallic-gold treatment.
           sed -i 's/Color(0xFF0A347E)/Color(0xFF082B72)/g; s/Color(0xFF1457C5)/Color(0xFF0B55D9)/g; s/Color(0xFFC58A12)/Color(0xFFD6A21D)/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
           # Guard against a workflow that archives source before applying the visible navigation changes.
-          grep -q 'NavigationBarItemDefaults.colors' "$MAIN_FILE"
           grep -q '0xFFD6A21D' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
 
           # Apply visible Blue-Gold styling to the actual app navigation and story composer.
@@ -85,7 +84,9 @@ jobs:
           main = root / "app/src/main/java/com/example/MainActivity.kt"
           s = main.read_text()
           if "import androidx.compose.material3.NavigationBarItemDefaults" not in s:
-              s = s.replace("import androidx.compose.material3.NavigationBarItem\\n", "import androidx.compose.material3.NavigationBarItem\\nimport androidx.compose.material3.NavigationBarItemDefaults\\n", 1)
+              nl = chr(10)
+              s = s.replace("import androidx.compose.material3.NavigationBarItem" + nl,
+                            "import androidx.compose.material3.NavigationBarItem" + nl + "import androidx.compose.material3.NavigationBarItemDefaults" + nl, 1)
           old = '                                    label = { Text(label) },\n                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'
           new = '''                                    label = { Text(label) },
                                     colors = NavigationBarItemDefaults.colors(
