@@ -58,21 +58,23 @@ jobs:
             exit 1
           fi
 
+          # Make the new install use the branded light palette by default; explicit saved user choices remain respected.
+          sed -i 's/val themeMode: ThemeMode = ThemeMode.SYSTEM/val themeMode: ThemeMode = ThemeMode.LIGHT/; s/?: ThemeMode.SYSTEM/?: ThemeMode.LIGHT/' "$PROJECT_DIR/app/src/main/java/com/example/data/preferences/UserPreferencesRepository.kt"
           # Apply one shared premium Royal Blue + Gold palette used by every Material 3 screen.
           COLOR_FILE="$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
-          sed -i 's/0xFF1457C5/0xFF0B55D9/g; s/0xFF0A347E/0xFF082B72/g; s/0xFF8AB8FF/0xFF8BB9FF/g; s/0xFFE5EEFF/0xFFE7EFFF/g; s/0xFFC58A12/0xFFD6A21D/g; s/0xFFFFD978/0xFFFFE08A/g; s/0xFFFFF3D1/0xFFFFF5D8/g; s/0xFF315FA8/0xFF2359B5/g; s/0xFFF4F7FD/0xFFF3F6FF/g; s/0xFFEAF0FA/0xFFEAF0FC/g' "$COLOR_FILE"
+          sed -i 's/0xFF1457C5/0xFF0A3478/g; s/0xFF0A347E/0xFF061D4A/g; s/0xFF8AB8FF/0xFF91B7F2/g; s/0xFFE5EEFF/0xFFDFE9FA/g; s/0xFFC58A12/0xFFC89B2C/g; s/0xFFFFD978/0xFFF4D77D/g; s/0xFFFFF3D1/0xFFFFF3CF/g; s/0xFF315FA8/0xFF275A9A/g; s/0xFFF4F7FD/0xFFF1F5FC/g; s/0xFFEAF0FA/0xFFE8EEF8/g' "$COLOR_FILE"
           # Keep story background choices within the same brand palette (remove unrelated magenta/green/orange).
-          sed -i 's/listOf("#1457C5", "#D946EF", "#059669", "#EA580C")/listOf("#0B55D9", "#082B72", "#D6A21D", "#FFE08A")/' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
-          sed -i 's/mutableStateOf("#1457C5")/mutableStateOf("#0B55D9")/g; s/"#1457C5"/"#0B55D9"/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          sed -i 's/listOf("#1457C5", "#D946EF", "#059669", "#EA580C")/listOf("#0A3478", "#061D4A", "#C89B2C", "#F4D77D")/' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          sed -i 's/mutableStateOf("#1457C5")/mutableStateOf("#0A3478")/g; s/"#1457C5"/"#0A3478"/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           # Apply the verified Blue-Gold theme overrides to the extracted source.
-          sed -i 's/Color(0xFF061B72)/Color(0xFF0A347E)/; s/Color(0xFF075BEB)/Color(0xFF1457C5)/; s/Color(0xFF00134F)/Color(0xFFC58A12)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          sed -i 's/Color(0xFF061B72)/Color(0xFF061D4A)/; s/Color(0xFF075BEB)/Color(0xFF0A3478)/; s/Color(0xFF00134F)/Color(0xFFC89B2C)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
           sed -i 's/#1877F2/#1457C5/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
-          sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0A347E)/; s/Color(0xFFFF8F6B)/Color(0xFF1457C5)/; s/Color(0xFF007B83)/Color(0xFF1457C5)/; s/Color(0xFF17A589)/Color(0xFF8AB8FF)/; s/Color(0xFF3949AB)/Color(0xFF0A347E)/; s/Color(0xFF5E35B1)/Color(0xFFC58A12)/; s/Color(0xFFD97706)/Color(0xFFC58A12)/; s/Color(0xFFF59E0B)/Color(0xFFFFD978)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
+          sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0A347E)/; s/Color(0xFFFF8F6B)/Color(0xFF1457C5)/; s/Color(0xFF007B83)/Color(0xFF1457C5)/; s/Color(0xFF17A589)/Color(0xFF91B7F2)/; s/Color(0xFF3949AB)/Color(0xFF0A347E)/; s/Color(0xFF5E35B1)/Color(0xFFC58A12)/; s/Color(0xFFD97706)/Color(0xFFC58A12)/; s/Color(0xFFF59E0B)/Color(0xFFF4D77D)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
           # Apply Blue-Gold styling to phone navigation and story composer.
           MAIN_FILE="$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
           echo "Story palette patch step reached"
           # Give the login brand banner a stronger royal-blue-to-metallic-gold treatment.
-          sed -i 's/Color(0xFF0A347E)/Color(0xFF082B72)/g; s/Color(0xFF1457C5)/Color(0xFF0B55D9)/g; s/Color(0xFFC58A12)/Color(0xFFD6A21D)/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          sed -i 's/Color(0xFF0A347E)/Color(0xFF061D4A)/g; s/Color(0xFF1457C5)/Color(0xFF0A3478)/g; s/Color(0xFFC58A12)/Color(0xFFC89B2C)/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
           # Guard against a workflow that archives source before applying the visible navigation changes.
           echo "Brand palette patch step reached"
           # Apply visible Blue-Gold styling to the actual app navigation and story composer.
