@@ -71,7 +71,36 @@ jobs:
           # Apply visible selected-state styling to both phone navigation and tablet rail.
           MAIN_FILE="$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
           sed -i '/import androidx.compose.material3.NavigationBarItem/a import androidx.compose.material3.NavigationBarItemDefaults' "$MAIN_FILE"
-          sed -i 's/label = { Text(label) },/label = { Text(label) },\n                            colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer, selectedTextColor = MaterialTheme.colorScheme.secondary, indicatorColor = MaterialTheme.colorScheme.secondaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),/' "$MAIN_FILE"
+          python3 - "$MAIN_FILE" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = """                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab.route) },
+                                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("nav_bar_${tab.route}")
+                                )"""
+          new = """                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab.route) },
+                                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },
+                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.secondary,
+                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag("nav_bar_${tab.route}")
+                                )"""
+          if old not in s:
+              raise SystemExit("Expected NavigationBarItem block not found; refusing unsafe patch")
+          p.write_text(s.replace(old, new, 1))
+          PY
           # Give the login brand banner a stronger royal-blue-to-metallic-gold treatment.
           sed -i 's/Color(0xFF0A347E)/Color(0xFF082B72)/g; s/Color(0xFF1457C5)/Color(0xFF0B55D9)/g; s/Color(0xFFC58A12)/Color(0xFFD6A21D)/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
           # Guard against a workflow that archives source before applying the visible navigation changes.
