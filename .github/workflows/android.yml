@@ -82,7 +82,7 @@ jobs:
               elif stripped.startswith("val LightSurfaceVariant = Color("):
                   color_lines[index] = line[:len(line) - len(line.lstrip())] + "val LightSurfaceVariant = Color(0xFFDCE7FF)"
                   variant_count += 1
-          color = "\\n".join(color_lines) + "\\n"
+          color = "\n".join(color_lines) + "\n"
           theme = theme.replace('surfaceContainerLowest = Color.White', 'surfaceContainerLowest = Color(0xFFE3EBFF)')
           theme = theme.replace('surfaceContainerLow = Color(0xFFF9FAFC)', 'surfaceContainerLow = Color(0xFFEDF2FF)')
           theme = theme.replace('surfaceContainerHigh = Color(0xFFF0F4FA)', 'surfaceContainerHigh = Color(0xFFDCE7FF)')
