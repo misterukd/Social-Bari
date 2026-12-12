@@ -144,7 +144,7 @@ jobs:
               "import org.robolectric.annotation.Config",
               "",
               "@RunWith(RobolectricTestRunner::class)",
-              "@Config(sdk = [36])",
+              "@Config(sdk = [35])",
               "class PremiumThemeVerificationTest {",
               "    @get:Rule",
               "    val composeRule = createComposeRule()",
@@ -236,6 +236,8 @@ jobs:
         run: |
           cd source/socialbari_work
           chmod +x gradlew
+          # Robolectric currently supports API 35; normalize the starter test that requests API 36.
+          sed -i 's/sdk = \\[36\\]/sdk = [35]/g' app/src/test/java/com/example/*.kt
           ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build Android APK
