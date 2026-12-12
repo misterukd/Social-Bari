@@ -42,6 +42,76 @@ jobs:
           # Always install the current Firebase OAuth configuration.
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
 
+          # Fix Messenger send reliability: persist the message first, then update the conversation preview separately.
+          # This prevents a denied preview update from rolling back an otherwise valid message write.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/data/repository/MessengerRepository.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          method = s.index("suspend fun sendMessage(")
+          start = s.index('            val msgRef = db.collection("messages").document()', method)
+          end_marker = '            batch.commit().await()'
+          end = s.index(end_marker, start) + len(end_marker)
+          replacement = """            val msgRef = db.collection("messages").document()
+                      val convRef = db.collection("conversations").document(conversation.id)
+                      val safeSenderName = sender.fullName.trim()
+                          .ifBlank { auth.currentUser?.displayName?.trim().orEmpty().ifBlank { "User" } }
+                          .take(60)
+                      val msgPayload = buildMap<String, Any> {
+                          put("conversationId", conversation.id)
+                          put("participantIds", conversation.participantIds)
+                          put("senderId", uid)
+                          put("senderName", safeSenderName)
+                          cleanText?.let { put("text", it) }
+                          mediaUrl?.take(500)?.let { put("mediaUrl", it) }
+                          put("mediaType", mediaType)
+                          replyTo?.id?.take(128)?.let { put("replyToMessageId", it) }
+                          replyTo?.let {
+                              val prev = (it.text ?: it.mediaType).take(200)
+                              put("replyPreview", "${it.senderName}: $prev".take(200))
+                          }
+                          put("deliveredToIds", listOf(uid))
+                          put("readByIds", listOf(uid))
+                          put("edited", false)
+                          put("deleted", false)
+                          put("createdAt", FieldValue.serverTimestamp())
+                          put("updatedAt", FieldValue.serverTimestamp())
+                      }
+
+                      // Commit the message independently so a conversation-summary rule failure
+                      // cannot roll back the actual message.
+                      msgRef.set(msgPayload).await()
+
+                      val unreadOthers = conversation.participantIds.filter { it != uid }
+                      try {
+                          convRef.update(
+                              mapOf(
+                                  "lastMessageText" to summary.take(500),
+                                  "lastMessageSenderId" to uid,
+                                  "lastMessageAt" to FieldValue.serverTimestamp(),
+                                  "typingUserIds" to FieldValue.arrayRemove(uid),
+                                  "unreadUserIds" to unreadOthers,
+                                  "updatedAt" to FieldValue.serverTimestamp()
+                              )
+                          ).await()
+                      } catch (summaryError: CancellationException) {
+                          throw summaryError
+                      } catch (summaryError: Exception) {
+                          // Message is already safely stored. Log the exact denied document path.
+                          handleFirestoreError(
+                              summaryError,
+                              OperationType.UPDATE,
+                              "conversations/${conversation.id}"
+                          )
+                      }"""
+          s = s[:start] + replacement + s[end:]
+          if 'msgRef.set(msgPayload).await()' not in s or 'conversations/${conversation.id}' not in s:
+              raise SystemExit("Messenger send patch verification failed")
+          p.write_text(s)
+          print("Messenger patch verified: message write is independent; summary errors identify conversations path.")
+          PY
+
           if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
             echo "ERROR: settings.gradle.kts not found"
             find source -maxdepth 4 -name settings.gradle.kts
