@@ -23,13 +23,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Check Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          if [ -z "$ANDROID_HOME" ]; then
+            echo "ERROR: Android SDK not found"
+            exit 1
+          fi
+          ls "$ANDROID_HOME"
 
       - name: Extract Android project
         run: |
@@ -84,7 +86,6 @@ jobs:
 
           sed -i 's#\(<string name="firestore_database_id"[^>]*>\)[^<]*\(</string>\)#\1(default)\2#' "$FILE"
 
-          echo "Firestore Database ID:"
           grep 'firestore_database_id' "$FILE"
 
       - name: Restore Debug Keystore
@@ -93,7 +94,7 @@ jobs:
           path: source/debug.keystore
           key: social-bari-debug-keystore-v1
 
-      - name: Create debug keystore
+      - name: Create Debug Keystore
         run: |
           if [ ! -f source/debug.keystore ]; then
             keytool -genkeypair \
