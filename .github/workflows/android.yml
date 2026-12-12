@@ -1,5 +1,5 @@
 
-name: Build Social Bari APK
+name: Build Social Bari Premium APK
 
 on:
   workflow_dispatch:
@@ -37,58 +37,51 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
-          if [ ! -f source/settings.gradle.kts ]; then
+          test -f source/settings.gradle.kts || {
             echo "ERROR: settings.gradle.kts not found"
             exit 1
-          fi
+          }
 
-          if [ ! -f source/gradlew ]; then
+          test -f source/gradlew || {
             echo "ERROR: gradlew not found"
             exit 1
-          fi
+          }
 
-          if [ ! -f source/app/google-services.json ]; then
-            echo "ERROR: Firebase configuration missing"
+          test -f source/app/build.gradle.kts || {
+            echo "ERROR: app/build.gradle.kts not found"
             exit 1
-          fi
+          }
 
           echo "Android project extracted successfully"
 
-      - name: Setup Android SDK Packages
+      - name: Check Firebase Configuration
         run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
-            -type f -name sdkmanager | sort -V | tail -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
+          if [ ! -f source/app/google-services.json ]; then
+            echo "ERROR: google-services.json not found"
             exit 1
           fi
 
-          yes | "$SDKMANAGER" --licenses || true
+          echo "Firebase configuration found"
 
-          "$SDKMANAGER" --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
-
-      - name: Update Firebase Configuration
+      - name: Create Debug Keystore
         run: |
-          if [ -f google-services.json ]; then
-            cp google-services.json source/app/google-services.json
-          fi
+          keytool -genkeypair \
+            -v \
+            -keystore source/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
-          test -f source/app/google-services.json
-
-      - name: Check Firestore Database ID
-        run: |
-          FILE="source/app/src/main/res/values/firebase_applet_config.xml"
-
-          if [ ! -f "$FILE" ]; then
-            echo "ERROR: Firebase config XML not found"
+          if [ ! -f source/debug.keystore ]; then
+            echo "ERROR: Debug keystore creation failed"
             exit 1
           fi
 
-          grep 'firestore_database_id' "$FILE"
+          echo "Debug keystore created successfully"
 
       - name: Build Android APK
         run: |
@@ -106,7 +99,7 @@ jobs:
             exit 1
           fi
 
-          echo "APK generated: $APK"
+          echo "APK generated successfully: $APK"
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" \
             -name apksigner | sort -V | tail -n 1)
@@ -121,7 +114,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Social-Bari-APK
+          name: Social-Bari-Premium-APK
           path: source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
