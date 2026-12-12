@@ -107,6 +107,43 @@ jobs:
           grep -q 'NavigationBarItemDefaults.colors' "$MAIN_FILE"
           grep -q '0xFFD6A21D' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
 
+          # Apply visible Blue-Gold styling to the actual app navigation and story composer.
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          main = root / "app/src/main/java/com/example/MainActivity.kt"
+          s = main.read_text()
+          old = '                                    label = { Text(label) },\n                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'
+          new = '''                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.secondary,
+                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'''
+          if old not in s:
+              raise SystemExit("Navigation bar item anchor missing; refusing to build with partial theme")
+          s = s.replace(old, new, 1)
+          s = s.replace(
+              'containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars',
+              'containerColor = MaterialTheme.colorScheme.primaryContainer,\n                            windowInsets = WindowInsets.navigationBars',
+              1
+          )
+          main.write_text(s)
+          stories = root / "app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          t = stories.read_text()
+          t = t.replace('var bgHex by remember { mutableStateOf("#1457C5") }',
+                        'var bgHex by remember { mutableStateOf("#0B55D9") }')
+          t = t.replace('listOf("#1457C5", "#D946EF", "#059669", "#EA580C")',
+                        'listOf("#0B55D9", "#082B72", "#D6A21D", "#FFE08A")')
+          stories.write_text(t)
+          PY
+          grep -q 'NavigationBarItemDefaults.colors' "$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
+          grep -q 'listOf("#0B55D9", "#082B72", "#D6A21D", "#FFE08A")' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+
 
       - name: Archive complete Android source for full theme audit
         run: |
