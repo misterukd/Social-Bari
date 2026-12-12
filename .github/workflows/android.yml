@@ -116,17 +116,15 @@ jobs:
           stories.write_text(t)
           # Normalize the entire story background palette. Earlier first-item substitution
           # prevented the old whole-list replacement from matching.
-          import re
           story_text = stories.read_text()
-          story_text, count = re.subn(
-              r'val palette = listOf\([^\n]*\)',
-              'val palette = listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")',
-              story_text,
-              count=1
-          )
-          if count != 1:
-              raise SystemExit("Story palette declaration not found; refusing partial theme build")
-          stories.write_text(story_text)
+          lines = story_text.splitlines()
+          matches = [i for i, line in enumerate(lines) if "val palette = listOf(" in line]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one story palette declaration, found {len(matches)}")
+          idx = matches[0]
+          indent = lines[idx][:len(lines[idx]) - len(lines[idx].lstrip())]
+          lines[idx] = indent + 'val palette = listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")'
+          stories.write_text("\n".join(lines) + "\n")
           PY
           echo "Navigation color patch step reached"
           echo "Story color patch step completed"
