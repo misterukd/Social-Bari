@@ -37,26 +37,29 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
-          test -f source/settings.gradle.kts || {
-            echo "ERROR: settings.gradle.kts not found"
-            exit 1
-          }
+          PROJECT_DIR="source/socialbari_work"
 
-          test -f source/gradlew || {
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            find source -maxdepth 4 -name settings.gradle.kts
+            exit 1
+          fi
+
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
             echo "ERROR: gradlew not found"
             exit 1
-          }
+          fi
 
-          test -f source/app/build.gradle.kts || {
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
             echo "ERROR: app/build.gradle.kts not found"
             exit 1
-          }
+          fi
 
           echo "Android project extracted successfully"
 
       - name: Check Firebase Configuration
         run: |
-          if [ ! -f source/app/google-services.json ]; then
+          if [ ! -f source/socialbari_work/app/google-services.json ]; then
             echo "ERROR: google-services.json not found"
             exit 1
           fi
@@ -67,7 +70,7 @@ jobs:
         run: |
           keytool -genkeypair \
             -v \
-            -keystore source/debug.keystore \
+            -keystore source/socialbari_work/debug.keystore \
             -storepass android \
             -alias androiddebugkey \
             -keypass android \
@@ -76,17 +79,17 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-          test -f source/debug.keystore
+          test -f source/socialbari_work/debug.keystore
 
       - name: Build Android APK
         run: |
-          cd source
+          cd source/socialbari_work
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
       - name: Verify APK
         run: |
-          APK=$(find source/app/build/outputs/apk/debug \
+          APK=$(find source/socialbari_work/app/build/outputs/apk/debug \
             -name '*.apk' | head -n 1)
 
           if [ -z "$APK" ]; then
@@ -110,6 +113,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Social-Bari-Premium-APK
-          path: source/app/build/outputs/apk/debug/*.apk
+          path: source/socialbari_work/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
