@@ -71,9 +71,18 @@ jobs:
           color_path, theme_path = map(Path, sys.argv[1:])
           color = color_path.read_text()
           theme = theme_path.read_text()
-          import re
-          color, surface_count = re.subn(r'val LightSurface = Color\\(0x[0-9A-Fa-f]+\\)', 'val LightSurface = Color(0xFFEAF0FF)', color)
-          color, variant_count = re.subn(r'val LightSurfaceVariant = Color\\(0x[0-9A-Fa-f]+\\)', 'val LightSurfaceVariant = Color(0xFFDCE7FF)', color)
+          color_lines = color.splitlines()
+          surface_count = 0
+          variant_count = 0
+          for index, line in enumerate(color_lines):
+              stripped = line.strip()
+              if stripped.startswith("val LightSurface = Color("):
+                  color_lines[index] = line[:len(line) - len(line.lstrip())] + "val LightSurface = Color(0xFFEAF0FF)"
+                  surface_count += 1
+              elif stripped.startswith("val LightSurfaceVariant = Color("):
+                  color_lines[index] = line[:len(line) - len(line.lstrip())] + "val LightSurfaceVariant = Color(0xFFDCE7FF)"
+                  variant_count += 1
+          color = "\\n".join(color_lines) + "\\n"
           theme = theme.replace('surfaceContainerLowest = Color.White', 'surfaceContainerLowest = Color(0xFFE3EBFF)')
           theme = theme.replace('surfaceContainerLow = Color(0xFFF9FAFC)', 'surfaceContainerLow = Color(0xFFEDF2FF)')
           theme = theme.replace('surfaceContainerHigh = Color(0xFFF0F4FA)', 'surfaceContainerHigh = Color(0xFFDCE7FF)')
