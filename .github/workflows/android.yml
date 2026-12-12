@@ -26,10 +26,10 @@ jobs:
 
       - name: Extract Android Project
         run: |
-          ZIP_FILE="./Social-Bari-Premium-Updated.zip"
+          ZIP_FILE="./Social-Bari-Premium-Completee.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Updated ZIP not found"
+            echo "ERROR: ZIP file not found"
             ls -la
             exit 1
           fi
@@ -76,12 +76,7 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-          if [ ! -f source/debug.keystore ]; then
-            echo "ERROR: Debug keystore creation failed"
-            exit 1
-          fi
-
-          echo "Debug keystore created successfully"
+          test -f source/debug.keystore
 
       - name: Build Android APK
         run: |
