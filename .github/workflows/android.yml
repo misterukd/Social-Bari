@@ -39,6 +39,9 @@ jobs:
 
           PROJECT_DIR="source/socialbari_work"
 
+          # Always install the current Firebase OAuth configuration.
+          cp google-services.json "$PROJECT_DIR/app/google-services.json"
+
           if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
             echo "ERROR: settings.gradle.kts not found"
             find source -maxdepth 4 -name settings.gradle.kts
@@ -89,20 +92,23 @@ jobs:
 
           echo "Firebase configuration found"
 
-      - name: Create Debug Keystore
+      - name: Restore permanent Debug Keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          keytool -genkeypair \
-            -v \
-            -keystore source/socialbari_work/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
-          test -f source/socialbari_work/debug.keystore
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_DEBUG_KEYSTORE_BASE64 repository secret is missing."
+            exit 1
+          fi
+          echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > source/socialbari_work/debug.keystore
+          test -s source/socialbari_work/debug.keystore
+          ACTUAL_SHA1=$(keytool -list -v -keystore source/socialbari_work/debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/{print $2}' | tr -d ':')
+          EXPECTED_SHA1="21E2259F97CA87FC03C1CF52E7E59B9C15CFB978"
+          if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "ERROR: Permanent keystore SHA-1 mismatch: $ACTUAL_SHA1"
+            exit 1
+          fi
+          echo "Permanent signing key verified: $ACTUAL_SHA1"
 
       - name: Build Android APK
         run: |
