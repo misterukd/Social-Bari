@@ -124,49 +124,50 @@ jobs:
           idx = matches[0]
           indent = lines[idx][:len(lines[idx]) - len(lines[idx].lstrip())]
           lines[idx] = indent + 'val palette = listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")'
-          stories.write_text("\\n".join(lines) + "\\n")
+          stories.write_text("\n".join(lines) + "\n")
           # Add an executable Compose theme assertion so a successful APK build alone is not treated as proof.
           test_dir = root / "app/src/test/java/com/example"
           test_dir.mkdir(parents=True, exist_ok=True)
-          test_source = r'''package com.example
-
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.junit4.createComposeRule
-import com.example.core.designsystem.SocialBariTheme
-import com.example.data.preferences.ThemeMode
-import org.junit.Assert.assertEquals
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
-class PremiumThemeVerificationTest {
-    @get:Rule
-    val composeRule = createComposeRule()
-
-    @Test
-    fun royalBlueGoldPaletteIsActuallyProvidedToCompose() {
-        var primary = Color.Unspecified
-        var secondary = Color.Unspecified
-        var background = Color.Unspecified
-        composeRule.setContent {
-            SocialBariTheme(themeMode = ThemeMode.LIGHT) {
-                primary = MaterialTheme.colorScheme.primary
-                secondary = MaterialTheme.colorScheme.secondary
-                background = MaterialTheme.colorScheme.background
-            }
-        }
-        composeRule.waitForIdle()
-        assertEquals(Color(0xFF1746D1), primary)
-        assertEquals(Color(0xFFD4AF37), secondary)
-        assertEquals(Color(0xFFF5F7FF), background)
-    }
-}
-'''
+          test_source = "\n".join([
+              "package com.example",
+              "",
+              "import androidx.compose.material3.MaterialTheme",
+              "import androidx.compose.ui.graphics.Color",
+              "import androidx.compose.ui.test.junit4.createComposeRule",
+              "import com.example.core.designsystem.SocialBariTheme",
+              "import com.example.data.preferences.ThemeMode",
+              "import org.junit.Assert.assertEquals",
+              "import org.junit.Rule",
+              "import org.junit.Test",
+              "import org.junit.runner.RunWith",
+              "import org.robolectric.RobolectricTestRunner",
+              "import org.robolectric.annotation.Config",
+              "",
+              "@RunWith(RobolectricTestRunner::class)",
+              "@Config(sdk = [36])",
+              "class PremiumThemeVerificationTest {",
+              "    @get:Rule",
+              "    val composeRule = createComposeRule()",
+              "",
+              "    @Test",
+              "    fun royalBlueGoldPaletteIsActuallyProvidedToCompose() {",
+              "        var primary = Color.Unspecified",
+              "        var secondary = Color.Unspecified",
+              "        var background = Color.Unspecified",
+              "        composeRule.setContent {",
+              "            SocialBariTheme(themeMode = ThemeMode.LIGHT) {",
+              "                primary = MaterialTheme.colorScheme.primary",
+              "                secondary = MaterialTheme.colorScheme.secondary",
+              "                background = MaterialTheme.colorScheme.background",
+              "            }",
+              "        }",
+              "        composeRule.waitForIdle()",
+              "        assertEquals(Color(0xFF1746D1), primary)",
+              "        assertEquals(Color(0xFFD4AF37), secondary)",
+              "        assertEquals(Color(0xFFF5F7FF), background)",
+              "    }",
+              "}"
+          ]) + "\n"
           (test_dir / "PremiumThemeVerificationTest.kt").write_text(test_source)
           PY
           echo "Navigation color patch step reached"
