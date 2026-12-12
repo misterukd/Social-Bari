@@ -60,9 +60,7 @@ jobs:
           sed -i 's/#1877F2/#1457C5/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0A347E)/; s/Color(0xFFFF8F6B)/Color(0xFF1457C5)/; s/Color(0xFF007B83)/Color(0xFF1457C5)/; s/Color(0xFF17A589)/Color(0xFF8AB8FF)/; s/Color(0xFF3949AB)/Color(0xFF0A347E)/; s/Color(0xFF5E35B1)/Color(0xFFC58A12)/; s/Color(0xFFD97706)/Color(0xFFC58A12)/; s/Color(0xFFF59E0B)/Color(0xFFFFD978)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
 
-      - name: Publish extracted source for code review
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package extracted source for code review
         run: |
           mkdir -p .diagnostics/source
           cp source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt .diagnostics/source/
@@ -72,16 +70,15 @@ jobs:
           cp source/socialbari_work/app/src/main/java/com/example/core/designsystem/Theme.kt .diagnostics/source/
           cp source/socialbari_work/app/src/main/java/com/example/MainActivity.kt .diagnostics/source/
           cp source/socialbari_work/app/src/main/AndroidManifest.xml .diagnostics/source/
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .diagnostics/source
-          if ! git diff --cached --quiet; then
-            git commit -m "Add extracted auth source for review"
-            git push
-          fi
-
           echo "Blue-Gold theme overrides applied"
           echo "Android project extracted successfully"
+
+      - name: Upload extracted source for code review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Auth-Source
+          path: .diagnostics/source/**
+          if-no-files-found: error
 
       - name: Check Firebase Configuration
         run: |
