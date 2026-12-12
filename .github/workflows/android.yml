@@ -71,14 +71,16 @@ jobs:
           color_path, theme_path = map(Path, sys.argv[1:])
           color = color_path.read_text()
           theme = theme_path.read_text()
-          color = color.replace('val LightSurface = Color(0xFFFFFFFF)', 'val LightSurface = Color(0xFFEAF0FF)')
-          color = color.replace('val LightSurfaceVariant = Color(0xFFEDF1FC)', 'val LightSurfaceVariant = Color(0xFFDCE7FF)')
+          import re
+          color, surface_count = re.subn(r'val LightSurface = Color\\(0x[0-9A-Fa-f]+\\)', 'val LightSurface = Color(0xFFEAF0FF)', color)
+          color, variant_count = re.subn(r'val LightSurfaceVariant = Color\\(0x[0-9A-Fa-f]+\\)', 'val LightSurfaceVariant = Color(0xFFDCE7FF)', color)
           theme = theme.replace('surfaceContainerLowest = Color.White', 'surfaceContainerLowest = Color(0xFFE3EBFF)')
           theme = theme.replace('surfaceContainerLow = Color(0xFFF9FAFC)', 'surfaceContainerLow = Color(0xFFEDF2FF)')
           theme = theme.replace('surfaceContainerHigh = Color(0xFFF0F4FA)', 'surfaceContainerHigh = Color(0xFFDCE7FF)')
           theme = theme.replace('surfaceContainerHighest = LightSurfaceVariant', 'surfaceContainerHighest = Color(0xFFD2DFFF)')
           required = ['val LightSurface = Color(0xFFEAF0FF)', 'val LightSurfaceVariant = Color(0xFFDCE7FF)']
-          if not all(x in color for x in required): raise SystemExit('Light surface palette patch failed')
+          if surface_count != 1 or variant_count != 1 or not all(x in color for x in required):
+              raise SystemExit(f'Light surface palette patch failed: LightSurface matches={surface_count}, LightSurfaceVariant matches={variant_count}')
           required_theme = ['surfaceContainerLowest = Color(0xFFE3EBFF)', 'surfaceContainerLow = Color(0xFFEDF2FF)', 'surfaceContainerHigh = Color(0xFFDCE7FF)', 'surfaceContainerHighest = Color(0xFFD2DFFF)']
           if not all(x in theme for x in required_theme): raise SystemExit('Material 3 surface-container patch failed')
           color_path.write_text(color)
