@@ -238,7 +238,19 @@ jobs:
           chmod +x gradlew
           # Robolectric currently supports API 35; normalize the starter test that requests API 36.
           sed -i 's/sdk = [[]36[]]/sdk = [35]/g' app/src/test/java/com/example/*.kt
-          ./gradlew --no-daemon testDebugUnitTest
+          # Maven Central may temporarily rate-limit Robolectric artifacts (HTTP 429).
+          # Retry the dependency resolution; disable Gradle configuration cache for this test task.
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-configuration-cache --max-workers=2 testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Theme test dependency/build attempt $attempt failed; waiting before retry..."
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "ERROR: Compose theme verification failed after 3 attempts"
+          exit 1
 
       - name: Build Android APK
         run: |
