@@ -14,6 +14,46 @@
       },
       "oauth_client": [
         {
+          "client_id": "386623891344-0424kpsecfpfuf2ujfkkmpr2fumevaqu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.socialbari.app",
+            "certificate_hash": "b11aa6ce7369b26484593ae6caad7d3141df3518"
+          }
+        },
+        {
+          "client_id": "386623891344-09huj98spkggc3nhgqr2sfifod87jh7l.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.socialbari.app",
+            "certificate_hash": "c303472084a0d4edfafbd8007c47d90dd21f483b"
+          }
+        },
+        {
+          "client_id": "386623891344-kvo224pkekp801d3dis9ih060vj0hicb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.socialbari.app",
+            "certificate_hash": "21e2259f97ca87fc03c1cf52e7e59b9c15cfb978"
+          }
+        },
+        {
+          "client_id": "386623891344-mrfqmlqn3ne945f6nlnf7lg9099uq67h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.socialbari.app",
+            "certificate_hash": "5306b6ca3ec9ff571d125c60d69a50f9508b23e9"
+          }
+        },
+        {
+          "client_id": "386623891344-ugo9tn44n7soi4q3iqkubaifr0cnnifp.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.socialbari.app",
+            "certificate_hash": "39ba1f40d50e0ca580e25e4f5889daf34df8d582"
+          }
+        },
+        {
           "client_id": "386623891344-v15ep8edgnfp40odqqdi761nca94ot9i.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
