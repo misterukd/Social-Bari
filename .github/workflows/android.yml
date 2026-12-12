@@ -24,21 +24,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Android SDK
+      - name: Extract Android Project
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          if [ -z "$ANDROID_HOME" ]; then
-            echo "ERROR: Android SDK not found"
-            exit 1
-          fi
-          ls "$ANDROID_HOME"
-
-      - name: Extract Android project
-        run: |
-          ZIP_FILE="./Social-Bari-social-graph-fixed.zip"
+          ZIP_FILE="./Social-Bari-Premium-Updated.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Corrected project ZIP not found"
+            echo "ERROR: Updated ZIP not found"
             ls -la
             exit 1
           fi
@@ -48,7 +39,6 @@ jobs:
 
           if [ ! -f source/settings.gradle.kts ]; then
             echo "ERROR: settings.gradle.kts not found"
-            find source -maxdepth 4 -type f | head -50
             exit 1
           fi
 
@@ -57,57 +47,48 @@ jobs:
             exit 1
           fi
 
-          echo "Project extracted successfully"
+          if [ ! -f source/app/google-services.json ]; then
+            echo "ERROR: Firebase configuration missing"
+            exit 1
+          fi
+
+          echo "Android project extracted successfully"
+
+      - name: Setup Android SDK Packages
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -type f -name sdkmanager | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Update Firebase Configuration
         run: |
           if [ -f google-services.json ]; then
             cp google-services.json source/app/google-services.json
-          elif [ -f source/app/google-services.json ]; then
-            echo "Using Firebase configuration from ZIP"
-          else
-            echo "ERROR: google-services.json not found"
-            exit 1
           fi
 
-      - name: Fix Firestore Database ID
+          test -f source/app/google-services.json
+
+      - name: Check Firestore Database ID
         run: |
           FILE="source/app/src/main/res/values/firebase_applet_config.xml"
 
           if [ ! -f "$FILE" ]; then
-            echo "ERROR: Firebase config file not found"
+            echo "ERROR: Firebase config XML not found"
             exit 1
           fi
-
-          if ! grep -q 'name="firestore_database_id"' "$FILE"; then
-            echo "ERROR: Firestore database ID not found"
-            exit 1
-          fi
-
-          sed -i 's#\(<string name="firestore_database_id"[^>]*>\)[^<]*\(</string>\)#\1(default)\2#' "$FILE"
 
           grep 'firestore_database_id' "$FILE"
-
-      - name: Restore Debug Keystore
-        uses: actions/cache@v4
-        with:
-          path: source/debug.keystore
-          key: social-bari-debug-keystore-v1
-
-      - name: Create Debug Keystore
-        run: |
-          if [ ! -f source/debug.keystore ]; then
-            keytool -genkeypair \
-              -v \
-              -keystore source/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
 
       - name: Build Android APK
         run: |
@@ -117,7 +98,8 @@ jobs:
 
       - name: Verify APK
         run: |
-          APK=$(find source/app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+          APK=$(find source/app/build/outputs/apk/debug \
+            -name '*.apk' | head -n 1)
 
           if [ -z "$APK" ]; then
             echo "ERROR: APK not generated"
@@ -126,7 +108,8 @@ jobs:
 
           echo "APK generated: $APK"
 
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" \
+            -name apksigner | sort -V | tail -n 1)
 
           if [ -z "$APKSIGNER" ]; then
             echo "ERROR: apksigner not found"
