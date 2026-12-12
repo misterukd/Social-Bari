@@ -119,7 +119,7 @@ jobs:
           import re
           story_text = stories.read_text()
           story_text, count = re.subn(
-              r'val palette = listOf\\([^\\n]*\\)',
+              r'val palette = listOf\([^\n]*\)',
               'val palette = listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")',
               story_text,
               count=1
