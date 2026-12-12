@@ -68,6 +68,16 @@ jobs:
           sed -i 's/Color(0xFF061B72)/Color(0xFF0A347E)/; s/Color(0xFF075BEB)/Color(0xFF1457C5)/; s/Color(0xFF00134F)/Color(0xFFC58A12)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
           sed -i 's/#1877F2/#1457C5/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
           sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0A347E)/; s/Color(0xFFFF8F6B)/Color(0xFF1457C5)/; s/Color(0xFF007B83)/Color(0xFF1457C5)/; s/Color(0xFF17A589)/Color(0xFF8AB8FF)/; s/Color(0xFF3949AB)/Color(0xFF0A347E)/; s/Color(0xFF5E35B1)/Color(0xFFC58A12)/; s/Color(0xFFD97706)/Color(0xFFC58A12)/; s/Color(0xFFF59E0B)/Color(0xFFFFD978)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
+          # Apply visible selected-state styling to both phone navigation and tablet rail.
+          MAIN_FILE="$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
+          sed -i '/import androidx.compose.material3.NavigationBarItem/a import androidx.compose.material3.NavigationBarItemDefaults' "$MAIN_FILE"
+          sed -i 's/label = { Text(label) },/label = { Text(label) },\n                            colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer, selectedTextColor = MaterialTheme.colorScheme.secondary, indicatorColor = MaterialTheme.colorScheme.secondaryContainer, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),/' "$MAIN_FILE"
+          # Give the login brand banner a stronger royal-blue-to-metallic-gold treatment.
+          sed -i 's/Color(0xFF0A347E)/Color(0xFF082B72)/g; s/Color(0xFF1457C5)/Color(0xFF0B55D9)/g; s/Color(0xFFC58A12)/Color(0xFFD6A21D)/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          # Guard against a workflow that archives source before applying the visible navigation changes.
+          grep -q 'NavigationBarItemDefaults.colors' "$MAIN_FILE"
+          grep -q '0xFFD6A21D' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
+
 
       - name: Archive complete Android source for full theme audit
         run: |
