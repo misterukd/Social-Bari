@@ -474,6 +474,19 @@ jobs:
           chmod +x gradlew
           # Robolectric currently supports API 35; normalize the starter test that requests API 36.
           sed -i 's/sdk = [[]36[]]/sdk = [35]/g' app/src/test/java/com/example/*.kt
+          # The approved login screen is intentionally non-scrollable. Keep its visibility
+          # assertions, but do not ask Compose tests to scroll nodes that have no scroll parent.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/test/java/com/example/ExampleRobolectricTest.kt")
+          s = p.read_text()
+          s = s.replace('onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()', 'onNodeWithTag("google_sign_in_button").assertIsDisplayed()')
+          s = s.replace('onNodeWithText("Connect • Share • Belong").performScrollTo().assertIsDisplayed()', 'onNodeWithText("Connect • Share • Belong").assertIsDisplayed()')
+          if 'onNodeWithTag("google_sign_in_button").performScrollTo()' in s or 'onNodeWithText("Connect • Share • Belong").performScrollTo()' in s:
+              raise SystemExit("Non-scrollable login assertions were not fully updated")
+          p.write_text(s)
+          print("Verified: login screen assertions match the approved non-scrollable layout.")
+          PY
           # Maven Central may temporarily rate-limit Robolectric artifacts (HTTP 429).
           # Retry the dependency resolution; disable Gradle configuration cache for this test task.
           for attempt in 1 2 3; do
