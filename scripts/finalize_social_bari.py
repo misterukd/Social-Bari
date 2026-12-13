@@ -530,3 +530,31 @@ if "auth_lang_en_chip" in s or "auth_mode_login" in s:
 auth.write_text(s)
 print("Reference login screen applied: centered brand, no language/mode tabs, Google sign-in, security and info panels.")
 
+# Keep Robolectric expectations aligned with the approved reference design.
+# The previous test required Login/Create tabs, which this design intentionally removes.
+reference_test = project_root / "app/src/test/java/com/example/ExampleRobolectricTest.kt"
+test_source = reference_test.read_text()
+old_expectations = """        composeTestRule.onNodeWithTag("auth_mode_login").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("auth_mode_create").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Continue with Google").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("auth_mode_create").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Create Account with Google").assertIsDisplayed()"""
+new_expectations = """        composeTestRule.onNodeWithTag("auth_mode_login").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("auth_mode_create").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("auth_lang_en_chip").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("auth_lang_bn_chip").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Continue with Google").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Welcome to Social-Bari").assertIsDisplayed()"""
+if old_expectations in test_source:
+    test_source = test_source.replace(old_expectations, new_expectations, 1)
+elif new_expectations not in test_source:
+    raise SystemExit("Expected auth UI test block not found; refusing unsafe test update")
+reference_test.write_text(test_source)
+print("Robolectric auth test now validates the supplied reference design instead of removed tabs.")
+
+
