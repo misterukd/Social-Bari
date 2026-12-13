@@ -40,10 +40,10 @@ if "incoming().participantIds == get(/databases/$(database)/documents/conversati
 rules_path.write_text(rules)
 
 tests = tests_path.read_text()
-marker = "  // Alice & Bob conversation\\n  const convId = "
+marker = "  // Alice & Bob conversation\n  const convId = "
 idx = tests.find(marker)
 if idx >= 0:
-    const_end = tests.find("\\n", tests.find("\\n", idx) + 1)
+    const_end = tests.find("\n", tests.find("\n", idx) + 1)
     insert_at = const_end + 1
     tests = tests[:insert_at] + """  // This missing-document lookup is required before creating a direct chat.
   await assertSucceeds(aliceDb.collection("conversations").doc(convId).get());
