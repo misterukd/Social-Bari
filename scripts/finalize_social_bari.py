@@ -804,7 +804,7 @@ auth.write_text(s)
 # Verify the final UI still contains the real Google sign-in callback and all three content panels.
 checks = [
     ".size(216.dp)",
-    "Welcome to Social-Bari",
+    "R.string.auth_welcome_title",
     "google_sign_in_button",
     "Color(0xFFEAF7EE)",
     "Color(0xFFE8F0FF)",
