@@ -308,7 +308,7 @@ fun AuthScreen(
                                                 else errorMessage = task.exception?.localizedMessage ?: "Phone sign-in failed."
                                             }
                                     }
-                                    override fun onVerificationFailed(exception: Exception) {
+                                    override fun onVerificationFailed(exception: com.google.firebase.FirebaseException) {
                                         isLoading = false
                                         errorMessage = exception.localizedMessage ?: "Phone verification failed."
                                     }
