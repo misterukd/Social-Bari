@@ -87,7 +87,7 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
-    val loginMethod = "email"
+    var loginMethod by rememberSaveable { mutableStateOf("email") }
     var isCreatingAccount by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
