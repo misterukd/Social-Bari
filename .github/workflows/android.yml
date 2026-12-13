@@ -477,7 +477,7 @@ jobs:
           # Maven Central may temporarily rate-limit Robolectric artifacts (HTTP 429).
           # Retry the dependency resolution; disable Gradle configuration cache for this test task.
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --no-configuration-cache --max-workers=2 testDebugUnitTest; then
+            if ./gradlew --no-daemon --no-configuration-cache --max-workers=2 testDebugUnitTest --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -487,6 +487,16 @@ jobs:
           done
           echo "ERROR: Compose theme verification failed after 3 attempts"
           exit 1
+
+      - name: Upload Compose test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Compose-Test-Report
+          path: |
+            source/socialbari_work/app/build/reports/tests/testDebugUnitTest/**
+            source/socialbari_work/app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: warn
 
       - name: Build Android APK
         run: |
