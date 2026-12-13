@@ -1,6 +1,8 @@
 package com.example.ui.auth
 
 import android.app.Activity
+import android.content.Context
+import android.telephony.TelephonyManager
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -9,6 +11,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -26,9 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,6 +71,41 @@ import com.example.core.designsystem.LocalHostActivity
 import com.example.core.designsystem.findActivity
 import com.example.data.preferences.AppLanguage
 
+private val socialBariCallingCodes = mapOf(
+"US" to "+1","CA" to "+1","GB" to "+44","IE" to "+353","BD" to "+880","IN" to "+91","PK" to "+92","NP" to "+977","LK" to "+94",
+"AU" to "+61","NZ" to "+64","SG" to "+65","MY" to "+60","ID" to "+62","TH" to "+66","PH" to "+63","VN" to "+84","CN" to "+86","JP" to "+81","KR" to "+82",
+"AE" to "+971","SA" to "+966","QA" to "+974","KW" to "+965","OM" to "+968","BH" to "+973","TR" to "+90","DE" to "+49","FR" to "+33","ES" to "+34","IT" to "+39",
+"NL" to "+31","BE" to "+32","CH" to "+41","AT" to "+43","SE" to "+46","NO" to "+47","DK" to "+45","FI" to "+358","PL" to "+48","PT" to "+351","GR" to "+30",
+"RU" to "+7","UA" to "+380","ZA" to "+27","NG" to "+234","KE" to "+254","GH" to "+233","EG" to "+20","MA" to "+212","BR" to "+55","MX" to "+52","AR" to "+54",
+"CL" to "+56","CO" to "+57","PE" to "+51","IL" to "+972","JO" to "+962","IR" to "+98","IQ" to "+964","AF" to "+93","MM" to "+95","KH" to "+855","LA" to "+856",
+"HK" to "+852","TW" to "+886","FJ" to "+679","PG" to "+675","IS" to "+354","LU" to "+352","CZ" to "+420","SK" to "+421","HU" to "+36","RO" to "+40","BG" to "+359",
+"HR" to "+385","SI" to "+386","RS" to "+381","BA" to "+387","ME" to "+382","AL" to "+355","MK" to "+389","LT" to "+370","LV" to "+371","EE" to "+372","CY" to "+357",
+"MT" to "+356","GE" to "+995","AM" to "+374","AZ" to "+994","KZ" to "+7","UZ" to "+998","KG" to "+996","TJ" to "+992","TM" to "+993","ET" to "+251","TZ" to "+255",
+"UG" to "+256","RW" to "+250","SN" to "+221","CI" to "+225","CM" to "+237","CD" to "+243","AO" to "+244","MZ" to "+258","ZW" to "+263","ZM" to "+260","MU" to "+230",
+"SC" to "+248","NA" to "+264","BW" to "+267","SD" to "+249","TN" to "+216","DZ" to "+213","LY" to "+218","YE" to "+967","PS" to "+970","LB" to "+961","CR" to "+506",
+"PA" to "+507","GT" to "+502","HN" to "+504","SV" to "+503","NI" to "+505","DO" to "+1","PR" to "+1","UY" to "+598","PY" to "+595","BO" to "+591","EC" to "+593",
+"VE" to "+58","CU" to "+53","BS" to "+1","BB" to "+1","BZ" to "+501","GY" to "+592","SR" to "+597","MV" to "+960","BT" to "+975","BN" to "+673"
+)
+private fun detectSocialBariCountryIso(context: Context): String {
+    val tm = runCatching { context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager }.getOrNull()
+    val network = runCatching { tm?.networkCountryIso?.uppercase(Locale.ROOT) }.getOrNull()
+    val sim = runCatching { tm?.simCountryIso?.uppercase(Locale.ROOT) }.getOrNull()
+    val locale = Locale.getDefault().country.uppercase(Locale.ROOT)
+    return listOf(network, sim, locale).firstOrNull { !it.isNullOrBlank() && socialBariCallingCodes.containsKey(it) } ?: "BD"
+}
+private fun normalizeSocialBariPhone(rawInput: String, countryIso: String): String? {
+    val compact = rawInput.replace(Regex("[\\s()\\-]"), "")
+    if (compact.startsWith("+")) {
+        val digits = compact.drop(1).filter(Char::isDigit)
+        return if (digits.length in 8..15) "+$digits" else null
+    }
+    val digits = compact.filter(Char::isDigit)
+    if (digits.length !in 7..15) return null
+    val dial = socialBariCallingCodes[countryIso] ?: return null
+    val national = if (countryIso == "IT") digits else digits.removePrefix("0")
+    return if (national.length in 6..14) dial + national else null
+}
+
 @Composable
 fun AuthScreen(
     language: AppLanguage,
@@ -87,9 +123,11 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
-    val loginMethod = if (email.trim().contains("@")) "email" else if (email.isBlank()) "email" else "phone"
     var isCreatingAccount by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
+    val loginMethod = if (email.trim().contains("@")) "email" else if (email.isBlank()) "email" else "phone"
+    val countryIso = remember(context) { detectSocialBariCountryIso(context) }
+    val countryCallingCode = remember(countryIso) { socialBariCallingCodes[countryIso] ?: "+1" }
     var password by rememberSaveable { mutableStateOf("") }
     var phoneNumber by rememberSaveable { mutableStateOf("") }
     var otpCode by rememberSaveable { mutableStateOf("") }
@@ -149,7 +187,7 @@ fun AuthScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
                 .background(Color(0xFFF7FBFF))
-                .verticalScroll(rememberScrollState()),
+                ,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Approved Social-Bari header: keep the original S artwork crisp and separate from the title.
@@ -157,41 +195,41 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFEAF1FF))
-                    .padding(top = 16.dp, bottom = 12.dp, start = 18.dp, end = 18.dp),
+                    .padding(top = 6.dp, bottom = 4.dp, start = 12.dp, end = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.social_bari_logo),
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(180.dp),
+                    modifier = Modifier.size(104.dp),
                     contentScale = ContentScale.Fit
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Social-", color = Color(0xFF174CB8), fontSize = 33.sp, fontWeight = FontWeight.Bold)
+                    Text("Social-", color = Color(0xFF174CB8), fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     Text("Bari", color = Color(0xFFD49A16), fontSize = 33.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 16.sp)
+                Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 12.sp)
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFF7FBFF))
-                    .padding(horizontal = 22.dp, vertical = 16.dp),
+                    .padding(horizontal = 18.dp, vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(2.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text("━━━━━━━━━━", color = Color(0xFF174CB8), fontSize = 12.sp)
-                    Text("  👥  ", fontSize = 28.sp)
+                    Text("  👥  ", fontSize = 20.sp)
                     Text("━━━━━━━━━━", color = Color(0xFF174CB8), fontSize = 12.sp)
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(5.dp))
                 OutlinedTextField(
                         value = email,
                         onValueChange = {
@@ -208,6 +246,14 @@ fun AuthScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         shape = RoundedCornerShape(14.dp)
                     )
+                    if (loginMethod == "phone") {
+                        Text(
+                            text = "Country detected: $countryIso ($countryCallingCode) • Enter number without country code",
+                            color = Color(0xFF52658B),
+                            fontSize = 10.sp,
+                            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 2.dp)
+                        )
+                    }
                     if (loginMethod == "email") {
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
@@ -259,7 +305,7 @@ fun AuthScreen(
                     }
                 } else {
                     if (otpSent) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
                             value = otpCode,
                             onValueChange = { otpCode = it.filter(Char::isDigit).take(6) },
@@ -270,18 +316,14 @@ fun AuthScreen(
                             shape = RoundedCornerShape(14.dp)
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(4.dp))
                     Button(
                         onClick = {
                             val activity = (hostActivity ?: context.findActivity()) as? Activity
-                            val rawPhone = phoneNumber.trim().replace(" ", "").replace("-", "")
-                            val normalizedPhone = when {
-                                rawPhone.startsWith("+") -> rawPhone
-                                rawPhone.matches(Regex("^01[3-9]\\d{8}$")) -> "+88$rawPhone"
-                                else -> rawPhone
-                            }
-                            if (!normalizedPhone.startsWith("+") || normalizedPhone.length < 8) {
-                                errorMessage = "Enter a valid mobile number, e.g. 01XXXXXXXXX or +8801XXXXXXXXX."
+                            val rawPhone = phoneNumber.filter { it.isDigit() || it == '+' }
+                            val normalizedPhone = normalizeSocialBariPhone(rawPhone, countryIso)
+                            if (normalizedPhone == null) {
+                                errorMessage = "Enter a valid mobile number for the detected country."
                             } else if (activity == null) {
                                 errorMessage = "Unable to start phone verification on this screen."
                             } else if (!otpSent) {
@@ -331,7 +373,7 @@ fun AuthScreen(
                             }
                         },
                         enabled = !isLoading,
-                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("phone_otp_action"),
+                        modifier = Modifier.fillMaxWidth().height(46.dp).testTag("phone_otp_action"),
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
                     ) {
@@ -357,7 +399,7 @@ fun AuthScreen(
                     )
                 }
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(5.dp))
                 androidx.compose.material3.TextButton(
                     onClick = { isCreatingAccount = !isCreatingAccount; loginMethod = "email"; errorMessage = null },
                     modifier = Modifier.testTag("create_account_link")
@@ -391,7 +433,7 @@ fun AuthScreen(
                     enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(68.dp)
+                        .height(48.dp)
                         .testTag("google_sign_in_button"),
                     shape = RoundedCornerShape(36.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -436,9 +478,9 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(4.dp))
                 if (errorMessage != null) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(3.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -453,7 +495,7 @@ fun AuthScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(2.dp))
             }
         }
     }
