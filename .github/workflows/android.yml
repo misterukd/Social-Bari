@@ -395,6 +395,7 @@ jobs:
           AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           test -s build_assets/social_bari_logo.b64
+          command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
           base64 -d build_assets/social_bari_logo.b64 > "$RESOURCE_DIR/social_bari_logo.jpg"
           test -s "$RESOURCE_DIR/social_bari_logo.jpg"
           convert "$RESOURCE_DIR/social_bari_logo.jpg" "$RESOURCE_DIR/social_bari_logo.png"
@@ -405,7 +406,6 @@ jobs:
           grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
           ! grep -q 'auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
           # Install the same approved mark as the launcher icon at every density.
-          command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
           convert "$RESOURCE_DIR/social_bari_logo.png" -resize 432x432 "$RESOURCE_DIR/ic_socialbari_foreground.png"
           for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
             density="${spec%%:*}"; pixels="${spec##*:}"
