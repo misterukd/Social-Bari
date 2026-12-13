@@ -534,6 +534,31 @@ print("Reference login screen applied: centered brand, no language/mode tabs, Go
 # The previous test required Login/Create tabs, which this design intentionally removes.
 reference_test = project_root / "app/src/test/java/com/example/ExampleRobolectricTest.kt"
 test_source = reference_test.read_text()
+# Robolectric has no google-services.json resources. Initialize a test-only FirebaseApp
+# before composing AuthScreen; production continues to use the real app Firebase config.
+if "import com.google.firebase.FirebaseApp" not in test_source:
+    test_source = test_source.replace(
+        "import com.example.ui.auth.AuthScreen",
+        "import com.google.firebase.FirebaseApp\\nimport com.google.firebase.FirebaseOptions\\nimport com.example.ui.auth.AuthScreen",
+        1
+    )
+auth_test_start = "    fun authScreen_togglesLoginAndCreateAccount_andProvidesHostActivity() {\\n        val activity = Robolectric.buildActivity(MainActivity::class.java).get()"
+auth_test_setup = """    fun authScreen_togglesLoginAndCreateAccount_andProvidesHostActivity() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        if (FirebaseApp.getApps(activity).none { it.name == FirebaseApp.DEFAULT_APP_NAME }) {
+            val testOptions = FirebaseOptions.Builder()
+                .setApplicationId("1:123456789012:android:abcdef123456")
+                .setApiKey("robolectric-test-api-key")
+                .setProjectId("social-bari-robolectric-test")
+                .build()
+            FirebaseApp.initializeApp(activity, testOptions)
+        }"""
+if auth_test_start in test_source:
+    test_source = test_source.replace(auth_test_start, auth_test_setup, 1)
+elif auth_test_setup not in test_source:
+    raise SystemExit("Auth Robolectric test setup location not found; refusing unsafe test update")
+
+test_source = reference_test.read_text()
 old_expectations = """        composeTestRule.onNodeWithTag("auth_mode_login").assertIsDisplayed()
         composeTestRule.onNodeWithTag("auth_mode_create").assertIsDisplayed()
         composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
