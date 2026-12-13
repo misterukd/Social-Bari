@@ -87,7 +87,7 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
-    var loginMethod by rememberSaveable { mutableStateOf("email") }
+    val loginMethod = if (email.trim().contains("@")) "email" else if (email.isBlank()) "email" else "phone"
     var isCreatingAccount by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -195,13 +195,21 @@ fun AuthScreen(
                 if (loginMethod == "email") {
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it },
+                        onValueChange = {
+                            email = it
+                            phoneNumber = it.trim()
+                            otpSent = false
+                            verificationId = null
+                            otpCode = ""
+                            errorMessage = null
+                        },
                         modifier = Modifier.fillMaxWidth().testTag("email_login_field"),
                         label = { Text("Mobile Number Or Email") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         shape = RoundedCornerShape(14.dp)
                     )
+                    if (loginMethod == "email") {
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = password,
@@ -213,7 +221,7 @@ fun AuthScreen(
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         shape = RoundedCornerShape(14.dp)
                     )
-                    if (!isCreatingAccount) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (!isCreatingAccount && loginMethod == "email") Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         androidx.compose.material3.TextButton(
                             onClick = {
                                 val address = email.trim()
@@ -248,17 +256,9 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth().height(54.dp).testTag(if (isCreatingAccount) "email_register_button" else "email_login_button"),
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
-                    ) { Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Create Account" else "Login", color = Color.White) }
+                    ) { Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Create Account" else "Log In", color = Color.White) }
+                    }
                 } else {
-                    OutlinedTextField(
-                        value = phoneNumber,
-                        onValueChange = { phoneNumber = it },
-                        modifier = Modifier.fillMaxWidth().testTag("phone_number_field"),
-                        label = { Text("Mobile number (e.g. +8801XXXXXXXXX)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        shape = RoundedCornerShape(14.dp)
-                    )
                     if (otpSent) {
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
@@ -275,8 +275,14 @@ fun AuthScreen(
                     Button(
                         onClick = {
                             val activity = (hostActivity ?: context.findActivity()) as? Activity
-                            if (!phoneNumber.trim().startsWith("+") || phoneNumber.trim().length < 8) {
-                                errorMessage = "Enter phone number with country code, e.g. +8801XXXXXXXXX."
+                            val rawPhone = phoneNumber.trim().replace(" ", "").replace("-", "")
+                            val normalizedPhone = when {
+                                rawPhone.startsWith("+") -> rawPhone
+                                rawPhone.matches(Regex("^01[3-9]\\d{8}$")) -> "+88$rawPhone"
+                                else -> rawPhone
+                            }
+                            if (!normalizedPhone.startsWith("+") || normalizedPhone.length < 8) {
+                                errorMessage = "Enter a valid mobile number, e.g. 01XXXXXXXXX or +8801XXXXXXXXX."
                             } else if (activity == null) {
                                 errorMessage = "Unable to start phone verification on this screen."
                             } else if (!otpSent) {
@@ -303,7 +309,7 @@ fun AuthScreen(
                                     }
                                 }
                                 val options = PhoneAuthOptions.newBuilder(firebaseAuth)
-                                    .setPhoneNumber(phoneNumber.trim())
+                                    .setPhoneNumber(normalizedPhone)
                                     .setTimeout(60L, TimeUnit.SECONDS)
                                     .setActivity(activity)
                                     .setCallbacks(callbacks)
