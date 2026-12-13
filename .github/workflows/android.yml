@@ -54,21 +54,21 @@ jobs:
               original = source
               # Firebase BoM 35 removed the separate KTX artifacts. Migrate both
               # the old KTX imports and the relocated imports to the stable Java API.
-              source = re.sub(r"^import com\\.google\\.firebase\\.(?:auth\\.ktx\\.auth|auth\\.auth)$\\n", "", source, flags=re.M)
-              source = re.sub(r"^import com\\.google\\.firebase\\.ktx\\.Firebase$\\n", "", source, flags=re.M)
-              source = re.sub(r"^import com\\.google\\.firebase\\.Firebase$\\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\.google\.firebase\.(?:auth\.ktx\.auth|auth\.auth)$\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\.google\.firebase\.ktx\.Firebase$\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\.google\.firebase\.Firebase$\n", "", source, flags=re.M)
               if "Firebase.auth" in source:
                   source = source.replace("Firebase.auth", "FirebaseAuth.getInstance()")
               if "FirebaseAuth.getInstance()" in source:
                   if "import com.google.firebase.auth.FirebaseAuth" not in source:
-                      source = re.sub(r"^(package [^\\n]+\\n)", r"\\1\\nimport com.google.firebase.auth.FirebaseAuth\\n", source, count=1, flags=re.M)
+                      source = re.sub(r"^(package [^\n]+\n)", r"\1\nimport com.google.firebase.auth.FirebaseAuth\n", source, count=1, flags=re.M)
               if source != original:
                   path.write_text(source)
                   changed.append(str(path.relative_to(root)))
           if not changed:
               raise SystemExit("No Firebase Auth source files matched the migration; refusing to continue.")
           print("Migrated Firebase Auth accessor in:")
-          print("\\n".join(changed))
+          print("\n".join(changed))
           # Hard guard: no old KTX import or Firebase.auth call may remain.
           leftovers = []
           for path in root.rglob("*.kt"):
