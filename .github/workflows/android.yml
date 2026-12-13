@@ -67,6 +67,7 @@ jobs:
               if "FirebaseStorage.getInstance()" in source:
                   if "import com.google.firebase.storage.FirebaseStorage" not in source:
                       source = re.sub(r"^(package [^\n]+\n)", r"\1\nimport com.google.firebase.storage.FirebaseStorage\n", source, count=1, flags=re.M)
+              if "FirebaseAuth.getInstance()" in source:
                   if "import com.google.firebase.auth.FirebaseAuth" not in source:
                       source = re.sub(r"^(package [^\n]+\n)", r"\1\nimport com.google.firebase.auth.FirebaseAuth\n", source, count=1, flags=re.M)
               if source != original:
