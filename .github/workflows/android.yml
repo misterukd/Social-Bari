@@ -45,19 +45,38 @@ jobs:
           # Use the stable Java SDK accessor across the project instead.
           python3 - "$PROJECT_DIR/app/src/main/java" <<'PY'
           from pathlib import Path
+          import re
           import sys
           root = Path(sys.argv[1])
-          changed = 0
+          changed = []
           for path in root.rglob("*.kt"):
               source = path.read_text()
-              if "Firebase.auth" in source or "import com.google.firebase.auth.auth" in source:
-                  source = source.replace("import com.google.firebase.auth.auth", "import com.google.firebase.auth.FirebaseAuth")
+              original = source
+              # Firebase BoM 35 removed the separate KTX artifacts. Migrate both
+              # the old KTX imports and the relocated imports to the stable Java API.
+              source = re.sub(r"^import com\\.google\\.firebase\\.(?:auth\\.ktx\\.auth|auth\\.auth)$\\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\\.google\\.firebase\\.ktx\\.Firebase$\\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\\.google\\.firebase\\.Firebase$\\n", "", source, flags=re.M)
+              if "Firebase.auth" in source:
                   source = source.replace("Firebase.auth", "FirebaseAuth.getInstance()")
+              if "FirebaseAuth.getInstance()" in source:
+                  if "import com.google.firebase.auth.FirebaseAuth" not in source:
+                      source = re.sub(r"^(package [^\\n]+\\n)", r"\\1\\nimport com.google.firebase.auth.FirebaseAuth\\n", source, count=1, flags=re.M)
+              if source != original:
                   path.write_text(source)
-                  changed += 1
-          if changed != 11:
-              raise SystemExit(f"Expected 11 Firebase Auth source files to be updated, found {changed}")
-          print(f"Updated Firebase Auth accessor in {changed} Kotlin files.")
+                  changed.append(str(path.relative_to(root)))
+          if not changed:
+              raise SystemExit("No Firebase Auth source files matched the migration; refusing to continue.")
+          print("Migrated Firebase Auth accessor in:")
+          print("\\n".join(changed))
+          # Hard guard: no old KTX import or Firebase.auth call may remain.
+          leftovers = []
+          for path in root.rglob("*.kt"):
+              source = path.read_text()
+              if "Firebase.auth" in source or "com.google.firebase.auth.ktx.auth" in source or "com.google.firebase.ktx.Firebase" in source:
+                  leftovers.append(str(path.relative_to(root)))
+          if leftovers:
+              raise SystemExit("Old Firebase Auth references remain: " + ", ".join(leftovers))
           PY
 
           # Always install the current Firebase OAuth configuration.
