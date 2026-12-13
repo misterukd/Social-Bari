@@ -395,8 +395,10 @@ jobs:
           AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           test -s build_assets/social_bari_logo.b64
-          base64 -d build_assets/social_bari_logo.b64 > "$RESOURCE_DIR/social_bari_logo.png"
-          test -s "$RESOURCE_DIR/social_bari_logo.png"
+          base64 -d build_assets/social_bari_logo.b64 > "$RESOURCE_DIR/social_bari_logo.jpg"
+          test -s "$RESOURCE_DIR/social_bari_logo.jpg"
+          convert "$RESOURCE_DIR/social_bari_logo.jpg" "$RESOURCE_DIR/social_bari_logo.png"
+          identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
           test -s "$AUTH_DIR/AuthScreen.kt"
           grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
