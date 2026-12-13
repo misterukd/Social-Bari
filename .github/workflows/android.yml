@@ -338,6 +338,15 @@ jobs:
       - name: Apply verified premium UI redesign
         run: python3 scripts/redesign_social_bari_ui.py source/socialbari_work/app/src/main/java/com/example
 
+      - name: Apply final Messenger and approved screen corrections
+        run: python3 scripts/finalize_social_bari.py source/socialbari_work/app/src/main/java/com/example
+
+      - name: Run Firestore security regression tests
+        run: |
+          cd source/socialbari_work
+          npm install --no-save firebase-tools firebase @firebase/rules-unit-testing
+          npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
