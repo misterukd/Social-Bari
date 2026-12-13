@@ -32,7 +32,7 @@ if old_create in rules:
     rules = rules.replace(old_create, new_create, 1)
 elif new_create not in rules:
     raise SystemExit("Expected message-create rule not found; refusing blind replacement")
-if "!exists(/databases/$(database)/documents/conversations/$(conversationId))" not in rules:
+if "(resource == null || request.auth.uid in existing().participantIds)" not in rules:
     raise SystemExit("Conversation missing-document read rule verification failed")
 if "incoming().participantIds == get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds" not in rules:
     raise SystemExit("Message participant binding verification failed")
