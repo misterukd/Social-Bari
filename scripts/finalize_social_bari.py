@@ -1125,7 +1125,7 @@ reference_layout = r'''    Box(
         }
     }
 '''
-s = s[:start] + reference_layout + "\\n}\\n" + s[end + 1:]
+s = s[:start] + reference_layout + "\n}\n" + s[end + 1:]
 auth.write_text(s)
 
 required = [
