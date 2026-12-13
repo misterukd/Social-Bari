@@ -40,21 +40,17 @@ if "incoming().participantIds == get(/databases/$(database)/documents/conversati
 rules_path.write_text(rules)
 
 tests = tests_path.read_text()
-tick = chr(96)
-anchor = "  // Alice & Bob conversation\n  const convId = " + tick + "${ALICE_UID}_ ${BOB_UID}" + tick + ";\n  await assertSucceeds(\n    aliceDb.collection(\"conversations\").doc(convId).set({"
-anchor = anchor.replace("_ $", "$")
-replacement = """  // The app checks a deterministic conversation document before creating it.
-  // Missing documents may be checked by signed-in users; no existing private data is exposed.
-  const convId = """ + tick + "${ALICE_UID}_ ${BOB_UID}" + tick + """;
+marker = "  // Alice & Bob conversation\\n  const convId = "
+idx = tests.find(marker)
+if idx >= 0:
+    const_end = tests.find("\\n", tests.find("\\n", idx) + 1)
+    insert_at = const_end + 1
+    tests = tests[:insert_at] + """  // This missing-document lookup is required before creating a direct chat.
   await assertSucceeds(aliceDb.collection("conversations").doc(convId).get());
   await assertSucceeds(charlieDb.collection("conversations").doc(convId).get());
 
-  await assertSucceeds(
-    aliceDb.collection("conversations").doc(convId).set({"""
-replacement = replacement.replace("_ $", "$")
-if anchor in tests:
-    tests = tests.replace(anchor, replacement, 1)
-elif "The app checks a deterministic conversation document before creating it." not in tests:
+""" + tests[insert_at:]
+elif "This missing-document lookup is required before creating a direct chat." not in tests:
     raise SystemExit("Conversation regression test insertion point not found")
 
 anchor2 = """  // Charlie cannot read Alice & Bob's chat or send a message as Alice
