@@ -192,8 +192,7 @@ fun AuthScreen(
                     Text("━━━━━━━━━━", color = Color(0xFF174CB8), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(18.dp))
-                if (loginMethod == "email") {
-                    OutlinedTextField(
+                OutlinedTextField(
                         value = email,
                         onValueChange = {
                             email = it
