@@ -702,4 +702,121 @@ auth.write_text(s)
 print("Reference visual refinements applied: gold corner ribbons, blue/gold wordmark, gold-edged gradient Google button, compact security callout.")
 
 
+# Final approved login-page refinement: match the user's accepted full-screen mockup.
+# Keep native Compose controls (Google sign-in remains genuinely clickable).
+auth = java_root / "ui/auth/AuthScreen.kt"
+s = auth.read_text()
+
+def replace_once(old, new, label):
+    global s
+    if old not in s:
+        if new in s:
+            return
+        raise SystemExit("Approved login refinement anchor missing: " + label)
+    s = s.replace(old, new, 1)
+
+replace_once(
+    ".padding(horizontal = 16.dp, vertical = 12.dp),",
+    ".padding(horizontal = 22.dp, vertical = 8.dp),",
+    "outer blue/gold frame margin"
+)
+replace_once(
+    "Spacer(modifier = Modifier.height(20.dp))",
+    "Spacer(modifier = Modifier.height(8.dp))",
+    "top frame spacing"
+)
+replace_once(
+    ".height(340.dp)",
+    ".height(312.dp)",
+    "logo header height"
+)
+replace_once(
+    "colors = listOf(Color.White, Color(0xFFFBFDFF), Color(0xFFF5F8FF))",
+    "colors = listOf(Color.White, Color(0xFFF9FCFF), Color(0xFFEAF3FF))",
+    "white radiant logo header"
+)
+replace_once(
+    ".size(204.dp)\n                                    .clip(RoundedCornerShape(32.dp))",
+    ".size(216.dp)\n                                    .clip(RoundedCornerShape(32.dp))",
+    "larger reference S mark"
+)
+replace_once(
+    "verticalArrangement = Arrangement.spacedBy(10.dp)\n                        ) {\n                            Image(",
+    "verticalArrangement = Arrangement.spacedBy(6.dp)\n                        ) {\n                            Image(",
+    "logo and wordmark spacing"
+)
+replace_once(
+    ".padding(horizontal = 24.dp, vertical = 22.dp),",
+    ".padding(horizontal = 20.dp, vertical = 16.dp),",
+    "compact content padding"
+)
+replace_once(
+    "style = MaterialTheme.typography.headlineMedium,\n                            fontWeight = FontWeight.Bold,",
+    "style = MaterialTheme.typography.headlineSmall,\n                            fontWeight = FontWeight.ExtraBold,",
+    "reference welcome heading"
+)
+replace_once(
+    "style = MaterialTheme.typography.bodyLarge,\n                            color = MaterialTheme.colorScheme.onSurfaceVariant,",
+    "style = MaterialTheme.typography.bodyMedium,\n                            color = Color(0xFF5D687A),",
+    "reference subtitle sizing"
+)
+replace_once(
+    ".height(64.dp)\n                                .background(",
+    ".height(70.dp)\n                                .background(",
+    "larger glossy Google button"
+)
+replace_once(
+    "style = MaterialTheme.typography.bodySmall,\n                                    color = Color(0xFF173C28),",
+    "style = MaterialTheme.typography.labelMedium,\n                                    color = Color(0xFF173C28),",
+    "two-line security text"
+)
+replace_once(
+    "style = MaterialTheme.typography.labelSmall,\n                                    color = Color(0xFF17366F),",
+    "style = MaterialTheme.typography.bodySmall,\n                                    color = Color(0xFF17366F),",
+    "readable information panel"
+)
+
+# Add a soft radial white halo behind the existing approved S logo.
+replace_once(
+    """                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,""",
+    """                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(270.dp)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(Color.White, Color(0xFFEAF4FF), Color.Transparent)
+                                    ),
+                                    CircleShape
+                                )
+                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,""",
+    "radial logo halo"
+)
+
+auth.write_text(s)
+
+# Verify the final UI still contains the real Google sign-in callback and all three content panels.
+checks = [
+    ".size(216.dp)",
+    "Welcome to Social-Bari",
+    "google_sign_in_button",
+    "Color(0xFFEAF7EE)",
+    "Color(0xFFE8F0FF)",
+    "CredentialManager.create",
+    "onGoogleSignInClicked(",
+    "Brush.radialGradient(",
+]
+missing = [x for x in checks if x not in s]
+if missing:
+    raise SystemExit("Final approved login UI verification failed: " + ", ".join(missing))
+print("Final approved login layout verified: radiant S header, two-tone wordmark, compact welcome copy, glossy Google action, security and information panels.")
+
+
+
 
