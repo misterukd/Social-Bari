@@ -12,8 +12,7 @@ old_get = """      allow get: if isSignedIn() && isValidId(conversationId) && re
 new_get = """      // Authenticated users may check whether a deterministic direct-chat document exists.
       // Existing conversations remain readable only by their participants.
       allow get: if isSignedIn() && isValidId(conversationId) &&
-                    (!exists(/databases/$(database)/documents/conversations/$(conversationId)) ||
-                     request.auth.uid in existing().participantIds);"""
+                    (resource == null || request.auth.uid in existing().participantIds);"""
 if old_get in rules:
     rules = rules.replace(old_get, new_get, 1)
 elif new_get not in rules:
