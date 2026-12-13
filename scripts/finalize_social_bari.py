@@ -558,7 +558,6 @@ if auth_test_start in test_source:
 elif auth_test_setup not in test_source:
     raise SystemExit("Auth Robolectric test setup location not found; refusing unsafe test update")
 
-test_source = reference_test.read_text()
 old_expectations = """        composeTestRule.onNodeWithTag("auth_mode_login").assertIsDisplayed()
         composeTestRule.onNodeWithTag("auth_mode_create").assertIsDisplayed()
         composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
