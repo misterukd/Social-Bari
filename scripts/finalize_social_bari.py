@@ -823,7 +823,7 @@ print("Final approved login layout verified: radiant S header, two-tone wordmark
 auth = java_root / "ui/auth/AuthScreen.kt"
 s = auth.read_text()
 start = s.index("    Box(", s.index("fun AuthScreen("))
-end = s.rfind("\\n}")
+end = s.rfind("}")
 if start < 0 or end <= start:
     raise SystemExit("Could not locate complete AuthScreen content block; no replacement made")
 
@@ -1125,7 +1125,7 @@ reference_layout = r'''    Box(
         }
     }
 '''
-s = s[:start] + reference_layout + s[end:]
+s = s[:start] + reference_layout + s[end + 1:]
 auth.write_text(s)
 
 required = [
