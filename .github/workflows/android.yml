@@ -59,6 +59,14 @@ jobs:
               source = re.sub(r"^import com\.google\.firebase\.Firebase$\n", "", source, flags=re.M)
               if "Firebase.auth" in source:
                   source = source.replace("Firebase.auth", "FirebaseAuth.getInstance()")
+              # Firebase BoM 35 also requires the non-KTX Storage accessor.
+              # The Firebase facade import above is removed, so migrate Storage
+              # references to FirebaseStorage.getInstance() as well.
+              if "Firebase.storage" in source:
+                  source = source.replace("Firebase.storage", "FirebaseStorage.getInstance()")
+              if "FirebaseStorage.getInstance()" in source:
+                  if "import com.google.firebase.storage.FirebaseStorage" not in source:
+                      source = re.sub(r"^(package [^\\n]+\\n)", r"\\1\\nimport com.google.firebase.storage.FirebaseStorage\\n", source, count=1, flags=re.M)
               if "FirebaseAuth.getInstance()" in source:
                   if "import com.google.firebase.auth.FirebaseAuth" not in source:
                       source = re.sub(r"^(package [^\n]+\n)", r"\1\nimport com.google.firebase.auth.FirebaseAuth\n", source, count=1, flags=re.M)
@@ -73,7 +81,7 @@ jobs:
           leftovers = []
           for path in root.rglob("*.kt"):
               source = path.read_text()
-              if "Firebase.auth" in source or "com.google.firebase.auth.ktx.auth" in source or "com.google.firebase.ktx.Firebase" in source:
+              if "Firebase.auth" in source or "Firebase.storage" in source or "com.google.firebase.auth.ktx.auth" in source or "com.google.firebase.ktx.Firebase" in source:
                   leftovers.append(str(path.relative_to(root)))
           if leftovers:
               raise SystemExit("Old Firebase Auth references remain: " + ", ".join(leftovers))
