@@ -1,5 +1,6 @@
 
 name: Build Social Bari Premium APK
+# Re-run after Robolectric Firebase initialization correction.
 
 on:
   workflow_dispatch:
