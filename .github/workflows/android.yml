@@ -335,6 +335,123 @@ jobs:
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
+      - name: Redesign shared app chrome and home layout
+        run: |
+          python3 - source/socialbari_work/app/src/main/java/com/example <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+
+          # Shared top bar: replace the flat white strip with a royal-blue branded header.
+          p = root / "ui/components/SocialBariComponents.kt"
+          s = p.read_text()
+          replacements = [
+              ("color = MaterialTheme.colorScheme.surface,\n        tonalElevation = 1.dp",
+               "color = MaterialTheme.colorScheme.primary,\n        tonalElevation = 3.dp"),
+              ("color = MaterialTheme.colorScheme.primary\n            )",
+               "color = MaterialTheme.colorScheme.onPrimary\n            )"),
+              ("tint = MaterialTheme.colorScheme.onSurface",
+               "tint = MaterialTheme.colorScheme.onPrimary"),
+          ]
+          for old, new in replacements:
+              if old not in s:
+                  raise SystemExit("Top bar redesign anchor missing: " + old[:70])
+              s = s.replace(old, new, 1)
+          # Add a metallic-gold separator to make the shared header visibly distinct.
+          old = "                )\n            }\n        }\n    }\n}\n"
+          new = "                )\n            }\n            HorizontalDivider(color = MaterialTheme.colorScheme.secondary, thickness = 2.dp)\n        }\n    }\n}\n"
+          if old not in s:
+              raise SystemExit("Top bar divider insertion point missing")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          # Home: add a genuine branded hero panel above the composer, not merely a palette change.
+          p = root / "ui/home/HomeScreen.kt"
+          s = p.read_text()
+          if "import androidx.compose.material3.Surface" not in s:
+              s = s.replace("import androidx.compose.material3.Scaffold\n",
+                            "import androidx.compose.material3.Scaffold\nimport androidx.compose.material3.Surface\n", 1)
+          old = """            item {
+                CreatePostComposerCard(
+"""
+          new = """            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.large,
+                    tonalElevation = 4.dp
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                        Text(
+                            text = stringResource(R.string.app_name).uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "Your community, closer.",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                        )
+                        Text(
+                            text = "Share moments. Stay connected.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
+                        )
+                    }
+                }
+            }
+
+            item {
+                CreatePostComposerCard(
+"""
+          if old not in s:
+              raise SystemExit("Home hero insertion point missing")
+          if "import androidx.compose.foundation.layout.Column\n" not in s:
+              s = s.replace("import androidx.compose.foundation.layout.Box\n",
+                            "import androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.Column\n", 1)
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          # Friends: strengthen the page title hierarchy and make it use the brand primary.
+          p = root / "ui/friends/FriendsScreen.kt"
+          s = p.read_text()
+          old = """                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+"""
+          new = """                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.ExtraBold
+"""
+          if old not in s:
+              raise SystemExit("Friends heading anchor missing")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          # Profile toolbar uses the same premium brand chrome as the main application header.
+          p = root / "ui/profile/ProfileScreens.kt"
+          s = p.read_text()
+          old = """            TopAppBar(
+                title = { Text(profile.fullName, fontWeight = FontWeight.Bold) },
+"""
+          new = """            TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.secondary
+                ),
+                title = { Text(profile.fullName, fontWeight = FontWeight.Bold) },
+"""
+          if old not in s:
+              raise SystemExit("Profile toolbar anchor missing")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          print("Verified UI redesign: branded blue top bar + gold divider, new home hero panel, Friends heading hierarchy, Profile toolbar chrome.")
+          PY
+
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
