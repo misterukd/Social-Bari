@@ -388,6 +388,20 @@ jobs:
 
       - name: Apply final Messenger and approved screen corrections
         run: python3 scripts/finalize_social_bari.py source/socialbari_work/app/src/main/java/com/example
+      - name: Install approved reference login screen and artwork
+        run: |
+          PROJECT_DIR="source/socialbari_work"
+          RESOURCE_DIR="$PROJECT_DIR/app/src/main/res/drawable"
+          AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
+          mkdir -p "$RESOURCE_DIR"
+          cat build_assets/auth_login_reference.part*.b64 | tr -d '\n' | base64 --decode > "$RESOURCE_DIR/auth_login_reference.webp"
+          cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
+          test -s "$RESOURCE_DIR/auth_login_reference.webp"
+          test -s "$AUTH_DIR/AuthScreen.kt"
+          file "$RESOURCE_DIR/auth_login_reference.webp"
+          grep -q 'R.drawable.auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
+          grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
+          echo "Approved screenshot background and real Google Sign-In hit target installed."
 
       - name: Run Firestore security regression tests
         run: |
