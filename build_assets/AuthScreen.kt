@@ -1,5 +1,15 @@
 package com.example.ui.auth
 
+import android.app.Activity
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.input.KeyboardType
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
+import java.util.concurrent.TimeUnit
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +82,14 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val firebaseAuth = remember { FirebaseAuth.getInstance() }
+    var loginMethod by rememberSaveable { mutableStateOf("email") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var phoneNumber by rememberSaveable { mutableStateOf("") }
+    var otpCode by rememberSaveable { mutableStateOf("") }
+    var verificationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var otpSent by rememberSaveable { mutableStateOf(false) }
     var hasAttemptedAutoSignIn by rememberSaveable { mutableStateOf(false) }
     val latestOnAuthSuccess by rememberUpdatedState(onAuthSuccess)
 
@@ -165,7 +183,199 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { loginMethod = "email"; errorMessage = null },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (loginMethod == "email") Color(0xFF174CB8) else Color(0xFFE8EEFA),
+                            contentColor = if (loginMethod == "email") Color.White else Color(0xFF17336D)
+                        )
+                    ) { Text("Email + Password", fontSize = 13.sp) }
+                    Button(
+                        onClick = { loginMethod = "phone"; errorMessage = null },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (loginMethod == "phone") Color(0xFF174CB8) else Color(0xFFE8EEFA),
+                            contentColor = if (loginMethod == "phone") Color.White else Color(0xFF17336D)
+                        )
+                    ) { Text("Mobile OTP", fontSize = 13.sp) }
+                }
+                Spacer(Modifier.height(14.dp))
+
+                if (loginMethod == "email") {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        modifier = Modifier.fillMaxWidth().testTag("email_login_field"),
+                        label = { Text("Email address") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        modifier = Modifier.fillMaxWidth().testTag("email_password_field"),
+                        label = { Text("Password") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                val address = email.trim()
+                                if (address.isBlank()) {
+                                    errorMessage = "Enter your email address first."
+                                } else {
+                                    firebaseAuth.sendPasswordResetEmail(address)
+                                        .addOnSuccessListener { errorMessage = "Password reset link sent to your email." }
+                                        .addOnFailureListener { errorMessage = it.localizedMessage ?: "Could not send reset email." }
+                                }
+                            },
+                            modifier = Modifier.testTag("forgot_password_button")
+                        ) { Text("Forgot Password?") }
+                    }
+                    Button(
+                        onClick = {
+                            val address = email.trim()
+                            if (address.isBlank() || password.isBlank()) {
+                                errorMessage = "Enter your email and password."
+                            } else {
+                                isLoading = true
+                                errorMessage = null
+                                firebaseAuth.signInWithEmailAndPassword(address, password)
+                                    .addOnCompleteListener { task ->
+                                        isLoading = false
+                                        if (task.isSuccessful) latestOnAuthSuccess()
+                                        else errorMessage = task.exception?.localizedMessage ?: "Email login failed."
+                                    }
+                            }
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("email_login_button"),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
+                    ) { Text(if (isLoading) "Please wait..." else "Log In with Email", color = Color.White) }
+                } else {
+                    OutlinedTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it },
+                        modifier = Modifier.fillMaxWidth().testTag("phone_number_field"),
+                        label = { Text("Mobile number (e.g. +8801XXXXXXXXX)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    if (otpSent) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = otpCode,
+                            onValueChange = { otpCode = it.filter(Char::isDigit).take(6) },
+                            modifier = Modifier.fillMaxWidth().testTag("phone_otp_field"),
+                            label = { Text("6-digit OTP") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val activity = (hostActivity ?: context.findActivity()) as? Activity
+                            if (!phoneNumber.trim().startsWith("+") || phoneNumber.trim().length < 8) {
+                                errorMessage = "Enter phone number with country code, e.g. +8801XXXXXXXXX."
+                            } else if (activity == null) {
+                                errorMessage = "Unable to start phone verification on this screen."
+                            } else if (!otpSent) {
+                                isLoading = true
+                                errorMessage = null
+                                val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                                    override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                                        firebaseAuth.signInWithCredential(credential)
+                                            .addOnCompleteListener { task ->
+                                                isLoading = false
+                                                if (task.isSuccessful) latestOnAuthSuccess()
+                                                else errorMessage = task.exception?.localizedMessage ?: "Phone sign-in failed."
+                                            }
+                                    }
+                                    override fun onVerificationFailed(exception: Exception) {
+                                        isLoading = false
+                                        errorMessage = exception.localizedMessage ?: "Phone verification failed."
+                                    }
+                                    override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) {
+                                        isLoading = false
+                                        verificationId = id
+                                        otpSent = true
+                                        errorMessage = "OTP sent. Check your SMS."
+                                    }
+                                }
+                                val options = PhoneAuthOptions.newBuilder(firebaseAuth)
+                                    .setPhoneNumber(phoneNumber.trim())
+                                    .setTimeout(60L, TimeUnit.SECONDS)
+                                    .setActivity(activity)
+                                    .setCallbacks(callbacks)
+                                    .build()
+                                PhoneAuthProvider.verifyPhoneNumber(options)
+                            } else {
+                                val id = verificationId
+                                if (id == null || otpCode.length != 6) {
+                                    errorMessage = "Enter the 6-digit OTP."
+                                } else {
+                                    isLoading = true
+                                    val credential = PhoneAuthProvider.getCredential(id, otpCode)
+                                    firebaseAuth.signInWithCredential(credential)
+                                        .addOnCompleteListener { task ->
+                                            isLoading = false
+                                            if (task.isSuccessful) latestOnAuthSuccess()
+                                            else errorMessage = task.exception?.localizedMessage ?: "Invalid OTP."
+                                        }
+                                }
+                            }
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("phone_otp_action"),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
+                    ) {
+                        Text(
+                            text = when {
+                                isLoading -> "Please wait..."
+                                !otpSent -> "Send OTP"
+                                else -> "Verify OTP & Log In"
+                            },
+                            color = Color.White
+                        )
+                    }
+                }
+
+                if (errorMessage != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = errorMessage!!,
+                        color = if (errorMessage!!.contains("sent", ignoreCase = true)) Color(0xFF16834A) else Color(0xFFB3261E),
+                        fontSize = 12.sp,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    Text("OR", color = Color(0xFF7B8496), fontSize = 12.sp)
+                    Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = {
                         errorMessage = null
