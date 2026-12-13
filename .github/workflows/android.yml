@@ -342,14 +342,17 @@ jobs:
           import sys
           root = Path(sys.argv[1])
 
-          # Shared top bar: replace the flat white strip with a royal-blue branded header.
           p = root / "ui/components/SocialBariComponents.kt"
           s = p.read_text()
           replacements = [
-              ("color = MaterialTheme.colorScheme.surface,\n        tonalElevation = 1.dp",
-               "color = MaterialTheme.colorScheme.primary,\n        tonalElevation = 3.dp"),
-              ("color = MaterialTheme.colorScheme.primary\n            )",
-               "color = MaterialTheme.colorScheme.onPrimary\n            )"),
+              ("""color = MaterialTheme.colorScheme.surface,
+                  tonalElevation = 1.dp""",
+               """color = MaterialTheme.colorScheme.primary,
+                  tonalElevation = 3.dp"""),
+              ("""color = MaterialTheme.colorScheme.primary
+                      )""",
+               """color = MaterialTheme.colorScheme.onPrimary
+                      )"""),
               ("tint = MaterialTheme.colorScheme.onSurface",
                "tint = MaterialTheme.colorScheme.onPrimary"),
           ]
@@ -357,20 +360,32 @@ jobs:
               if old not in s:
                   raise SystemExit("Top bar redesign anchor missing: " + old[:70])
               s = s.replace(old, new, 1)
-          # Add a metallic-gold separator to make the shared header visibly distinct.
-          old = "                )\n            }\n        }\n    }\n}\n"
-          new = "                )\n            }\n            HorizontalDivider(color = MaterialTheme.colorScheme.secondary, thickness = 2.dp)\n        }\n    }\n}\n"
+          old = """                )
+                    }
+                }
+            }
+        }
+        """
+          new = """                )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.secondary, thickness = 2.dp)
+            }
+        }
+        """
           if old not in s:
               raise SystemExit("Top bar divider insertion point missing")
           s = s.replace(old, new, 1)
           p.write_text(s)
 
-          # Home: add a genuine branded hero panel above the composer, not merely a palette change.
           p = root / "ui/home/HomeScreen.kt"
           s = p.read_text()
           if "import androidx.compose.material3.Surface" not in s:
               s = s.replace("import androidx.compose.material3.Scaffold\n",
                             "import androidx.compose.material3.Scaffold\nimport androidx.compose.material3.Surface\n", 1)
+          if "import androidx.compose.foundation.layout.Column\n" not in s:
+              s = s.replace("import androidx.compose.foundation.layout.Box\n",
+                            "import androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.Column\n", 1)
           old = """            item {
                 CreatePostComposerCard(
 """
@@ -408,13 +423,9 @@ jobs:
 """
           if old not in s:
               raise SystemExit("Home hero insertion point missing")
-          if "import androidx.compose.foundation.layout.Column\n" not in s:
-              s = s.replace("import androidx.compose.foundation.layout.Box\n",
-                            "import androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.Column\n", 1)
           s = s.replace(old, new, 1)
           p.write_text(s)
 
-          # Friends: strengthen the page title hierarchy and make it use the brand primary.
           p = root / "ui/friends/FriendsScreen.kt"
           s = p.read_text()
           old = """                    style = MaterialTheme.typography.headlineSmall,
@@ -429,7 +440,6 @@ jobs:
           s = s.replace(old, new, 1)
           p.write_text(s)
 
-          # Profile toolbar uses the same premium brand chrome as the main application header.
           p = root / "ui/profile/ProfileScreens.kt"
           s = p.read_text()
           old = """            TopAppBar(
@@ -448,8 +458,7 @@ jobs:
               raise SystemExit("Profile toolbar anchor missing")
           s = s.replace(old, new, 1)
           p.write_text(s)
-
-          print("Verified UI redesign: branded blue top bar + gold divider, new home hero panel, Friends heading hierarchy, Profile toolbar chrome.")
+          print("Verified shared header, Home hero, Friends title and Profile toolbar redesign.")
           PY
 
       - name: Archive complete Android source for full theme audit
