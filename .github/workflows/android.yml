@@ -400,6 +400,7 @@ jobs:
           test -s "$RESOURCE_DIR/social_bari_logo.jpg"
           convert "$RESOURCE_DIR/social_bari_logo.jpg" "$RESOURCE_DIR/social_bari_logo.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
+          rm "$RESOURCE_DIR/social_bari_logo.jpg"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
           test -s "$AUTH_DIR/AuthScreen.kt"
           grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
