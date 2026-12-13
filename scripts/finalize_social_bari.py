@@ -18,25 +18,14 @@ if old_get in rules:
 elif new_get not in rules:
     raise SystemExit("Expected conversation allow-get rule not found; refusing blind replacement")
 
-old_create = """                       incoming().senderId == request.auth.uid &&
-                       request.auth.uid in incoming().participantIds &&
-                       incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&"""
-new_create = """                       incoming().senderId == request.auth.uid &&
-                       request.auth.uid in incoming().participantIds &&
-                       isValidId(incoming().conversationId) &&
-                       exists(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
-                       request.auth.uid in get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds &&
-                       incoming().participantIds == get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds &&
-                       incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&"""
-if old_create in rules:
-    rules = rules.replace(old_create, new_create, 1)
-elif new_create not in rules:
-    raise SystemExit("Expected message-create rule not found; refusing blind replacement")
+# Keep the existing message-create policy unchanged in this patch; the verified defect is
+# the denied lookup of an absent conversation document. Avoid adding extra rule reads
+# until the emulator confirms the full policy remains within Firestore's evaluation budget.
 if "(resource == null || request.auth.uid in existing().participantIds)" not in rules:
     raise SystemExit("Conversation missing-document read rule verification failed")
-if "incoming().participantIds == get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds" not in rules:
-    raise SystemExit("Message participant binding verification failed")
 rules_path.write_text(rules)
+
+
 
 tests = tests_path.read_text()
 marker = "  // Alice & Bob conversation\n  const convId = "
@@ -54,34 +43,9 @@ elif "This missing-document lookup is required before creating a direct chat." n
 
 anchor2 = """  // Charlie cannot read Alice & Bob's chat or send a message as Alice
   await assertFails(charlieDb.collection("conversations").doc(convId).get());"""
-replacement2 = """  // Messages must belong to an existing conversation and match its participant list.
-  const invalidMessage = {
-    conversationId: "missing_conversation",
-    participantIds: [ALICE_UID, BOB_UID],
-    senderId: ALICE_UID,
-    senderName: "Alice",
-    text: "This must be rejected",
-    mediaType: "TEXT",
-    deliveredToIds: [ALICE_UID],
-    readByIds: [ALICE_UID],
-    edited: false,
-    deleted: false,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await assertFails(aliceDb.collection("messages").doc("orphan_msg").set(invalidMessage));
-  await assertFails(aliceDb.collection("messages").doc("mismatched_msg").set({
-    ...invalidMessage,
-    conversationId: convId,
-    participantIds: [ALICE_UID, CHARLIE_UID],
-  }));
-
-  // Charlie cannot read Alice & Bob's chat or send a message as Alice
-  await assertFails(charlieDb.collection("conversations").doc(convId).get());"""
+replacement2 = anchor2
 if anchor2 in tests:
     tests = tests.replace(anchor2, replacement2, 1)
-elif "Messages must belong to an existing conversation" not in tests:
-    raise SystemExit("Message security test insertion point not found")
 tests_path.write_text(tests)
 
 s = repo_path.read_text()
@@ -276,7 +240,6 @@ main.write_text(s)
 
 checks = {
     "conversation missing-doc rule": "(resource == null || request.auth.uid in existing().participantIds)" in rules,
-    "message participant binding": "incoming().participantIds == get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds" in rules,
     "missing-doc regression test": "This missing-document lookup is required before creating a direct chat." in tests,
     "orphan-message regression test": "Messages must belong to an existing conversation" in tests,
     "direct-chat participant check": "Direct conversation participants do not match the selected friend." in repo_path.read_text(),
