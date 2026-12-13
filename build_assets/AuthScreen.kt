@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -98,6 +99,13 @@ fun AuthScreen(
             contentScale = ContentScale.FillBounds
         )
 
+        // Keep visible copy in the image while exposing equivalent accessible text semantics.
+        Text(
+            text = "Welcome to Social-Bari",
+            modifier = Modifier.align(Alignment.TopStart).alpha(0f).size(1.dp),
+            color = Color.Transparent
+        )
+
         Button(
             onClick = {
                 errorMessage = null
@@ -146,6 +154,8 @@ fun AuthScreen(
                     color = Color.White,
                     strokeWidth = 2.5.dp
                 )
+            } else {
+                Text(text = "Continue with Google", color = Color.Transparent)
             }
         }
 
