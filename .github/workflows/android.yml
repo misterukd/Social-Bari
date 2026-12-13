@@ -292,22 +292,22 @@ jobs:
           color = color_path.read_text()
           theme = theme_path.read_text()
           replacements = {
-              "val LightSurface = Color(0xFFEAF0FF)": "val LightSurface = Color(0xFF0B1F4D)",
-              "val LightSurfaceVariant = Color(0xFFDCE7FF)": "val LightSurfaceVariant = Color(0xFF1746D1)",
-              "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFFFFFFFF)",
-              "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFFE0E9FF)",
-              "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFF8CA8D8)",
-              "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFF34558F)",
+              "val LightSurface = Color(0xFFEAF0FF)": "val LightSurface = Color(0xFFFFFFFF)",
+              "val LightSurfaceVariant = Color(0xFFDCE7FF)": "val LightSurfaceVariant = Color(0xFFEAF0FF)",
+              "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFF101B36)",
+              "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFF53627D)",
+              "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFF91A4C5)",
+              "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFFD4E0F5)",
           }
           for old, new in replacements.items():
               if old not in color and new not in color:
                   raise SystemExit("Missing expected theme token: " + old)
               color = color.replace(old, new)
           theme_replacements = {
-              "surfaceContainerLowest = Color(0xFFE3EBFF)": "surfaceContainerLowest = Color(0xFF0B1F4D)",
-              "surfaceContainerLow = Color(0xFFEDF2FF)": "surfaceContainerLow = Color(0xFF12336D)",
-              "surfaceContainerHigh = Color(0xFFDCE7FF)": "surfaceContainerHigh = Color(0xFF1746D1)",
-              "surfaceContainerHighest = Color(0xFFD2DFFF)": "surfaceContainerHighest = Color(0xFF2355A0)",
+              "surfaceContainerLowest = Color(0xFFE3EBFF)": "surfaceContainerLowest = Color(0xFFFFFFFF)",
+              "surfaceContainerLow = Color(0xFFEDF2FF)": "surfaceContainerLow = Color(0xFFF7F9FE)",
+              "surfaceContainerHigh = Color(0xFFDCE7FF)": "surfaceContainerHigh = Color(0xFFEDF2FB)",
+              "surfaceContainerHighest = Color(0xFFD2DFFF)": "surfaceContainerHighest = Color(0xFFE2EBFA)",
           }
           for old, new in theme_replacements.items():
               if old not in theme and new not in theme:
@@ -330,10 +330,10 @@ jobs:
               )
               test = test.replace(
                   "        assertEquals(Color(0xFFF5F7FF), background)",
-                  "        assertEquals(Color(0xFFF5F7FF), background)\n        assertEquals(Color(0xFF0B1F4D), surface)\n        assertEquals(Color(0xFF1746D1), surfaceVariant)"
+                  "        assertEquals(Color(0xFFF5F7FF), background)\n        assertEquals(Color(0xFFFFFFFF), surface)\n        assertEquals(Color(0xFFEAF0FF), surfaceVariant)"
               )
               test_path.write_text(test)
-          print("Verified: shared light-theme cards use deep navy, blue surfaces and gold accents.")
+          print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
       - name: Archive complete Android source for full theme audit
         run: |
