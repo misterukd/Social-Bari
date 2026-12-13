@@ -273,6 +273,53 @@ elif "style = MaterialTheme.typography.headlineMedium" not in s:
     raise SystemExit("Auth logo block did not match expected source; refusing blind replacement")
 auth.write_text(s)
 
+# Apply the approved second login reference: bright white center, blue/gold frame,
+# larger logo and wordmark, and a rounded royal-blue Google button.
+s = auth.read_text()
+replacements = [
+    ("""            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            )""",
+     """            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF06164A), Color(0xFF123DAA), Color(0xFF06164A))
+                )
+            )"""),
+    (".padding(horizontal = 24.dp, vertical = 16.dp),", ".padding(horizontal = 16.dp, vertical = 12.dp),"),
+    ("shape = RoundedCornerShape(28.dp),\n                colors = CardDefaults.cardColors(containerColor = Color(0xFFDCE7FF)),\n                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)",
+     "shape = RoundedCornerShape(30.dp),\n                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FBFF)),\n                elevation = CardDefaults.cardElevation(defaultElevation = 18.dp)"),
+    (".height(204.dp)", ".height(340.dp)"),
+    ("""Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFF0B1F4D),
+                                        Color(0xFF1746D1),
+                                        Color(0xFFD4AF37)
+                                    )
+                                )""",
+     """Brush.verticalGradient(
+                                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF2F7FF), Color(0xFFEAF1FF))
+                                )"""),
+    ("verticalArrangement = Arrangement.spacedBy(8.dp)", "verticalArrangement = Arrangement.spacedBy(10.dp)"),
+    (".size(156.dp)\n                                    .clip(RoundedCornerShape(24.dp))", ".size(224.dp)\n                                    .clip(RoundedCornerShape(32.dp))"),
+    ("style = MaterialTheme.typography.headlineMedium,\n                                color = Color.White,", "style = MaterialTheme.typography.headlineLarge,\n                                color = Color(0xFF1248C8),"),
+    (".padding(24.dp),", ".padding(horizontal = 24.dp, vertical = 22.dp),"),
+    ("shape = RoundedCornerShape(16.dp),\n                            colors = ButtonDefaults.buttonColors(\n                                containerColor = MaterialTheme.colorScheme.primary,\n                                contentColor = MaterialTheme.colorScheme.onPrimary",
+     "shape = RoundedCornerShape(40.dp),\n                            colors = ButtonDefaults.buttonColors(\n                                containerColor = Color(0xFF0649D8),\n                                contentColor = Color.White"),
+    ("color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),", "color = Color(0xFFE8F0FF),"),
+]
+for old, new in replacements:
+    if old in s:
+        s = s.replace(old, new, 1)
+    elif new not in s:
+        raise SystemExit("Login theme replacement did not match expected AuthScreen source: " + old[:90])
+auth.write_text(s)
+
 main = java_root / "MainActivity.kt"
 s = main.read_text()
 s = s.replace(
