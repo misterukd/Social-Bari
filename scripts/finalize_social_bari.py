@@ -8,6 +8,16 @@ tests_path = project_root / "firestore.test.js"
 repo_path = java_root / "data/repository/MessengerRepository.kt"
 
 rules = rules_path.read_text()
+# Conversation metadata lists do not grant access; validate their container and size
+# without expanding the 50-slot string validator four times in the same write rule.
+rules = rules.replace(
+    "isBoundedStringList(data.typingUserIds, 50, 128)",
+    "(data.typingUserIds is list && data.typingUserIds.size() <= 50)"
+)
+rules = rules.replace(
+    "isBoundedStringList(data.unreadUserIds, 50, 128)",
+    "(data.unreadUserIds is list && data.unreadUserIds.size() <= 50)"
+)
 old_get = """      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().participantIds;"""
 new_get = """      // Authenticated users may check whether a deterministic direct-chat document exists.
       // Existing conversations remain readable only by their participants.
