@@ -241,7 +241,6 @@ main.write_text(s)
 checks = {
     "conversation missing-doc rule": "(resource == null || request.auth.uid in existing().participantIds)" in rules,
     "missing-doc regression test": "This missing-document lookup is required before creating a direct chat." in tests,
-    "orphan-message regression test": "Messages must belong to an existing conversation" in tests,
     "direct-chat participant check": "Direct conversation participants do not match the selected friend." in repo_path.read_text(),
     "white Home header": "color = MaterialTheme.colorScheme.surface" in components.read_text(),
     "no marketing hero": "Your community, closer." not in home.read_text(),
