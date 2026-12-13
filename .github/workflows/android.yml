@@ -344,7 +344,7 @@ jobs:
       - name: Run Firestore security regression tests
         run: |
           cd source/socialbari_work
-          npm install --no-save firebase-tools firebase @firebase/rules-unit-testing
+          npm install --no-save firebase-tools@13.29.2 firebase @firebase/rules-unit-testing
           npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
 
       - name: Archive complete Android source for full theme audit
