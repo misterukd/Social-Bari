@@ -169,27 +169,27 @@ s = components.read_text()
 s = s.replace(
     """    Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primary,
-        tonalElevation = 3.dp
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp
     ) {""",
     """    Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp
+        color = MaterialTheme.colorScheme.primary,
+        tonalElevation = 3.dp
     ) {""",
     1,
 )
 s = s.replace(
-    "SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.onPrimary)",
     "SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.primary)",
+    "SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.onPrimary)",
     1,
 )
 start = s.index("fun SocialBariTopBar(")
 end = s.index("@Composable\nfun CreatePostComposerCard", start)
-chunk = s[start:end].replace("tint = MaterialTheme.colorScheme.onPrimary", "tint = MaterialTheme.colorScheme.primary")
+chunk = s[start:end].replace("tint = MaterialTheme.colorScheme.primary", "tint = MaterialTheme.colorScheme.onPrimary")
 chunk = chunk.replace(
-    "HorizontalDivider(color = MaterialTheme.colorScheme.secondary, thickness = 2.dp)",
     "HorizontalDivider(color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f), thickness = 1.dp)",
+    "HorizontalDivider(color = MaterialTheme.colorScheme.secondary, thickness = 2.dp)",
 )
 s = s[:start] + chunk + s[end:]
 components.write_text(s)
@@ -295,8 +295,8 @@ checks = {
     "conversation missing-doc rule": "(resource == null || request.auth.uid in existing().participantIds)" in rules,
     "missing-doc regression test": "This missing-document lookup is required before creating a direct chat." in tests,
     "direct-chat participant check": "Direct conversation participants do not match the selected friend." in repo_path.read_text(),
-    "white Home header": "color = MaterialTheme.colorScheme.surface" in components.read_text(),
-    "no marketing hero": "Your community, closer." not in home.read_text(),
+    "blue Home header": "color = MaterialTheme.colorScheme.primary" in components.read_text(),
+    "approved Home hero": "Your community, closer." in home.read_text(),
     "Login wordmark": "style = MaterialTheme.typography.headlineMedium" in auth.read_text(),
     "white bottom navigation": "containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars" in main.read_text(),
 }
