@@ -335,6 +335,9 @@ jobs:
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
+      - name: Apply verified premium UI redesign
+        run: python3 scripts/redesign_social_bari_ui.py source/socialbari_work/app/src/main/java/com/example
+
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
