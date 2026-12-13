@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 
 java_root = Path(sys.argv[1])
-project_root = java_root.parents[4]
+project_root = java_root.parents[5]
 rules_path = project_root / "firestore.rules"
 tests_path = project_root / "firestore.test.js"
 repo_path = java_root / "data/repository/MessengerRepository.kt"
