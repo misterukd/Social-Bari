@@ -275,7 +275,7 @@ s = s.replace(
 main.write_text(s)
 
 checks = {
-    "conversation missing-doc rule": "!exists(/databases/$(database)/documents/conversations/$(conversationId))" in rules,
+    "conversation missing-doc rule": "(resource == null || request.auth.uid in existing().participantIds)" in rules,
     "message participant binding": "incoming().participantIds == get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds" in rules,
     "missing-doc regression test": "This missing-document lookup is required before creating a direct chat." in tests,
     "orphan-message regression test": "Messages must belong to an existing conversation" in tests,
