@@ -558,3 +558,148 @@ reference_test.write_text(test_source)
 print("Robolectric auth test now validates the supplied reference design instead of removed tabs.")
 
 
+# Fine visual match to the user's original phone mockup:
+# gold diagonal corner ribbons, two-tone wordmark, gradient Google button,
+# compact two-line security panel and softer white logo header.
+auth = java_root / "ui/auth/AuthScreen.kt"
+s = auth.read_text()
+
+imports = [
+    ("import androidx.compose.foundation.Canvas", "import androidx.compose.foundation.Canvas"),
+    ("import androidx.compose.foundation.border", "import androidx.compose.foundation.border"),
+    ("import androidx.compose.ui.geometry.Offset", "import androidx.compose.ui.geometry.Offset"),
+    ("import androidx.compose.ui.graphics.StrokeCap", "import androidx.compose.ui.graphics.StrokeCap"),
+]
+for token, line in imports:
+    if line not in s:
+        anchor = "import androidx.compose.foundation.Image"
+        s = s.replace(anchor, anchor + "\n" + line, 1)
+
+s = s.replace(
+    "colors = listOf(Color(0xFFFFFFFF), Color(0xFFF2F7FF), Color(0xFFEAF1FF))",
+    "colors = listOf(Color.White, Color(0xFFFBFDFF), Color(0xFFF5F8FF))",
+    1
+)
+s = s.replace(".size(224.dp)", ".size(204.dp)", 1)
+
+old_wordmark = """                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = Color(0xFF1248C8),
+                                fontWeight = FontWeight.ExtraBold
+                            )"""
+new_wordmark = """                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Social-",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = Color(0xFF1248C8),
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = "Bari",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = Color(0xFFD49A16),
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }"""
+if old_wordmark in s:
+    s = s.replace(old_wordmark, new_wordmark, 1)
+elif new_wordmark not in s:
+    raise SystemExit("Two-tone wordmark anchor not found; refusing partial visual patch")
+
+# Put the reference's gold diagonal accents behind the white login panel.
+outer_anchor = """            .navigationBarsPadding()
+    ) {
+        Column("""
+canvas_block = """            .navigationBarsPadding()
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val gold = Brush.linearGradient(
+                colors = listOf(Color(0xFF9A6508), Color(0xFFFFE79A), Color(0xFFC58A12)),
+                start = Offset(0f, size.height * 0.12f),
+                end = Offset(size.width * 0.55f, 0f)
+            )
+            drawLine(
+                brush = gold,
+                start = Offset(-size.width * 0.08f, size.height * 0.16f),
+                end = Offset(size.width * 0.55f, -size.height * 0.015f),
+                strokeWidth = 15.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                brush = gold,
+                start = Offset(-size.width * 0.08f, size.height * 0.19f),
+                end = Offset(size.width * 0.42f, size.height * 0.035f),
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                brush = gold,
+                start = Offset(-size.width * 0.08f, size.height * 0.88f),
+                end = Offset(size.width * 0.52f, size.height * 1.03f),
+                strokeWidth = 14.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        Column("""
+if outer_anchor in s:
+    s = s.replace(outer_anchor, canvas_block, 1)
+elif "Canvas(modifier = Modifier.fillMaxSize())" not in s:
+    raise SystemExit("Outer login background anchor not found")
+
+# Gold-edged royal-blue gradient action button.
+s = s.replace(
+    """colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF0649D8),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .testTag("google_sign_in_button")""",
+    """colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = Color.White
+                            ),
+                            border = androidx.compose.foundation.BorderStroke(
+                                2.dp,
+                                Brush.horizontalGradient(listOf(Color(0xFF9C6A0B), Color(0xFFFFE89A), Color(0xFFB77A08)))
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .background(
+                                    Brush.horizontalGradient(listOf(Color(0xFF0879F5), Color(0xFF0642C9), Color(0xFF0879F5))),
+                                    RoundedCornerShape(40.dp)
+                                )
+                                .testTag("google_sign_in_button")""",
+    1
+)
+
+# Make the security message compact like the reference's two-line callout.
+s = s.replace(
+    "style = MaterialTheme.typography.bodyMedium,\n                                    color = Color(0xFF173C28),\n                                    fontWeight = FontWeight.SemiBold,",
+    "style = MaterialTheme.typography.bodySmall,\n                                    color = Color(0xFF173C28),\n                                    fontWeight = FontWeight.SemiBold,",
+    1
+)
+s = s.replace(
+    "modifier = Modifier.padding(14.dp)\n                            ) {\n                                Icon(\n                                    imageVector = Icons.Rounded.VerifiedUser",
+    "modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)\n                            ) {\n                                Icon(\n                                    imageVector = Icons.Rounded.VerifiedUser",
+    1
+)
+
+checks = [
+    "text = \"Social-\"",
+    "text = \"Bari\"",
+    "Canvas(modifier = Modifier.fillMaxSize())",
+    "Color(0xFFFFE89A)",
+    "Brush.horizontalGradient(listOf(Color(0xFF0879F5)",
+    "style = MaterialTheme.typography.bodySmall",
+]
+if any(x not in s for x in checks):
+    raise SystemExit("Reference visual verification failed; refusing to write incomplete patch")
+auth.write_text(s)
+print("Reference visual refinements applied: gold corner ribbons, blue/gold wordmark, gold-edged gradient Google button, compact security callout.")
+
+
+
