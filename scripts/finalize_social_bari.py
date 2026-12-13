@@ -533,6 +533,7 @@ print("Reference login screen applied: centered brand, no language/mode tabs, Go
 # Keep Robolectric expectations aligned with the approved reference design.
 # The previous test required Login/Create tabs, which this design intentionally removes.
 reference_test = project_root / "app/src/test/java/com/example/ExampleRobolectricTest.kt"
+test_source = reference_test.read_text()
 # Robolectric has no google-services.json resources. Initialize a test-only FirebaseApp
 # before composing AuthScreen; production continues to use the real app Firebase config.
 if "import com.google.firebase.FirebaseApp" not in test_source:
