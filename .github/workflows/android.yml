@@ -38,9 +38,27 @@ jobs:
           unzip -q "$ZIP_FILE" -d source
 
           PROJECT_DIR="source/socialbari_work"
-          # Use the published Kotlin Compose plugin version available in the configured repositories.
-          sed -i 's/kotlin = "2.4.21"/kotlin = "2.2.20"/' "$PROJECT_DIR/gradle/libs.versions.toml"
-          grep -q 'kotlin = "2.2.20"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin plugin version update failed"; exit 1; }
+          # Keep Kotlin aligned with Firebase Auth's Kotlin 2.4 metadata.
+          sed -i 's/kotlin = "2.2.20"/kotlin = "2.4.21"/' "$PROJECT_DIR/gradle/libs.versions.toml"
+          grep -q 'kotlin = "2.4.21"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin version alignment failed"; exit 1; }
+          # Firebase BoM 35 no longer exposes the old Firebase.auth KTX extension.
+          # Use the stable Java SDK accessor across the project instead.
+          python3 - "$PROJECT_DIR/app/src/main/java" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          changed = 0
+          for path in root.rglob("*.kt"):
+              source = path.read_text()
+              if "Firebase.auth" in source or "import com.google.firebase.auth.auth" in source:
+                  source = source.replace("import com.google.firebase.auth.auth", "import com.google.firebase.auth.FirebaseAuth")
+                  source = source.replace("Firebase.auth", "FirebaseAuth.getInstance()")
+                  path.write_text(source)
+                  changed += 1
+          if changed != 11:
+              raise SystemExit(f"Expected 11 Firebase Auth source files to be updated, found {changed}")
+          print(f"Updated Firebase Auth accessor in {changed} Kotlin files.")
+          PY
 
           # Always install the current Firebase OAuth configuration.
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
