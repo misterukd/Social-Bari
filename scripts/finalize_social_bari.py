@@ -8,6 +8,48 @@ tests_path = project_root / "firestore.test.js"
 repo_path = java_root / "data/repository/MessengerRepository.kt"
 
 rules = rules_path.read_text()
+# Keep the messenger policy within Firestore's 1,000-expression evaluation budget.
+# The fixed 50-slot validators were expanded repeatedly across four conversation
+# metadata arrays and three message arrays. Use bounded lists and subset checks instead.
+conv_start = rules.index("    function isValidConversation(data) {")
+msg_start = rules.index("    function isValidMessage(data) {", conv_start)
+conv_end = msg_start
+new_conversation = """    function isValidConversation(data) {
+      return data.type in ['DIRECT', 'GROUP'] &&
+             data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
+             data.adminIds is list && data.adminIds.size() <= 20 && data.adminIds.hasOnly(data.participantIds) &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
+             (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
+             (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
+             data.typingUserIds is list && data.typingUserIds.size() <= 50 && data.typingUserIds.hasOnly(data.participantIds) &&
+             data.unreadUserIds is list && data.unreadUserIds.size() <= 50 && data.unreadUserIds.hasOnly(data.participantIds) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+"""
+rules = rules[:conv_start] + new_conversation + rules[msg_start:]
+msg_start = rules.index("    function isValidMessage(data) {")
+msg_end = rules.index("    function isValidGroup(data) {", msg_start)
+new_message = """    function isValidMessage(data) {
+      return isValidId(data.conversationId) &&
+             data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
+             isValidId(data.senderId) && data.senderId in data.participantIds &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
+             (!('mediaUrl' in data) || isValidUrl(data.mediaUrl)) &&
+             data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE'] &&
+             (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
+             (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
+             data.deliveredToIds is list && data.deliveredToIds.size() <= 50 && data.deliveredToIds.hasOnly(data.participantIds) &&
+             data.readByIds is list && data.readByIds.size() <= 50 && data.readByIds.hasOnly(data.participantIds) &&
+             data.edited is bool && data.deleted is bool &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+"""
+rules = rules[:msg_start] + new_message + rules[msg_end:]
 # Conversation metadata lists do not grant access; validate their container and size
 # without expanding the 50-slot string validator four times in the same write rule.
 rules = rules.replace(
