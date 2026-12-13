@@ -62,6 +62,23 @@ s = s.replace(
 )
 if "wordmarkColor = MaterialTheme.colorScheme.onPrimary" not in s:
     raise SystemExit("Shared top bar wordmark patch failed")
+s = s.replace(
+    "horizontalArrangement = Arrangement.spacedBy(10.dp)",
+    "horizontalArrangement = Arrangement.spacedBy(8.dp)",
+    1,
+)
+s = s.replace(
+    "modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))",
+    "modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))",
+    1,
+)
+s = s.replace(
+    ".padding(horizontal = 16.dp, vertical = 10.dp),",
+    ".padding(horizontal = 12.dp, vertical = 6.dp),",
+    1,
+)
+if "Modifier.size(34.dp)" not in s:
+    raise SystemExit("Compact in-app logo verification failed")
 p.write_text(s)
 
 # Home feed: add a real branded welcome panel above the composer without touching feed state/actions.
