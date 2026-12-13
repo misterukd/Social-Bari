@@ -351,3 +351,182 @@ failed = [name for name, ok in checks.items() if not ok]
 if failed:
     raise SystemExit("Final source verification failed: " + ", ".join(failed))
 print("Final Messenger + approved UI source patch verified.")
+
+
+# Match the supplied reference login screen: no language chips or account-mode tabs,
+# centered welcome copy, prominent Google action, and separate security/info panels.
+auth = java_root / "ui/auth/AuthScreen.kt"
+s = auth.read_text()
+
+language_row_start = """            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {"""
+if language_row_start in s:
+    start = s.index(language_row_start)
+    end_marker = """            Spacer(modifier = Modifier.height(20.dp))"""
+    end = s.index(end_marker, start)
+    s = s[:start] + s[end:]
+elif "auth_lang_en_chip" in s or "auth_lang_bn_chip" in s:
+    raise SystemExit("Language selector layout changed; refusing unsafe removal")
+
+tabs_start = "                        SingleChoiceSegmentedButtonRow("
+if tabs_start in s:
+    start = s.index(tabs_start)
+    end_marker = """                        Text(
+                            text = if (mode == AuthEntryMode.LOGIN) {"""
+    end = s.index(end_marker, start)
+    s = s[:start] + s[end:]
+elif "auth_mode_login" in s or "auth_mode_create" in s:
+    raise SystemExit("Account mode tabs changed; refusing unsafe removal")
+
+s = s.replace(
+    """text = if (mode == AuthEntryMode.LOGIN) {
+                                stringResource(R.string.auth_welcome_title)
+                            } else {
+                                stringResource(R.string.auth_create_title)
+                            }""",
+    """text = stringResource(R.string.auth_welcome_title)""",
+    1
+)
+s = s.replace(
+    """text = if (mode == AuthEntryMode.LOGIN) {
+                                stringResource(R.string.auth_welcome_subtitle)
+                            } else {
+                                stringResource(R.string.auth_create_subtitle)
+                            }""",
+    """text = stringResource(R.string.auth_welcome_subtitle)""",
+    1
+)
+s = s.replace(
+    """text = if (mode == AuthEntryMode.LOGIN) {
+                                        stringResource(R.string.auth_google_button)
+                                    } else {
+                                        stringResource(R.string.auth_google_create_button)
+                                    }""",
+    """text = stringResource(R.string.auth_google_button)""",
+    1
+)
+
+# Give the Google action the larger, reference-style touch target and a Google-blue G.
+s = s.replace(
+    """.height(56.dp)
+                                .testTag("google_sign_in_button")""",
+    """.height(64.dp)
+                                .testTag("google_sign_in_button")""",
+    1
+)
+s = s.replace(
+    """color = MaterialTheme.colorScheme.primary
+                                    )""",
+    """color = Color(0xFF4285F4)
+                                    )""",
+    1
+)
+
+# Distinct security panel with a green shield, plus a blue information panel.
+s = s.replace(
+    """                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.auth_provider_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }""",
+    """                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFEAF7EE),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(14.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = Color(0xFF159447),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.auth_provider_note),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color(0xFF173C28),
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Start
+                                )
+                            }
+                        }""",
+    1
+)
+s = s.replace(
+    """color = Color(0xFFE8F0FF),
+                            modifier = Modifier.fillMaxWidth()""",
+    """color = Color(0xFFE8F0FF),
+                            modifier = Modifier.fillMaxWidth()""",
+    1
+)
+s = s.replace(
+    """tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)""",
+    """tint = Color(0xFF1456C5),
+                                    modifier = Modifier.size(20.dp)""",
+    1
+)
+s = s.replace(
+    """color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}""",
+    """color = Color(0xFF17366F),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}""",
+    1
+)
+
+required = [
+    "auth_welcome_title",
+    "auth_provider_note",
+    "auth_email_console_note",
+    ".height(64.dp)",
+    "Color(0xFFEAF7EE)",
+    "Color(0xFF1456C5)",
+]
+if any(token not in s for token in required):
+    raise SystemExit("Reference login screen verification failed; refusing to write partial UI")
+if "auth_lang_en_chip" in s or "auth_mode_login" in s:
+    raise SystemExit("Language or account-mode controls remain on the login screen")
+auth.write_text(s)
+print("Reference login screen applied: centered brand, no language/mode tabs, Google sign-in, security and info panels.")
+
