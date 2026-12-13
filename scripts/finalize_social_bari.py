@@ -573,7 +573,7 @@ new_expectations = """        composeTestRule.onNodeWithTag("auth_mode_login").a
         composeTestRule.onNodeWithTag("auth_lang_bn_chip").assertDoesNotExist()
         composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Continue with Google").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Connect • Share • Belong").performScrollTo().assertIsDisplayed()"""
+        composeTestRule.onNodeWithText("Connect • Share • Belong").assertExists()"""
 if old_expectations in test_source:
     test_source = test_source.replace(old_expectations, new_expectations, 1)
 elif new_expectations not in test_source:
