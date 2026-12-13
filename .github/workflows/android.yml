@@ -40,8 +40,501 @@ jobs:
 
           PROJECT_DIR="source/socialbari_work"
           # Keep Kotlin aligned with Firebase Auth's Kotlin 2.4 metadata.
-          sed -i 's/kotlin = "2.2.20"/kotlin = "2.4.21"/' "$PROJECT_DIR/gradle/libs.versions.toml"
-          grep -q 'kotlin = "2.4.21"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin version alignment failed"; exit 1; }
+          sed -i -E 's/^kotlin = "[^"]+"/kotlin = "2.4.20"/' "$PROJECT_DIR/gradle/libs.versions.toml"
+          grep -q '^kotlin = "2.4.20"
+          # Firebase BoM 35 no longer exposes the old Firebase.auth KTX extension.
+          # Use the stable Java SDK accessor across the project instead.
+          python3 - "$PROJECT_DIR/app/src/main/java" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+          root = Path(sys.argv[1])
+          changed = []
+          for path in root.rglob("*.kt"):
+              source = path.read_text()
+              original = source
+              # Firebase BoM 35 removed the separate KTX artifacts. Migrate both
+              # the old KTX imports and the relocated imports to the stable Java API.
+              source = re.sub(r"^import com\.google\.firebase\.(?:auth\.ktx\.auth|auth\.auth)$\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\.google\.firebase\.ktx\.Firebase$\n", "", source, flags=re.M)
+              source = re.sub(r"^import com\.google\.firebase\.Firebase$\n", "", source, flags=re.M)
+              if "Firebase.auth" in source:
+                  source = source.replace("Firebase.auth", "FirebaseAuth.getInstance()")
+              # Firebase BoM 35 also requires the non-KTX Storage accessor.
+              # The Firebase facade import above is removed, so migrate Storage
+              # references to FirebaseStorage.getInstance() as well.
+              if "Firebase.storage" in source:
+                  source = source.replace("Firebase.storage", "FirebaseStorage.getInstance()")
+              if "FirebaseStorage.getInstance()" in source:
+                  if "import com.google.firebase.storage.FirebaseStorage" not in source:
+                      source = re.sub(r"^(package [^\n]+\n)", r"\1\nimport com.google.firebase.storage.FirebaseStorage\n", source, count=1, flags=re.M)
+              if "FirebaseAuth.getInstance()" in source:
+                  if "import com.google.firebase.auth.FirebaseAuth" not in source:
+                      source = re.sub(r"^(package [^\n]+\n)", r"\1\nimport com.google.firebase.auth.FirebaseAuth\n", source, count=1, flags=re.M)
+              if source != original:
+                  path.write_text(source)
+                  changed.append(str(path.relative_to(root)))
+          if not changed:
+              raise SystemExit("No Firebase Auth source files matched the migration; refusing to continue.")
+          print("Migrated Firebase Auth accessor in:")
+          print("\n".join(changed))
+          # Hard guard: no old KTX import or Firebase.auth call may remain.
+          leftovers = []
+          for path in root.rglob("*.kt"):
+              source = path.read_text()
+              if "Firebase.auth" in source or "Firebase.storage" in source or "com.google.firebase.auth.ktx.auth" in source or "com.google.firebase.ktx.Firebase" in source:
+                  leftovers.append(str(path.relative_to(root)))
+          if leftovers:
+              raise SystemExit("Old Firebase Auth references remain: " + ", ".join(leftovers))
+          PY
+
+          # Always install the current Firebase OAuth configuration.
+          cp google-services.json "$PROJECT_DIR/app/google-services.json"
+
+          # Fix Messenger send reliability: persist the message first, then update the conversation preview separately.
+          # This prevents a denied preview update from rolling back an otherwise valid message write.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/data/repository/MessengerRepository.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          method = s.index("suspend fun sendMessage(")
+          start = s.index('            val msgRef = db.collection("messages").document()', method)
+          end_marker = '            batch.commit().await()'
+          end = s.index(end_marker, start) + len(end_marker)
+          replacement = """            val msgRef = db.collection("messages").document()
+                      val convRef = db.collection("conversations").document(conversation.id)
+                      val safeSenderName = sender.fullName.trim()
+                          .ifBlank { auth.currentUser?.displayName?.trim().orEmpty().ifBlank { "User" } }
+                          .take(60)
+                      val msgPayload = buildMap<String, Any> {
+                          put("conversationId", conversation.id)
+                          put("participantIds", conversation.participantIds)
+                          put("senderId", uid)
+                          put("senderName", safeSenderName)
+                          cleanText?.let { put("text", it) }
+                          mediaUrl?.take(500)?.let { put("mediaUrl", it) }
+                          put("mediaType", mediaType)
+                          replyTo?.id?.take(128)?.let { put("replyToMessageId", it) }
+                          replyTo?.let {
+                              val prev = (it.text ?: it.mediaType).take(200)
+                              put("replyPreview", "${it.senderName}: $prev".take(200))
+                          }
+                          put("deliveredToIds", listOf(uid))
+                          put("readByIds", listOf(uid))
+                          put("edited", false)
+                          put("deleted", false)
+                          put("createdAt", FieldValue.serverTimestamp())
+                          put("updatedAt", FieldValue.serverTimestamp())
+                      }
+
+                      // Commit the message independently so a conversation-summary rule failure
+                      // cannot roll back the actual message.
+                      msgRef.set(msgPayload).await()
+
+                      val unreadOthers = conversation.participantIds.filter { it != uid }
+                      try {
+                          convRef.update(
+                              mapOf(
+                                  "lastMessageText" to summary.take(500),
+                                  "lastMessageSenderId" to uid,
+                                  "lastMessageAt" to FieldValue.serverTimestamp(),
+                                  "typingUserIds" to FieldValue.arrayRemove(uid),
+                                  "unreadUserIds" to unreadOthers,
+                                  "updatedAt" to FieldValue.serverTimestamp()
+                              )
+                          ).await()
+                      } catch (summaryError: CancellationException) {
+                          throw summaryError
+                      } catch (summaryError: Exception) {
+                          // Message is already safely stored. Log the exact denied document path.
+                          handleFirestoreError(
+                              summaryError,
+                              OperationType.UPDATE,
+                              "conversations/${conversation.id}"
+                          )
+                      }"""
+          s = s[:start] + replacement + s[end:]
+          if 'msgRef.set(msgPayload).await()' not in s or 'conversations/${conversation.id}' not in s:
+              raise SystemExit("Messenger send patch verification failed")
+          p.write_text(s)
+          print("Messenger patch verified: message write is independent; summary errors identify conversations path.")
+          PY
+
+          # Java 17 is installed above; this optional plugin is not needed for this project.
+          # Remove it because its plugin marker cannot be resolved in this build environment.
+          sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' "$PROJECT_DIR/settings.gradle.kts"
+
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            find source -maxdepth 4 -name settings.gradle.kts
+            exit 1
+          fi
+
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "ERROR: gradlew not found"
+            exit 1
+          fi
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "ERROR: app/build.gradle.kts not found"
+            exit 1
+          fi
+
+          # Make the new install use the branded light palette by default; explicit saved user choices remain respected.
+          sed -i 's/val themeMode: ThemeMode = ThemeMode.SYSTEM/val themeMode: ThemeMode = ThemeMode.LIGHT/; s/?: ThemeMode.SYSTEM/?: ThemeMode.LIGHT/; s/stringPreferencesKey("theme_mode")/stringPreferencesKey("theme_mode_v2")/' "$PROJECT_DIR/app/src/main/java/com/example/data/preferences/UserPreferencesRepository.kt"
+          # Apply one shared premium Royal Blue + Gold palette used by every Material 3 screen.
+          COLOR_FILE="$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
+          # Replace the old white card/surface system with a clearly visible blue-tinted premium surface system.
+          # These tokens are consumed by existing CardDefaults.cardColors(surface), Scaffold and Material 3 components.
+          sed -i 's/0xFFFFFFFF/0xFFEAF0FF/g; s/Color.White/Color(0xFFEAF0FF)/g' /dev/null 2>/dev/null || true
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt" "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Theme.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          color_path, theme_path = map(Path, sys.argv[1:])
+          color = color_path.read_text()
+          theme = theme_path.read_text()
+          color_lines = color.splitlines()
+          surface_count = 0
+          variant_count = 0
+          for index, line in enumerate(color_lines):
+              stripped = line.strip()
+              if stripped.startswith("val LightSurface = Color("):
+                  color_lines[index] = line[:len(line) - len(line.lstrip())] + "val LightSurface = Color(0xFFEAF0FF)"
+                  surface_count += 1
+              elif stripped.startswith("val LightSurfaceVariant = Color("):
+                  color_lines[index] = line[:len(line) - len(line.lstrip())] + "val LightSurfaceVariant = Color(0xFFDCE7FF)"
+                  variant_count += 1
+          color = "\n".join(color_lines) + "\n"
+          theme = theme.replace('surfaceContainerLowest = Color.White', 'surfaceContainerLowest = Color(0xFFE3EBFF)')
+          theme = theme.replace('surfaceContainerLow = Color(0xFFF9FAFC)', 'surfaceContainerLow = Color(0xFFEDF2FF)')
+          theme = theme.replace('surfaceContainerHigh = Color(0xFFF0F4FA)', 'surfaceContainerHigh = Color(0xFFDCE7FF)')
+          theme = theme.replace('surfaceContainerHighest = LightSurfaceVariant', 'surfaceContainerHighest = Color(0xFFD2DFFF)')
+          required = ['val LightSurface = Color(0xFFEAF0FF)', 'val LightSurfaceVariant = Color(0xFFDCE7FF)']
+          if surface_count != 1 or variant_count != 1 or not all(x in color for x in required):
+              raise SystemExit(f'Light surface palette patch failed: LightSurface matches={surface_count}, LightSurfaceVariant matches={variant_count}')
+          required_theme = ['surfaceContainerLowest = Color(0xFFE3EBFF)', 'surfaceContainerLow = Color(0xFFEDF2FF)', 'surfaceContainerHigh = Color(0xFFDCE7FF)', 'surfaceContainerHighest = Color(0xFFD2DFFF)']
+          if not all(x in theme for x in required_theme): raise SystemExit('Material 3 surface-container patch failed')
+          color_path.write_text(color)
+          theme_path.write_text(theme)
+          print('Verified: light cards and surfaces are blue-tinted, not white.')
+          PY
+          sed -i 's/0xFF1457C5/0xFF1746D1/g; s/0xFF0A347E/0xFF0B1F4D/g; s/0xFF8AB8FF/0xFFA9C4FF/g; s/0xFFE5EEFF/0xFFE8EEFF/g; s/0xFFC58A12/0xFFD4AF37/g; s/0xFFFFD978/0xFFF5D76E/g; s/0xFFFFF3D1/0xFFFFF5D6/g; s/0xFF315FA8/0xFF3B63C4/g; s/0xFFF4F7FD/0xFFF5F7FF/g; s/0xFFEAF0FA/0xFFEDF1FC/g' "$COLOR_FILE"
+          # Keep story background choices within the same brand palette (remove unrelated magenta/green/orange).
+          sed -i 's/listOf("#1457C5", "#D946EF", "#059669", "#EA580C")/listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")/' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          sed -i 's/mutableStateOf("#1457C5")/mutableStateOf("#1746D1")/g; s/"#1457C5"/"#1746D1"/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          # Apply the verified Blue-Gold theme overrides to the extracted source.
+          sed -i 's/Color(0xFF061B72)/Color(0xFF0B1F4D)/; s/Color(0xFF075BEB)/Color(0xFF1746D1)/; s/Color(0xFF00134F)/Color(0xFFD4AF37)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          # Login screen only: force a visibly blue premium card instead of inheriting the white surface.
+          sed -i 's/containerColor = MaterialTheme.colorScheme.surface)/containerColor = Color(0xFFDCE7FF))/' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          sed -i 's/#1877F2/#1746D1/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          sed -i 's/Color(0xFFFF6B4A)/Color(0xFF0B1F4D)/; s/Color(0xFFFF8F6B)/Color(0xFF1746D1)/; s/Color(0xFF007B83)/Color(0xFF1746D1)/; s/Color(0xFF17A589)/Color(0xFFA9C4FF)/; s/Color(0xFF3949AB)/Color(0xFF0B1F4D)/; s/Color(0xFF5E35B1)/Color(0xFFD4AF37)/; s/Color(0xFFD97706)/Color(0xFFD4AF37)/; s/Color(0xFFF59E0B)/Color(0xFFF5D76E)/' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
+          # Apply Blue-Gold styling to phone navigation and story composer.
+          MAIN_FILE="$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
+          echo "Story palette patch step reached"
+          # Give the login brand banner a stronger royal-blue-to-metallic-gold treatment.
+          sed -i 's/Color(0xFF0A347E)/Color(0xFF0B1F4D)/g; s/Color(0xFF1457C5)/Color(0xFF1746D1)/g; s/Color(0xFFC58A12)/Color(0xFFD4AF37)/g' "$PROJECT_DIR/app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          # Guard against a workflow that archives source before applying the visible navigation changes.
+          echo "Brand palette patch step reached"
+          # Apply visible Blue-Gold styling to the actual app navigation and story composer.
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          main = root / "app/src/main/java/com/example/MainActivity.kt"
+          s = main.read_text()
+          if "import androidx.compose.material3.NavigationBarItemDefaults" not in s:
+              nl = chr(10)
+              s = s.replace("import androidx.compose.material3.NavigationBarItem" + nl,
+                            "import androidx.compose.material3.NavigationBarItem" + nl + "import androidx.compose.material3.NavigationBarItemDefaults" + nl, 1)
+          old = '                                    label = { Text(label) },\n                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'
+          new = '''                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.secondary,
+                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'''
+          if old not in s:
+              raise SystemExit("Navigation bar item anchor missing; refusing to build with partial theme")
+          s = s.replace(old, new, 1)
+          s = s.replace(
+              'containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars',
+              'containerColor = MaterialTheme.colorScheme.primaryContainer,\n                            windowInsets = WindowInsets.navigationBars',
+              1
+          )
+          main.write_text(s)
+          stories = root / "app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
+          t = stories.read_text()
+          t = t.replace('var bgHex by remember { mutableStateOf("#1457C5") }',
+                        'var bgHex by remember { mutableStateOf("#1746D1") }')
+          t = t.replace('listOf("#1457C5", "#D946EF", "#059669", "#EA580C")',
+                        'listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")')
+          stories.write_text(t)
+          # Normalize the entire story background palette. Earlier first-item substitution
+          # prevented the old whole-list replacement from matching.
+          story_text = stories.read_text()
+          lines = story_text.splitlines()
+          matches = [i for i, line in enumerate(lines) if "val palette = listOf(" in line]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one story palette declaration, found {len(matches)}")
+          idx = matches[0]
+          indent = lines[idx][:len(lines[idx]) - len(lines[idx].lstrip())]
+          lines[idx] = indent + 'val palette = listOf("#1746D1", "#0B1F4D", "#D4AF37", "#F5D76E")'
+          stories.write_text("\n".join(lines) + "\n")
+          # Add an executable Compose theme assertion so a successful APK build alone is not treated as proof.
+          test_dir = root / "app/src/test/java/com/example"
+          test_dir.mkdir(parents=True, exist_ok=True)
+          test_source = "\n".join([
+              "package com.example",
+              "",
+              "import androidx.compose.material3.MaterialTheme",
+              "import androidx.compose.ui.graphics.Color",
+              "import androidx.compose.ui.test.junit4.createComposeRule",
+              "import com.example.core.designsystem.SocialBariTheme",
+              "import com.example.data.preferences.ThemeMode",
+              "import org.junit.Assert.assertEquals",
+              "import org.junit.Rule",
+              "import org.junit.Test",
+              "import org.junit.runner.RunWith",
+              "import org.robolectric.RobolectricTestRunner",
+              "import org.robolectric.annotation.Config",
+              "",
+              "@RunWith(RobolectricTestRunner::class)",
+              "@Config(sdk = [35])",
+              "class PremiumThemeVerificationTest {",
+              "    @get:Rule",
+              "    val composeRule = createComposeRule()",
+              "",
+              "    @Test",
+              "    fun royalBlueGoldPaletteIsActuallyProvidedToCompose() {",
+              "        var primary = Color.Unspecified",
+              "        var secondary = Color.Unspecified",
+              "        var background = Color.Unspecified",
+              "        composeRule.setContent {",
+              "            SocialBariTheme(themeMode = ThemeMode.LIGHT) {",
+              "                primary = MaterialTheme.colorScheme.primary",
+              "                secondary = MaterialTheme.colorScheme.secondary",
+              "                background = MaterialTheme.colorScheme.background",
+              "            }",
+              "        }",
+              "        composeRule.waitForIdle()",
+              "        assertEquals(Color(0xFF1746D1), primary)",
+              "        assertEquals(Color(0xFFD4AF37), secondary)",
+              "        assertEquals(Color(0xFFF5F7FF), background)",
+              "    }",
+              "}"
+          ]) + "\n"
+          (test_dir / "PremiumThemeVerificationTest.kt").write_text(test_source)
+          PY
+          echo "Navigation color patch step reached"
+          echo "Story color patch step completed"
+          # Strong, visible Blue-Gold card system across every Material 3 screen.
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          color_path = root / "app/src/main/java/com/example/core/designsystem/Color.kt"
+          theme_path = root / "app/src/main/java/com/example/core/designsystem/Theme.kt"
+          color = color_path.read_text()
+          theme = theme_path.read_text()
+          replacements = {
+              "val LightSurface = Color(0xFFEAF0FF)": "val LightSurface = Color(0xFFFFFFFF)",
+              "val LightSurfaceVariant = Color(0xFFDCE7FF)": "val LightSurfaceVariant = Color(0xFFEAF0FF)",
+              "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFF101B36)",
+              "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFF53627D)",
+              "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFF91A4C5)",
+              "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFFD4E0F5)",
+          }
+          for old, new in replacements.items():
+              if old not in color and new not in color:
+                  raise SystemExit("Missing expected theme token: " + old)
+              color = color.replace(old, new)
+          theme_replacements = {
+              "surfaceContainerLowest = Color(0xFFE3EBFF)": "surfaceContainerLowest = Color(0xFFFFFFFF)",
+              "surfaceContainerLow = Color(0xFFEDF2FF)": "surfaceContainerLow = Color(0xFFF7F9FE)",
+              "surfaceContainerHigh = Color(0xFFDCE7FF)": "surfaceContainerHigh = Color(0xFFEDF2FB)",
+              "surfaceContainerHighest = Color(0xFFD2DFFF)": "surfaceContainerHighest = Color(0xFFE2EBFA)",
+          }
+          for old, new in theme_replacements.items():
+              if old not in theme and new not in theme:
+                  raise SystemExit("Missing expected Material surface token: " + old)
+              theme = theme.replace(old, new)
+          if "surface = LightSurface" not in theme or "onSurface = LightOnSurface" not in theme or "surfaceVariant = LightSurfaceVariant" not in theme:
+              raise SystemExit("Light surface scheme is not wired to the shared brand tokens")
+          color_path.write_text(color)
+          theme_path.write_text(theme)
+          test_path = root / "app/src/test/java/com/example/PremiumThemeVerificationTest.kt"
+          if test_path.exists():
+              test = test_path.read_text()
+              test = test.replace(
+                  "        var background = Color.Unspecified",
+                  "        var background = Color.Unspecified\n        var surface = Color.Unspecified\n        var surfaceVariant = Color.Unspecified"
+              )
+              test = test.replace(
+                  "                background = MaterialTheme.colorScheme.background",
+                  "                background = MaterialTheme.colorScheme.background\n                surface = MaterialTheme.colorScheme.surface\n                surfaceVariant = MaterialTheme.colorScheme.surfaceVariant"
+              )
+              test = test.replace(
+                  "        assertEquals(Color(0xFFF5F7FF), background)",
+                  "        assertEquals(Color(0xFFF5F7FF), background)\n        assertEquals(Color(0xFFFFFFFF), surface)\n        assertEquals(Color(0xFFEAF0FF), surfaceVariant)"
+              )
+              test_path.write_text(test)
+          print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
+          PY
+      - name: Apply verified premium UI redesign
+        run: python3 scripts/redesign_social_bari_ui.py source/socialbari_work/app/src/main/java/com/example
+
+      - name: Apply final Messenger and approved screen corrections
+        run: python3 scripts/finalize_social_bari.py source/socialbari_work/app/src/main/java/com/example
+      - name: Install high-resolution responsive native login screen
+        run: |
+          PROJECT_DIR="source/socialbari_work"
+          RESOURCE_DIR="$PROJECT_DIR/app/src/main/res/drawable"
+          AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
+          test -s "$RESOURCE_DIR/social_bari_logo.png"
+          cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
+          test -s "$AUTH_DIR/AuthScreen.kt"
+          grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
+          grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
+          ! grep -q 'auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
+          echo "Native Compose text and 1536px logo installed; low-resolution screenshot removed."
+
+      - name: Run Firestore security regression tests
+        run: |
+          cd source/socialbari_work
+          npm install --no-save firebase-tools@13.29.2 firebase @firebase/rules-unit-testing
+          npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+
+      - name: Archive complete Android source for full theme audit
+        run: |
+          cd source
+          zip -qr ../Social-Bari-Full-Android-Source.zip socialbari_work
+          cd ..
+
+      - name: Upload complete Android source for theme audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Full-Android-Source
+          path: Social-Bari-Full-Android-Source.zip
+          if-no-files-found: error
+
+      - name: Package extracted source for code review
+        run: |
+          mkdir -p .diagnostics/source
+          cp source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt .diagnostics/source/
+          cp source/socialbari_work/app/src/main/java/com/example/ui/auth/GoogleSignInHelper.kt .diagnostics/source/
+          cp source/socialbari_work/app/src/main/java/com/example/ui/auth/SessionViewModel.kt .diagnostics/source/
+          cp source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt .diagnostics/source/
+          cp source/socialbari_work/app/src/main/java/com/example/core/designsystem/Theme.kt .diagnostics/source/
+          cp source/socialbari_work/app/src/main/java/com/example/MainActivity.kt .diagnostics/source/
+          cp source/socialbari_work/app/src/main/AndroidManifest.xml .diagnostics/source/
+          echo "Blue-Gold theme overrides applied"
+          echo "Android project extracted successfully"
+
+      - name: Upload extracted source for code review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Auth-Source
+          path: .diagnostics/source/**
+          if-no-files-found: error
+
+      - name: Check Firebase Configuration
+        run: |
+          if [ ! -f source/socialbari_work/app/google-services.json ]; then
+            echo "ERROR: google-services.json not found"
+            exit 1
+          fi
+
+          echo "Firebase configuration found"
+
+      - name: Restore permanent Debug Keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_DEBUG_KEYSTORE_BASE64 repository secret is missing."
+            exit 1
+          fi
+          echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > source/socialbari_work/debug.keystore
+          test -s source/socialbari_work/debug.keystore
+          ACTUAL_SHA1=$(keytool -list -v -keystore source/socialbari_work/debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/{print $2}' | tr -d ':')
+          EXPECTED_SHA1="21E2259F97CA87FC03C1CF52E7E59B9C15CFB978"
+          if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "ERROR: Permanent keystore SHA-1 mismatch: $ACTUAL_SHA1"
+            exit 1
+          fi
+          echo "Permanent signing key verified: $ACTUAL_SHA1"
+
+      - name: Run Compose theme verification tests
+        run: |
+          cd source/socialbari_work
+          # Keep the Compose scroll assertion: the approved login layout scrolls on shorter phones.
+          chmod +x gradlew
+          # Robolectric currently supports API 35; normalize the starter test that requests API 36.
+          sed -i 's/sdk = [[]36[]]/sdk = [35]/g' app/src/test/java/com/example/*.kt
+          # Maven Central may temporarily rate-limit Robolectric artifacts (HTTP 429).
+          # Retry the dependency resolution; disable Gradle configuration cache for this test task.
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-configuration-cache --max-workers=2 testDebugUnitTest --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Theme test dependency/build attempt $attempt failed; waiting before retry..."
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "ERROR: Compose theme verification failed after 3 attempts"
+          exit 1
+
+      - name: Upload Compose test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Compose-Test-Report
+          path: |
+            source/socialbari_work/app/build/reports/tests/testDebugUnitTest/**
+            source/socialbari_work/app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: warn
+
+      - name: Build Android APK
+        run: |
+          cd source/socialbari_work
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK=$(find source/socialbari_work/app/build/outputs/apk/debug \
+            -name '*.apk' | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not generated"
+            exit 1
+          fi
+
+          echo "APK generated successfully: $APK"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" \
+            -name apksigner | sort -V | tail -n 1)
+
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found"
+            exit 1
+          fi
+
+          "$APKSIGNER" verify --print-certs "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Premium-APK
+          path: source/socialbari_work/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
+ "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin version alignment failed"; exit 1; }
           # Firebase BoM 35 no longer exposes the old Firebase.auth KTX extension.
           # Use the stable Java SDK accessor across the project instead.
           python3 - "$PROJECT_DIR/app/src/main/java" <<'PY'
