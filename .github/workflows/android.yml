@@ -322,15 +322,15 @@ jobs:
               test = test_path.read_text()
               test = test.replace(
                   "        var background = Color.Unspecified",
-                  "        var background = Color.Unspecified\\n        var surface = Color.Unspecified\\n        var surfaceVariant = Color.Unspecified"
+                  "        var background = Color.Unspecified\n        var surface = Color.Unspecified\n        var surfaceVariant = Color.Unspecified"
               )
               test = test.replace(
                   "                background = MaterialTheme.colorScheme.background",
-                  "                background = MaterialTheme.colorScheme.background\\n                surface = MaterialTheme.colorScheme.surface\\n                surfaceVariant = MaterialTheme.colorScheme.surfaceVariant"
+                  "                background = MaterialTheme.colorScheme.background\n                surface = MaterialTheme.colorScheme.surface\n                surfaceVariant = MaterialTheme.colorScheme.surfaceVariant"
               )
               test = test.replace(
                   "        assertEquals(Color(0xFFF5F7FF), background)",
-                  "        assertEquals(Color(0xFFF5F7FF), background)\\n        assertEquals(Color(0xFF0B1F4D), surface)\\n        assertEquals(Color(0xFF1746D1), surfaceVariant)"
+                  "        assertEquals(Color(0xFFF5F7FF), background)\n        assertEquals(Color(0xFF0B1F4D), surface)\n        assertEquals(Color(0xFF1746D1), surfaceVariant)"
               )
               test_path.write_text(test)
           print("Verified: shared light-theme cards use deep navy, blue surfaces and gold accents.")
