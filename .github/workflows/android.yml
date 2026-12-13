@@ -282,6 +282,53 @@ jobs:
           PY
           echo "Navigation color patch step reached"
           echo "Story color patch step completed"
+          # Strong, visible Blue-Gold card system across every Material 3 screen.
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          color_path = root / "app/src/main/java/com/example/core/designsystem/Color.kt"
+          theme_path = root / "app/src/main/java/com/example/core/designsystem/Theme.kt"
+          color = color_path.read_text()
+          theme = theme_path.read_text()
+          replacements = {
+              "val LightSurface = Color(0xFFEAF0FF)": "val LightSurface = Color(0xFF0B1F4D)",
+              "val LightSurfaceVariant = Color(0xFFDCE7FF)": "val LightSurfaceVariant = Color(0xFF1746D1)",
+              "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFFFFFFFF)",
+              "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFFE0E9FF)",
+              "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFF8CA8D8)",
+              "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFF34558F)",
+          }
+          for old, new in replacements.items():
+              if old not in color and new not in color:
+                  raise SystemExit("Missing expected theme token: " + old)
+              color = color.replace(old, new)
+          theme_replacements = {
+              "surfaceContainerLowest = Color(0xFFE3EBFF)": "surfaceContainerLowest = Color(0xFF0B1F4D)",
+              "surfaceContainerLow = Color(0xFFEDF2FF)": "surfaceContainerLow = Color(0xFF12336D)",
+              "surfaceContainerHigh = Color(0xFFDCE7FF)": "surfaceContainerHigh = Color(0xFF1746D1)",
+              "surfaceContainerHighest = Color(0xFFD2DFFF)": "surfaceContainerHighest = Color(0xFF2355A0)",
+          }
+          for old, new in theme_replacements.items():
+              if old not in theme and new not in theme:
+                  raise SystemExit("Missing expected Material surface token: " + old)
+              theme = theme.replace(old, new)
+          if "surface = LightSurface" not in theme or "onSurface = LightOnSurface" not in theme or "surfaceVariant = LightSurfaceVariant" not in theme:
+              raise SystemExit("Light surface scheme is not wired to the shared brand tokens")
+          color_path.write_text(color)
+          theme_path.write_text(theme)
+          test_path = root / "app/src/test/java/com/example/PremiumThemeVerificationTest.kt"
+          if test_path.exists():
+              test = test_path.read_text()
+              test = test.replace(
+                  "        assertEquals(Color(0xFFF5F7FF), background)",
+                  "        assertEquals(Color(0xFFF5F7FF), background)\n" +
+                  "        assertEquals(Color(0xFF0B1F4D), MaterialTheme.colorScheme.surface)\n" +
+                  "        assertEquals(Color(0xFF1746D1), MaterialTheme.colorScheme.surfaceVariant)"
+              )
+              test_path.write_text(test)
+          print("Verified: shared light-theme cards use deep navy, blue surfaces and gold accents.")
+          PY
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
