@@ -401,7 +401,7 @@ fun AuthScreen(
 
                 Spacer(Modifier.height(5.dp))
                 androidx.compose.material3.TextButton(
-                    onClick = { isCreatingAccount = !isCreatingAccount; loginMethod = "email"; errorMessage = null },
+                    onClick = { isCreatingAccount = !isCreatingAccount; errorMessage = null },
                     modifier = Modifier.testTag("create_account_link")
                 ) { Text(if (isCreatingAccount) "Already have an account? Login" else "Don't have Account? Create Account") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
