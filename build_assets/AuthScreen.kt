@@ -302,8 +302,7 @@ fun AuthScreen(
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
                     ) { Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Create Account" else "Log In", color = Color.White) }
-                    }
-                } else {
+                    } else {
                     if (otpSent) {
                         Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
