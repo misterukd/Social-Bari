@@ -84,6 +84,7 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
     var loginMethod by rememberSaveable { mutableStateOf("email") }
+    var isCreatingAccount by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var phoneNumber by rememberSaveable { mutableStateOf("") }
@@ -166,7 +167,7 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Welcome to Social-Bari",
+                    text = if (isCreatingAccount) "Create your Social-Bari Account" else "Welcome to Social-Bari",
                     color = Color(0xFF111B36),
                     fontSize = 25.sp,
                     lineHeight = 31.sp,
@@ -189,7 +190,7 @@ fun AuthScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = { loginMethod = "email"; errorMessage = null },
+                        onClick = { loginMethod = "email"; isCreatingAccount = false; errorMessage = null },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -198,7 +199,7 @@ fun AuthScreen(
                         )
                     ) { Text("Email + Password", fontSize = 13.sp) }
                     Button(
-                        onClick = { loginMethod = "phone"; errorMessage = null },
+                        onClick = { loginMethod = "phone"; isCreatingAccount = false; errorMessage = null },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -230,7 +231,7 @@ fun AuthScreen(
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         shape = RoundedCornerShape(14.dp)
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (!isCreatingAccount) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         androidx.compose.material3.TextButton(
                             onClick = {
                                 val address = email.trim()
@@ -253,8 +254,8 @@ fun AuthScreen(
                             } else {
                                 isLoading = true
                                 errorMessage = null
-                                firebaseAuth.signInWithEmailAndPassword(address, password)
-                                    .addOnCompleteListener { task ->
+                                val authTask = if (isCreatingAccount) firebaseAuth.createUserWithEmailAndPassword(address, password) else firebaseAuth.signInWithEmailAndPassword(address, password)
+                                authTask.addOnCompleteListener { task ->
                                         isLoading = false
                                         if (task.isSuccessful) latestOnAuthSuccess()
                                         else errorMessage = task.exception?.localizedMessage ?: "Email login failed."
@@ -262,10 +263,10 @@ fun AuthScreen(
                             }
                         },
                         enabled = !isLoading,
-                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("email_login_button"),
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag(if (isCreatingAccount) "email_register_button" else "email_login_button"),
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
-                    ) { Text(if (isLoading) "Please wait..." else "Log In with Email", color = Color.White) }
+                    ) { Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Create Account" else "Login", color = Color.White) }
                 } else {
                     OutlinedTextField(
                         value = phoneNumber,
@@ -370,6 +371,10 @@ fun AuthScreen(
                 }
 
                 Spacer(Modifier.height(22.dp))
+                androidx.compose.material3.TextButton(
+                    onClick = { isCreatingAccount = !isCreatingAccount; loginMethod = "email"; errorMessage = null },
+                    modifier = Modifier.testTag("create_account_link")
+                ) { Text(if (isCreatingAccount) "Already have an account? Login" else "Don't have Account? Create Account") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
                     Text("OR", color = Color(0xFF7B8496), fontSize = 12.sp)
