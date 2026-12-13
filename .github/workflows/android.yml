@@ -38,6 +38,9 @@ jobs:
           unzip -q "$ZIP_FILE" -d source
 
           PROJECT_DIR="source/socialbari_work"
+          # Use the published Kotlin Compose plugin version available in the configured repositories.
+          sed -i 's/kotlin = "2.4.21"/kotlin = "2.2.20"/' "$PROJECT_DIR/gradle/libs.versions.toml"
+          grep -q 'kotlin = "2.2.20"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin plugin version update failed"; exit 1; }
 
           # Always install the current Firebase OAuth configuration.
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
