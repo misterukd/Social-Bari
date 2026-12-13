@@ -226,9 +226,10 @@ hero = """            item {
             }
 
 """
-s = s.replace(hero, "", 1)
-if "Your community, closer." in s:
-    raise SystemExit("Home hero remains; refusing to claim reference layout is applied")
+# Keep the approved Home hero. The earlier finalizer accidentally removed
+# the panel inserted by redesign_social_bari_ui.py, so the APK stayed on the old layout.
+if "Your community, closer." not in s:
+    raise SystemExit("Home hero missing; refusing to build without the approved Home layout")
 home.write_text(s)
 
 auth = java_root / "ui/auth/AuthScreen.kt"
