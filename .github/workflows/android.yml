@@ -41,7 +41,7 @@ jobs:
           PROJECT_DIR="source/socialbari_work"
           # Keep Kotlin aligned with Firebase Auth's Kotlin 2.4 metadata.
           sed -i -E 's/^kotlin = "[^"]+"/kotlin = "2.4.20"/' "$PROJECT_DIR/gradle/libs.versions.toml"
-          grep -q '^kotlin = "2.4.20"
+          grep -Fqx 'kotlin = "2.4.20"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin version alignment failed"; exit 1; }
           # Firebase BoM 35 no longer exposes the old Firebase.auth KTX extension.
           # Use the stable Java SDK accessor across the project instead.
           python3 - "$PROJECT_DIR/app/src/main/java" <<'PY'
