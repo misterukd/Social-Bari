@@ -304,17 +304,21 @@ service cloud.firestore {
     }
 
     function isValidMessage(data) {
+      // Keep message checks compact; the 50-slot validator expanded beyond Firestore's
+      // 1,000-expression budget when create/update also checked conversation membership.
       return isValidId(data.conversationId) &&
-             isBoundedStringList(data.participantIds, 50, 128) && data.participantIds.size() >= 2 &&
-             isValidId(data.senderId) &&
+             data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
+             isValidId(data.senderId) && data.senderId in data.participantIds &&
              data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
              (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
              (!('mediaUrl' in data) || isValidUrl(data.mediaUrl)) &&
              data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE'] &&
              (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
              (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
-             isBoundedStringList(data.deliveredToIds, 50, 128) &&
-             isBoundedStringList(data.readByIds, 50, 128) &&
+             data.deliveredToIds is list && data.deliveredToIds.size() <= 50 &&
+             data.deliveredToIds.hasOnly(data.participantIds) &&
+             data.readByIds is list && data.readByIds.size() <= 50 &&
+             data.readByIds.hasOnly(data.participantIds) &&
              data.edited is bool && data.deleted is bool &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
