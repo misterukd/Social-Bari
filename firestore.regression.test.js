@@ -91,46 +91,6 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bob.collection("messages").doc("message_123").get());
     await assertFails(charlie.collection("messages").doc("message_123").get());
 
-    // WebRTC call signaling is limited to the two participants in the conversation.
-    const callId = "call_alice_123_bob_456";
-    await assertSucceeds(alice.collection("calls").doc(callId).set({
-      conversationId,
-      callerId: "alice_123",
-      calleeId: "bob_456",
-      participantIds: ["alice_123", "bob_456"],
-      callType: "AUDIO",
-      status: "RINGING",
-      offerSdp: "v=0\\r\\no=alice 1 1 IN IP4 127.0.0.1",
-      answerSdp: "",
-      createdAt: now,
-      updatedAt: now,
-    }));
-    await assertSucceeds(bob.collection("calls").doc(callId).get());
-    await assertFails(charlie.collection("calls").doc(callId).get());
-    await assertSucceeds(bob.collection("calls").doc(callId).collection("candidates").doc("bob_candidate_1").set({
-      senderId: "bob_456",
-      candidate: "candidate:1 1 UDP 2122260223 192.0.2.1 54400 typ host",
-      sdpMid: "0",
-      sdpMLineIndex: 0,
-      createdAt: now,
-    }));
-    await assertFails(charlie.collection("calls").doc(callId).collection("candidates").doc("charlie_candidate_1").set({
-      senderId: "charlie_789",
-      candidate: "candidate:1 1 UDP 2122260223 192.0.2.2 54401 typ host",
-      sdpMid: "0",
-      sdpMLineIndex: 0,
-      createdAt: now,
-    }));
-    await assertSucceeds(bob.collection("calls").doc(callId).update({
-      answerSdp: "v=0\\r\\no=bob 1 1 IN IP4 127.0.0.1",
-      status: "ACCEPTED",
-      updatedAt: new Date(Date.now() - 500),
-    }));
-    await assertFails(alice.collection("calls").doc(callId).update({
-      status: "REJECTED",
-      updatedAt: new Date(Date.now() - 400),
-    }));
-
     // Image-message documents and the conversation summary update must also succeed.
     await assertSucceeds(alice.collection("messages").doc("image_message_123").set({
       conversationId,
@@ -180,6 +140,10 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       status: "ACCEPTED",
       answerSdp: "v=0\\r\\no=- answer",
       updatedAt: later,
+    }));
+    await assertFails(alice.collection("calls").doc(callId).update({
+      status: "REJECTED",
+      updatedAt: new Date(Date.now() - 400),
     }));
     await assertSucceeds(alice.collection("calls").doc(callId).collection("candidates").doc("alice_ice_1").set({
       senderId: "alice_123",
