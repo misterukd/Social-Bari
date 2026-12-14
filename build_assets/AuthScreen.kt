@@ -173,8 +173,8 @@ fun AuthScreen(
                 .fillMaxWidth()
                 .fillMaxHeight(1f)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Color.White)
-                ,
+                .background(Color.White),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Approved Social-Bari header: keep the original S artwork crisp and separate from the title.
@@ -203,10 +203,9 @@ fun AuthScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
                     .background(Color.White)
                     .padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.Top,
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(2.dp))
