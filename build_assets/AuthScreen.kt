@@ -173,6 +173,18 @@ fun AuthScreen(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val topGold = Path().apply {
+                moveTo(-size.width * 0.08f, size.height * 0.06f)
+                quadraticTo(size.width * 0.38f, -size.height * 0.01f, size.width * 0.62f, size.height * 0.08f)
+                quadraticTo(size.width * 0.86f, size.height * 0.16f, size.width * 1.08f, size.height * 0.03f)
+            }
+            drawPath(topGold, Color(0xFFD4AF37), style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round))
+            val topBlue = Path().apply {
+                moveTo(-size.width * 0.08f, size.height * 0.10f)
+                quadraticTo(size.width * 0.38f, size.height * 0.03f, size.width * 0.62f, size.height * 0.12f)
+                quadraticTo(size.width * 0.86f, size.height * 0.20f, size.width * 1.08f, size.height * 0.07f)
+            }
+            drawPath(topBlue, Color(0xFF075BEB), style = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Round))
             val wave = Path().apply {
                 moveTo(-size.width * 0.08f, size.height * 0.91f)
                 quadraticTo(size.width * 0.40f, size.height * 0.84f, size.width * 0.62f, size.height * 0.94f)
@@ -200,22 +212,28 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFEAF1FF))
-                    .height(190.dp)
-                    .padding(top = 8.dp, bottom = 6.dp, start = 8.dp, end = 8.dp),
+                    .height(220.dp)
+                    .padding(top = 10.dp, bottom = 8.dp, start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.social_bari_logo),
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(52.dp),
+                    modifier = Modifier.size(82.dp),
                     contentScale = ContentScale.Fit
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Social-", color = Color(0xFF174CB8), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("Bari", color = Color(0xFFD49A16), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 14.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF174CB8)))
+                    Text("  ♟  ♟  ♟  ", color = Color(0xFF174CB8), fontSize = 18.sp)
+                    Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF174CB8)))
+                }
             }
 
             Column(
@@ -239,6 +257,7 @@ fun AuthScreen(
                         },
                         modifier = Modifier.fillMaxWidth().height(60.dp).testTag("email_login_field"),
                         label = { Text("Mobile Number Or Email") },
+                        leadingIcon = { Text("✉", color = Color(0xFF174CB8), fontSize = 20.sp) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         shape = RoundedCornerShape(20.dp),
@@ -256,6 +275,7 @@ fun AuthScreen(
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth().height(60.dp).testTag("email_password_field"),
                         label = { Text("Password") },
+                        leadingIcon = { Text("▣", color = Color(0xFF174CB8), fontSize = 19.sp) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
