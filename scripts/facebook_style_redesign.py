@@ -201,8 +201,7 @@ imports = [
     "import androidx.compose.foundation.rememberScrollState",
     "import androidx.compose.ui.graphics.Color",
     "import androidx.compose.ui.unit.sp",
-    "import androidx.compose.ui.res.painterResource",
-    "import androidx.compose.foundation.Image",
+    "import com.example.ui.components.SocialBariBrandMark",
 ]
 for imp in imports:
     if imp not in ms:
@@ -221,12 +220,7 @@ new_actions = """                actions = {
                     IconButton(onClick = { showNewChatDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))
                     }
-                    Image(
-                        painter = painterResource(id = R.drawable.social_bari_logo),
-                        contentDescription = "Social Bari",
-                        modifier = Modifier.padding(horizontal = 8.dp).size(32.dp),
-                        contentScale = ContentScale.Fit
-                    )
+                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))
                 }"""
 if old_actions in ms:
     ms = ms.replace(old_actions, new_actions, 1)
@@ -353,12 +347,32 @@ for p in (java / "ui").rglob("*.kt"):
         s = s.replace(old, new)
     p.write_text(s)
 
-# Explicit regression checks for the requested brand and compact spacing.
+# Ensure the approved Social Bari brand mark is actually rendered in the Messenger TopAppBar.
+# Insert it directly inside the existing actions slot, preserving any existing chat actions.
 messenger_text = messenger.read_text()
+if "SocialBariBrandMark(showWordmark = false" not in messenger_text:
+    top_bar = messenger_text.find("TopAppBar(")
+    if top_bar < 0:
+        raise SystemExit("Messenger TopAppBar not found; refusing to guess insertion point")
+    actions_at = messenger_text.find("actions = {", top_bar)
+    if actions_at < 0:
+        raise SystemExit("Messenger TopAppBar actions slot not found")
+    insert_at = actions_at + len("actions = {")
+    brand = "\\n                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))"
+    messenger_text = messenger_text[:insert_at] + brand + messenger_text[insert_at:]
+    messenger.write_text(messenger_text)
+
+# Verify the actual composable call is inside the Messenger TopAppBar actions slot.
+messenger_text = messenger.read_text()
+top_bar = messenger_text.find("TopAppBar(")
+actions_at = messenger_text.find("actions = {", top_bar)
+brand_at = messenger_text.find("SocialBariBrandMark(showWordmark = false", actions_at)
+actions_end = messenger_text.find("\\n                },", actions_at)
+if top_bar < 0 or actions_at < 0 or brand_at < 0 or (actions_end >= 0 and brand_at > actions_end):
+    raise SystemExit("Social Bari logo is not rendered inside Messenger app-bar actions")
 if "Ask Meta AI" in messenger_text or 'Text("f"' in messenger_text:
     raise SystemExit("Messenger still contains Meta AI prompt or Facebook letter mark")
-if "SocialBariBrandMark(showWordmark = false" not in messenger_text:
-    raise SystemExit("Social Bari logo is not installed in Messenger app bar")
+print("Verified: Messenger app bar renders Social Bari brand mark; Meta AI prompt and Facebook letter mark are absent.")
 auth_text = auth.read_text()
 if "Arrangement.SpaceBetween" in auth_text or ".height(170.dp)" in auth_text:
     raise SystemExit("Login spacing compaction was not applied")
