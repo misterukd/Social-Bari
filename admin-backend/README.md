@@ -14,9 +14,20 @@ This directory contains the trusted Firebase Cloud Functions backend for the mob
 
 No callable returns Messenger message bodies or private conversation content. Audit entries record administrative actions and target identifiers only.
 
-## Deploy
+## Deploy from GitHub Actions (recommended)
 
-Deployment is deliberately separate from the Android APK build. From this directory, with the correct Firebase project selected and an authorized Owner operator:
+A manual deployment workflow is available at **Actions → Deploy Social-Bari Admin Backend → Run workflow**.
+
+Before running it, add these two repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
+
+- `FIREBASE_SERVICE_ACCOUNT`: JSON contents of a dedicated Firebase deploy service account key. Grant only the permissions required to deploy Cloud Functions and access the target Firebase project. Never commit this JSON or send it in chat.
+- `SOCIAL_BARI_OWNER_EMAIL`: exact email address of the founder's verified Google sign-in account.
+
+Then run the workflow and enter the Firebase **Project ID** (not its display name). The workflow creates the parameter file only during the job, deploys Functions, and removes the temporary file afterward. Firebase Functions deployment may require the project to be on the Blaze billing plan. Review billing and potential usage charges before running.
+
+## Deploy locally (alternative)
+
+From this directory, with the correct Firebase project selected and an authorized Owner operator:
 
 ```bash
 cd functions
@@ -26,15 +37,13 @@ cd ..
 firebase deploy --only functions
 ```
 
-Cloud Functions deployment may require the Firebase project to use the Blaze billing plan. Check the Firebase Console billing status before deployment. Do not add a service-account JSON key to this repository or to the Android app.
-
 ## First-time activation
 
 1. Deploy the functions.
-2. During deployment, set `SOCIAL_BARI_OWNER_EMAIL` to the exact verified founder Google account email; never commit that value to source control. Sign in to Social-Bari with that account.
-3. From the deployed app, the signed-in founder account must invoke `bootstrapOwner` using Firebase Callable Functions. (The current dashboard includes the management UI; first-time Owner bootstrap still needs to be invoked once.)
+2. Sign in to Social-Bari with the exact verified founder Google account configured in `SOCIAL_BARI_OWNER_EMAIL`.
+3. From the deployed app, invoke `bootstrapOwner` once using Firebase Callable Functions. This assigns the OWNER custom claim.
 4. Refresh the Firebase ID token before using Owner-only screens.
 
 ## Status
 
-Backend source is committed to GitHub. It is not deployed to the user's Firebase project from this repository. The Android Admin Dashboard is integrated by the APK workflow. Firebase deployment, first-time Owner bootstrap, and end-to-end verification remain required before production use.
+Backend source and a manual deployment workflow are committed to GitHub. The backend is **not yet deployed** to the user's Firebase project. Deployment still requires the two repository secrets, the correct Firebase Project ID, and a project eligible for Cloud Functions deployment. First-time Owner bootstrap and end-to-end verification remain required before production use.
