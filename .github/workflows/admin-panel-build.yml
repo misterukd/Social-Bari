@@ -2,6 +2,13 @@ name: Build Social-Bari Admin Panel APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "Social-Bari-Premium-Completee.zip"
+      - "google-services.json"
+      - "build_assets/AdminControlScreen.kt"
+      - "build_assets/integrate_admin.py"
+      - ".github/workflows/admin-panel-build.yml"
   push:
     branches:
       - main
