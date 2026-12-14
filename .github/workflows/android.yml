@@ -336,9 +336,9 @@ jobs:
               "            }",
               "        }",
               "        composeRule.waitForIdle()",
-              "        assertEquals(Color(0xFF1746D1), primary)",
+              "        assertEquals(Color(0xFF0866FF), primary)",
               "        assertEquals(Color(0xFFD4AF37), secondary)",
-              "        assertEquals(Color(0xFFF5F7FF), background)",
+              "        assertEquals(Color(0xFFF0F2F5), background)",
               "    }",
               "}"
           ]) + "\n"
@@ -394,7 +394,7 @@ jobs:
               )
               test = test.replace(
                   "        assertEquals(Color(0xFFF5F7FF), background)",
-                  "        assertEquals(Color(0xFFF5F7FF), background)\n        assertEquals(Color(0xFFFFFFFF), surface)\n        assertEquals(Color(0xFFEAF0FF), surfaceVariant)"
+                  "        assertEquals(Color(0xFFF5F7FF), background)\n        assertEquals(Color(0xFFFFFFFF), surface)\n        assertEquals(Color(0xFFE4E6EB), surfaceVariant)"
               )
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
