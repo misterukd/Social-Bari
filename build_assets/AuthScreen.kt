@@ -212,7 +212,7 @@ fun AuthScreen(
                     .weight(1f)
                     .background(Color.White)
                     .padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(1.dp))
