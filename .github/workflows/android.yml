@@ -415,7 +415,7 @@ jobs:
             cp "$RES_DIR/mipmap-$density/ic_launcher.png" "$RES_DIR/mipmap-$density/ic_launcher_round.png"
           done
           test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
-          grep -q 'Modifier.size(52.dp)' "$AUTH_DIR/AuthScreen.kt"
+          grep -q 'Modifier.size(82.dp)' "$AUTH_DIR/AuthScreen.kt"
           grep -q 'google_sign_in_button' "$AUTH_DIR/AuthScreen.kt"
           echo "Social Bari logo installed in launcher, login, and shared in-app brand header; compact login layout verified."
 
