@@ -955,8 +955,15 @@ service cloud.firestore {
                          'status', 'answerSdp', 'updatedAt'
                        ]) &&
                        incoming().status in ['ACCEPTED', 'REJECTED', 'ENDED'] &&
-                       (!('answerSdp' in incoming()) ||
-                         (incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
+                       (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
+                         (request.auth.uid == existing().calleeId &&
+                          incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
+                       (
+                         (request.auth.uid == existing().calleeId &&
+                          incoming().status in ['ACCEPTED', 'REJECTED']) ||
+                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
+                          incoming().status == 'ENDED')
+                       ) &&
                        isValidTimestamp(incoming().updatedAt);
       allow delete: if false;
 
