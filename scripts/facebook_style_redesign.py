@@ -72,8 +72,8 @@ line_heights = {
 }
 for style, height in line_heights.items():
     type_source = re.sub(
-        rf"({style} = TextStyle\\([^\\n]*lineHeight = )\\d+\\.sp",
-        rf"\\g<1>{height}.sp",
+        rf"({style} = TextStyle\([^\n]*lineHeight = )\d+\.sp",
+        rf"\g<1>{height}.sp",
         type_source,
         count=1,
     )
