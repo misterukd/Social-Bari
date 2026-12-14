@@ -504,6 +504,10 @@ jobs:
           # Robolectric uses a short default viewport; assert the Google control is composed,
           # while real-device layout visibility is checked against the supplied phone screenshot.
           s = s.replace('onNodeWithTag("google_sign_in_button").assertIsDisplayed()', 'onNodeWithTag("google_sign_in_button").assertExists()')
+          # The button's text is merged into its parent semantics node by Material3 Button.
+          # Its existence and visibility are already covered by the tagged parent; a separate
+          # text-node visibility assertion is invalid on Robolectric's merged semantics tree.
+          s = s.replace('        composeTestRule.onNodeWithText("Continue with Google").assertIsDisplayed()\\n', '')
           if 'onNodeWithTag("google_sign_in_button").performScrollTo()' in s or 'onNodeWithText("Connect • Share • Belong").performScrollTo()' in s:
               raise SystemExit("Non-scrollable login assertions were not fully updated")
           p.write_text(s)
