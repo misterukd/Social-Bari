@@ -517,11 +517,16 @@ jobs:
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
           # Admin Control uses Firestore directly; no Cloud Functions dependency is needed on Firebase Spark.
 
-      - name: Run Firestore security regression tests
+      - name: Run production Firestore and Storage security regression tests
         run: |
+          # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
+          cp firestore.rules source/socialbari_work/firestore.rules
+          cp storage.rules source/socialbari_work/storage.rules
+          cp firebase.json source/socialbari_work/firebase.json
+          cp firestore.regression.test.js source/socialbari_work/firestore.regression.test.js
           cd source/socialbari_work
           npm install --no-save firebase-tools@13.29.2 firebase @firebase/rules-unit-testing
-          npx firebase emulators:exec --only firestore --project demo-no-project "node --test firestore.test.js"
+          npx firebase emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.regression.test.js"
 
       - name: Archive complete Android source for full theme audit
         run: |
