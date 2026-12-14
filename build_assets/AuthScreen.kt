@@ -468,23 +468,6 @@ fun AuthScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
-                if (errorMessage != null) {
-                    Spacer(Modifier.height(3.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            text = errorMessage!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(8.dp),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
             }
         }
     }
