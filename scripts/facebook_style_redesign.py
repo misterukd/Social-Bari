@@ -244,6 +244,14 @@ ms = ms.replace(
     'placeholder = { Text("Ask Meta AI or search", color = Color(0xFF65676B), fontSize = 17.sp) },',
     'placeholder = { Text("Search", color = Color(0xFF65676B), fontSize = 17.sp) },'
 )
+# Force the Messenger search field to a neutral Search label, regardless of prior localization/theme patches.
+ms_lines = ms.splitlines()
+search_line = next((i for i, line in enumerate(ms_lines) if "placeholder =" in line), None)
+if search_line is None:
+    raise SystemExit("Messenger search placeholder line not found")
+indent = ms_lines[search_line][:len(ms_lines[search_line]) - len(ms_lines[search_line].lstrip())]
+ms_lines[search_line] = indent + 'placeholder = { Text("Search", color = Color(0xFF65676B), fontSize = 17.sp) },'
+ms = chr(10).join(ms_lines) + chr(10)
 ms = ms.replace(
     'shape = RoundedCornerShape(8.dp),',
     'shape = RoundedCornerShape(30.dp),',
