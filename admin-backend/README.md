@@ -1,49 +1,19 @@
 # Social-Bari Admin Backend
 
-This directory contains the trusted Firebase Cloud Functions backend for the mobile Admin Panel.
+## Current deployment target: Firebase Spark (Free)
 
-## Callable functions
+The Android Admin Control screen now uses Firebase Authentication and Firestore directly. It does not call or deploy Cloud Functions. See [FIREBASE_SPARK_FREE_ADMIN.md](FIREBASE_SPARK_FREE_ADMIN.md) for the required incremental Firestore Rules patch and limitations.
 
-- `bootstrapOwner`: first-time OWNER claim; accepts only the verified founder Google account whose email is explicitly configured at deploy time.
-- `setStaffRole`: OWNER-only ADMIN/MODERATOR appointment or removal.
-- `setUserDisabled`: OWNER-only Firebase Authentication suspension/restoration.
-- `listUsers`: ADMIN/OWNER paged Auth-user list with minimal account metadata.
-- `getAdminOverview`: ADMIN/OWNER aggregate counts only.
-- `listStaff`: OWNER-only staff roster.
-- `listAuditLogs`: OWNER-only audit metadata.
+The Spark path supports Owner-managed staff records, profile listing, report moderation, and audit metadata. It does not provide secure Firebase Authentication user enumeration or Auth account disablement. The profile status field is not a substitute for disabling an Auth account.
 
-No callable returns Messenger message bodies or private conversation content. Audit entries record administrative actions and target identifiers only.
+## Future Blaze-compatible backend
 
-## Deploy from GitHub Actions (recommended)
+The `functions/` source is retained for a future optional Blaze deployment. It contains trusted server-side operations such as Auth user listing, Auth account disablement, and server-side role management. Do not deploy it while remaining on Spark. Cloud Functions deployment may require Blaze billing and may incur usage charges.
 
-A manual deployment workflow is available at **Actions → Deploy Social-Bari Admin Backend → Run workflow**.
+## Security
 
-Before running it, add these two repository Actions secrets under **Settings → Secrets and variables → Actions → New repository secret**:
-
-- `FIREBASE_SERVICE_ACCOUNT`: JSON contents of a dedicated Firebase deploy service account key. Grant only the permissions required to deploy Cloud Functions and access the target Firebase project. Never commit this JSON or send it in chat.
-- `SOCIAL_BARI_OWNER_EMAIL`: exact email address of the founder's verified Google sign-in account.
-
-Then run the workflow and enter the Firebase **Project ID** (not its display name). The workflow creates the parameter file only during the job, deploys Functions, and removes the temporary file afterward. Firebase Functions deployment may require the project to be on the Blaze billing plan. Review billing and potential usage charges before running.
-
-## Deploy locally (alternative)
-
-From this directory, with the correct Firebase project selected and an authorized Owner operator:
-
-```bash
-cd functions
-npm ci
-npm run build
-cd ..
-firebase deploy --only functions
-```
-
-## First-time activation
-
-1. Deploy the functions.
-2. Sign in to Social-Bari with the exact verified founder Google account configured in `SOCIAL_BARI_OWNER_EMAIL`.
-3. From the deployed app, invoke `bootstrapOwner` once using Firebase Callable Functions. This assigns the OWNER custom claim.
-4. Refresh the Firebase ID token before using Owner-only screens.
-
-## Status
-
-Backend source and a manual deployment workflow are committed to GitHub. The backend is **not yet deployed** to the user's Firebase project. Deployment still requires the two repository secrets, the correct Firebase Project ID, and a project eligible for Cloud Functions deployment. First-time Owner bootstrap and end-to-end verification remain required before production use.
+- The Owner identity is fixed by Firebase Auth UID in the existing Firestore Rules.
+- Staff role records are writable only by the Owner after applying the Spark Rules patch.
+- Audit records are append-only and Owner-readable.
+- Messenger private message contents are never surfaced in Admin Control.
+- Never commit service-account JSON, private keys, or credentials.
