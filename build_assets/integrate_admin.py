@@ -38,17 +38,46 @@ if 'route = SocialBariRoutes.ADMIN_CONTROL' not in s:
             icon = Icons.Rounded.Shield,
             tint = MaterialTheme.colorScheme.secondary
         ),'''
-    addition = anchor + '''\n        MenuShortcutItem(
+    addition = anchor + '''\n        AdminControlMenuShortcut(),'''
+    if anchor not in s:
+        raise SystemExit("Menu shortcut anchor missing")
+    s = s.replace(anchor, addition, 1)
+    menu.write_text(s)
+
+# Show Admin Control only to the fixed Owner or active ADMIN/MODERATOR accounts.
+menu_text = menu.read_text()
+if "private fun AdminControlMenuShortcut()" not in menu_text:
+    menu_text += '''
+
+@androidx.compose.runtime.Composable
+private fun AdminControlMenuShortcut() {
+    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    val allowed = androidx.compose.runtime.remember(uid) {
+        androidx.compose.runtime.mutableStateOf(uid == "gQ2eobETkpPdnNtP0UU18XBMag43")
+    }
+    androidx.compose.runtime.LaunchedEffect(uid) {
+        if (!uid.isNullOrBlank() && uid != "gQ2eobETkpPdnNtP0UU18XBMag43") {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("admins").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    allowed.value = doc.getBoolean("active") == true &&
+                        doc.getString("role") in listOf("ADMIN", "MODERATOR")
+                }
+                .addOnFailureListener { allowed.value = false }
+        }
+    }
+    if (allowed.value) {
+        MenuShortcutItem(
             route = SocialBariRoutes.ADMIN_CONTROL,
             title = "Admin Control",
             subtitle = "Users, reports, staff and audit",
             icon = Icons.Rounded.Shield,
             tint = MaterialTheme.colorScheme.primary
-        ),'''
-    if anchor not in s:
-        raise SystemExit("Menu shortcut anchor missing")
-    s = s.replace(anchor, addition, 1)
-    menu.write_text(s)
+        )
+    }
+}
+'''
+    menu.write_text(menu_text)
 
 main = root / "app/src/main/java/com/example/MainActivity.kt"
 s = main.read_text()
