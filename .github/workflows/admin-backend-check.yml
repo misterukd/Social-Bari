@@ -1,0 +1,27 @@
+name: Social-Bari Admin Backend Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "admin-backend/**"
+      - ".github/workflows/admin-backend-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Admin Functions dependencies
+        working-directory: admin-backend/functions
+        run: npm install
+      - name: TypeScript build
+        working-directory: admin-backend/functions
+        run: npm run build
