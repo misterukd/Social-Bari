@@ -515,6 +515,10 @@ jobs:
           echo "Permanent signing key verified: $ACTUAL_SHA1"
 
       - name: Run Compose theme verification tests
+        env:
+          # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
+          # Point its own resolver at the Google-hosted Maven Central mirror to avoid repo1 HTTP 429.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           cd source/socialbari_work
           # Keep the Compose scroll assertion: the approved login layout scrolls on shorter phones.
