@@ -46,15 +46,15 @@ private val SocialSans = FontFamily.Default
 
 fun socialBariTypography(isBengali: Boolean = false): Typography {
     return Typography(
-        displayLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp),
-        headlineMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp),
+        displayLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 32.sp),
+        headlineMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 18.sp),
         headlineSmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
         titleLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp),
         titleMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
         titleSmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
         bodyLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
         bodyMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
-        bodySmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
+        bodySmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 13.sp),
         labelLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
         labelMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
         labelSmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp)
@@ -184,6 +184,7 @@ imports = [
     "import androidx.compose.foundation.rememberScrollState",
     "import androidx.compose.ui.graphics.Color",
     "import androidx.compose.ui.unit.sp",
+    "import com.example.ui.components.SocialBariBrandMark",
 ]
 for imp in imports:
     if imp not in ms:
@@ -191,7 +192,7 @@ for imp in imports:
 
 ms = ms.replace(
     'title = { Text(stringResource(R.string.menu_messenger)) },',
-    'title = { Text("messenger", color = Color(0xFF0866FF), fontSize = 31.sp, fontWeight = FontWeight.Bold) },'
+    'title = { Text("messenger", color = Color(0xFF0866FF), fontSize = 29.sp, fontWeight = FontWeight.Bold) },'
 )
 old_actions = """                actions = {
                     IconButton(onClick = { showNewGroupDialog = true }) {
@@ -202,12 +203,7 @@ new_actions = """                actions = {
                     IconButton(onClick = { showNewChatDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))
                     }
-                    Box(
-                        Modifier.padding(horizontal = 8.dp).size(32.dp).clip(CircleShape).background(Color.Black),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("f", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    }
+                    SocialBariBrandMark(showWordmark = false, modifier = Modifier.padding(horizontal = 8.dp))
                 }"""
 if old_actions in ms:
     ms = ms.replace(old_actions, new_actions, 1)
@@ -223,7 +219,7 @@ if old_back in ms:
 
 ms = ms.replace(
     'placeholder = { Text(stringResource(R.string.chat_search_hint)) },',
-    'placeholder = { Text("Ask Meta AI or search", color = Color(0xFF65676B), fontSize = 17.sp) },'
+    'placeholder = { Text("Search", color = Color(0xFF65676B), fontSize = 17.sp) },'
 )
 ms = ms.replace(
     'shape = RoundedCornerShape(8.dp),',
@@ -246,8 +242,8 @@ if needle in ms:
 
 marker = "            when (val ui = state) {"
 stories = """            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(Modifier.padding(start = 16.dp).width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(82.dp)) {
@@ -289,4 +285,41 @@ if 'Text("messenger"' not in written or "Ask Meta AI or search" not in written o
 if "sendTextMessage" not in written or "ChatThreadScreen" in written:
     # ChatThreadScreen is declared in a separate source file; do not inject or rename it here.
     pass
+# Compact excessive vertical whitespace across login and in-app screens.
+auth = java / "ui/auth/AuthScreen.kt"
+if auth.exists():
+    a = auth.read_text()
+    a = a.replace(".height(170.dp)", ".height(140.dp)")
+    a = a.replace("verticalArrangement = Arrangement.SpaceBetween", "verticalArrangement = Arrangement.spacedBy(6.dp)")
+    a = a.replace(".padding(horizontal = 22.dp, vertical = 8.dp)", ".padding(horizontal = 18.dp, vertical = 4.dp)")
+    a = a.replace("Spacer(Modifier.height(6.dp))", "Spacer(Modifier.height(3.dp))")
+    a = a.replace("Spacer(Modifier.height(5.dp))", "Spacer(Modifier.height(3.dp))")
+    auth.write_text(a)
+
+# Tighten repeated Compose spacing patterns consistently without changing actions or data bindings.
+for p in (java / "ui").rglob("*.kt"):
+    s = p.read_text()
+    for old, new in [
+        ("Spacer(Modifier.height(24.dp))", "Spacer(Modifier.height(12.dp))"),
+        ("Spacer(Modifier.height(20.dp))", "Spacer(Modifier.height(10.dp))"),
+        ("Spacer(Modifier.height(16.dp))", "Spacer(Modifier.height(8.dp))"),
+        (".padding(vertical = 24.dp)", ".padding(vertical = 12.dp)"),
+        (".padding(vertical = 20.dp)", ".padding(vertical = 10.dp)"),
+        (".padding(vertical = 16.dp)", ".padding(vertical = 8.dp)"),
+        ("Arrangement.spacedBy(24.dp)", "Arrangement.spacedBy(12.dp)"),
+        ("Arrangement.spacedBy(20.dp)", "Arrangement.spacedBy(10.dp)"),
+        ("Arrangement.spacedBy(16.dp)", "Arrangement.spacedBy(8.dp)"),
+    ]:
+        s = s.replace(old, new)
+    p.write_text(s)
+
+# Explicit regression checks for the requested brand and compact spacing.
+messenger_text = messenger.read_text()
+if "Ask Meta AI" in messenger_text or 'Text("f"' in messenger_text:
+    raise SystemExit("Messenger still contains Meta AI prompt or Facebook letter mark")
+if "SocialBariBrandMark(showWordmark = false" not in messenger_text:
+    raise SystemExit("Social Bari logo is not installed in Messenger app bar")
+auth_text = auth.read_text()
+if "Arrangement.SpaceBetween" in auth_text or ".height(170.dp)" in auth_text:
+    raise SystemExit("Login spacing compaction was not applied")
 print("Messenger inbox reference layout applied; existing conversation ViewModel and chat-thread implementation preserved.")
