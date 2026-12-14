@@ -8,15 +8,10 @@ root = Path(sys.argv[1])
 # resolver plugin so the build does not depend on resolving it at settings time.
 settings = root / "settings.gradle.kts"
 if settings.exists():
-    settings_text = settings.read_text()
-    settings_text, removed = re.subn(
-        r'(?m)^\\s*id\\(["\\']org\\.gradle\\.toolchains\\.foojay-resolver-convention["\\']\\)\\s*version\\s*["\\']1\\.0\\.0["\\']\\s*\\n?',
-        '',
-        settings_text
-    )
-    if removed:
-        settings_text = re.sub(r'(?s)plugins\\s*\\{\\s*\\}', '', settings_text, count=1)
-        settings.write_text(settings_text)
+    settings_lines = settings.read_text().splitlines(keepends=True)
+    kept = [line for line in settings_lines if "foojay-resolver-convention" not in line]
+    if len(kept) != len(settings_lines):
+        settings.write_text("".join(kept))
         print("Removed optional Foojay resolver plugin; CI uses preinstalled JDK 17.")
 
 routes = root / "app/src/main/java/com/example/ui/navigation/SocialBariRoutes.kt"
