@@ -875,6 +875,8 @@ service cloud.firestore {
 
       // Message summary updates are validated field-by-field. This avoids rejecting
       // a valid message batch because an older conversation has optional fields missing.
+      // Keep direct-chat summary updates compact so normal message sends stay under
+      // Firestore's expression budget. Group membership changes use a separate compact branch.
       allow update: if isSignedIn() && isValidId(conversationId) &&
                        request.auth.uid in existing().participantIds &&
                        incoming().createdAt == existing().createdAt && (
@@ -896,16 +898,24 @@ service cloud.firestore {
                            (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt))
                          ) ||
                          (
-                           isValidConversation(incoming()) &&
-                           request.auth.uid in existing().adminIds &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'participantIds', 'adminIds', 'title', 'photoUrl', 'updatedAt'
-                           ])
-                         ) ||
-                         (
-                           isValidConversation(incoming()) && existing().type == 'GROUP' &&
-                           !(request.auth.uid in incoming().participantIds) &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['participantIds', 'adminIds', 'updatedAt'])
+                           existing().type == 'GROUP' &&
+                           incoming().participantIds is list && incoming().participantIds.size() >= 2 &&
+                           incoming().participantIds.size() <= 50 &&
+                           incoming().adminIds is list && incoming().adminIds.size() <= 20 &&
+                           incoming().adminIds.hasOnly(incoming().participantIds) &&
+                           (!('title' in incoming()) || (incoming().title is string && incoming().title.size() <= 80)) &&
+                           (!('photoUrl' in incoming()) || isValidUrl(incoming().photoUrl)) &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           (
+                             (request.auth.uid in existing().adminIds &&
+                              incoming().diff(existing()).affectedKeys().hasOnly([
+                                'participantIds', 'adminIds', 'title', 'photoUrl', 'updatedAt'
+                              ])) ||
+                             (!(request.auth.uid in incoming().participantIds) &&
+                              incoming().diff(existing()).affectedKeys().hasOnly([
+                                'participantIds', 'adminIds', 'updatedAt'
+                              ]))
+                           )
                          )
                        );
 
