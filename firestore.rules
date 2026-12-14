@@ -591,12 +591,14 @@ service cloud.firestore {
     }
 
     match /friendships/{friendshipId} {
-      // The sender checks the deterministic pair document before creating a request.
-      // Permit only an absent lookup whose ID contains the signed-in user.
+      // Allow a signed-in user to check only their own deterministic absent pair ID.
       allow get: if isSignedIn() && isValidId(friendshipId) && (
         (resource != null && request.auth.uid in resource.data.userIds) ||
         (resource == null && (
-          friendshipId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]+
+          friendshipId.matches('^' + request.auth.uid + '_.*$') ||
+          friendshipId.matches('^.*_' + request.auth.uid + '$')
+        ))
+      );
       allow list: if isSignedIn() && request.auth.uid in resource.data.userIds;
 
       allow create: if isSignedIn() && isValidId(friendshipId) &&
@@ -611,10 +613,11 @@ service cloud.firestore {
     }
 
     match /follows/{followId} {
-      // The follow toggle reads its deterministic follower_target ID before writing.
+      // Allow only the follower to check their own deterministic absent follow ID.
       allow get: if isSignedIn() && isValidId(followId) && (
-                    (resource != null && (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid)) ||
-                    (resource == null && followId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]+
+        (resource != null && (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid)) ||
+        (resource == null && followId.matches('^' + request.auth.uid + '_.*$'))
+      );
       allow list: if isSignedIn() &&
                      (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid);
 
