@@ -150,4 +150,24 @@ checks = {
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
     raise SystemExit("Facebook-style visual verification failed: " + ", ".join(failed))
+# Keep the Compose palette regression test aligned with the Facebook-like palette.
+# This verifies the actual rendered MaterialTheme colors, not the previous premium gold palette.
+test_file = java.parents[5] / "app/test/java/com/example/PremiumThemeVerificationTest.kt"
+if test_file.exists():
+    test_source = test_file.read_text()
+    expected = {
+        "assertEquals(Color(0xFF1746D1), primary)": "assertEquals(Color(0xFF0866FF), primary)",
+        "assertEquals(Color(0xFFD4AF37), secondary)": "assertEquals(Color(0xFF0866FF), secondary)",
+        "assertEquals(Color(0xFFF5F7FF), background)": "assertEquals(Color(0xFFF0F2F5), background)",
+        "assertEquals(Color(0xFFEAF0FF), surfaceVariant)": "assertEquals(Color(0xFFE4E6EB), surfaceVariant)",
+    }
+    for old, new in expected.items():
+        if old in test_source:
+            test_source = test_source.replace(old, new)
+        elif new not in test_source:
+            raise SystemExit("Missing palette test assertion; refusing incomplete test update: " + old)
+    test_file.write_text(test_source)
+else:
+    raise SystemExit("Palette regression test file not found; refusing to skip verification")
+
 print("Applied Facebook-like visual system across Social Bari: blue/white/gray palette, system sans typography, compact sizing, flat cards, consistent app bars and bottom navigation.")
