@@ -561,7 +561,7 @@ fun SocialBariWebRtcCallDialog(
                                 Icon(Icons.Rounded.Videocam, contentDescription = "Toggle camera")
                             }
                             IconButton(onClick = manager::switchCamera) {
-                                Icon(Icons.Rounded.VideocamOff, contentDescription = "Switch camera")
+                                Text("↻")
                             }
                         }
                     }
