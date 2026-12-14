@@ -1,6 +1,6 @@
 
 name: Build Social Bari Premium APK
-# Rebuild after compact login layout visibility fix and Messenger reference-screen update.
+# Rebuild after Messenger source-header and app-bar corrections.
 
 on:
   workflow_dispatch:
