@@ -189,7 +189,7 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.96f)
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                .clip(RoundedCornerShape(30.dp))
                 .background(Color(0xFFF7FBFF))
                 ,
             horizontalAlignment = Alignment.CenterHorizontally
@@ -199,21 +199,22 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFEAF1FF))
-                    .padding(top = 6.dp, bottom = 6.dp, start = 8.dp, end = 8.dp),
+                    .height(190.dp)
+                    .padding(top = 8.dp, bottom = 6.dp, start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.social_bari_logo),
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(52.dp),
                     contentScale = ContentScale.Fit
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(24.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Social-", color = Color(0xFF174CB8), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Bari", color = Color(0xFFD49A16), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("Social-", color = Color(0xFF174CB8), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Bari", color = Color(0xFFD49A16), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 12.sp)
+                Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 14.sp)
             }
 
             Column(
@@ -221,7 +222,7 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .background(Color(0xFFF7FBFF))
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 26.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(1.dp))
@@ -235,26 +236,24 @@ fun AuthScreen(
                             otpCode = ""
                             errorMessage = null
                         },
-                        modifier = Modifier.fillMaxWidth().height(56.dp).testTag("email_login_field"),
+                        modifier = Modifier.fillMaxWidth().height(60.dp).testTag("email_login_field"),
                         label = { Text("Mobile Number Or Email") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    if (loginMethod == "phone") {
-                        Text(
-                            text = "Country detected: $countryIso ($countryCallingCode) • Enter number without country code",
-                            color = Color(0xFF52658B),
-                            fontSize = 10.sp,
-                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 1.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF9EACC5),
+                            unfocusedBorderColor = Color(0xFFB5C1D4),
+                            focusedLabelColor = Color(0xFF52658B),
+                            unfocusedLabelColor = Color(0xFF65748B)
                         )
-                    }
+                    )
                     if (loginMethod == "email") {
                     Spacer(Modifier.height(2.dp))
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        modifier = Modifier.fillMaxWidth().height(56.dp).testTag("email_password_field"),
+                        modifier = Modifier.fillMaxWidth().height(60.dp).testTag("email_password_field"),
                         label = { Text("Password") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -267,7 +266,13 @@ fun AuthScreen(
                                 fontSize = 20.sp
                             )
                         },
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF9EACC5),
+                            unfocusedBorderColor = Color(0xFFB5C1D4),
+                            focusedLabelColor = Color(0xFF52658B),
+                            unfocusedLabelColor = Color(0xFF65748B)
+                        )
                     )
                     if (!isCreatingAccount && loginMethod == "email") Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         androidx.compose.material3.TextButton(
@@ -281,7 +286,7 @@ fun AuthScreen(
                                         .addOnFailureListener { errorMessage = it.localizedMessage ?: "Could not send reset email." }
                                 }
                             },
-                            modifier = Modifier.height(22.dp).testTag("forgot_password_button")
+                            modifier = Modifier.height(32.dp).testTag("forgot_password_button")
                         ) { Text("Forgot Password?") }
                     }
                     Button(
@@ -301,8 +306,8 @@ fun AuthScreen(
                             }
                         },
                         enabled = !isLoading,
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag(if (isCreatingAccount) "email_register_button" else "email_login_button"),
-                        shape = RoundedCornerShape(36.dp),
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag(if (isCreatingAccount) "email_register_button" else "email_login_button"),
+                        shape = RoundedCornerShape(40.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0649D8))
                     ) { Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Create Account" else "Log In", color = Color.White) }
                     } else {
@@ -404,7 +409,7 @@ fun AuthScreen(
                 Spacer(Modifier.height(2.dp))
                 androidx.compose.material3.TextButton(
                     onClick = { isCreatingAccount = !isCreatingAccount; errorMessage = null },
-                    modifier = Modifier.height(36.dp).testTag("create_account_link")
+                    modifier = Modifier.height(44.dp).testTag("create_account_link")
                 ) { Text(if (isCreatingAccount) "Already have an account? Login" else "Don't have Account? Create Account") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
@@ -435,9 +440,9 @@ fun AuthScreen(
                     enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(58.dp)
                         .testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(36.dp),
+                    shape = RoundedCornerShape(40.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = Color(0xFF102B78),
