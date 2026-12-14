@@ -120,6 +120,48 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: later,
     }));
 
+    // WebRTC signaling is limited to the two members of the existing conversation.
+    const callId = "call_alice_bob_123";
+    await assertSucceeds(alice.collection("calls").doc(callId).set({
+      conversationId,
+      callerId: "alice_123",
+      calleeId: "bob_456",
+      participantIds: ["alice_123", "bob_456"],
+      callType: "VIDEO",
+      status: "RINGING",
+      offerSdp: "v=0\\r\\no=- offer",
+      answerSdp: "",
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(bob.collection("calls").doc(callId).get());
+    await assertFails(charlie.collection("calls").doc(callId).get());
+    await assertSucceeds(bob.collection("calls").doc(callId).update({
+      status: "ACCEPTED",
+      answerSdp: "v=0\\r\\no=- answer",
+      updatedAt: later,
+    }));
+    await assertSucceeds(alice.collection("calls").doc(callId).collection("candidates").doc("alice_ice_1").set({
+      senderId: "alice_123",
+      candidate: "candidate:1 1 UDP 2122260223 192.0.2.1 50000 typ host",
+      sdpMid: "0",
+      sdpMLineIndex: 0,
+      createdAt: later,
+    }));
+    await assertSucceeds(bob.collection("calls").doc(callId).collection("candidates").doc("alice_ice_1").get());
+    await assertFails(charlie.collection("calls").doc(callId).collection("candidates").doc("alice_ice_1").get());
+    await assertFails(charlie.collection("calls").doc("call_charlie_unauthorized").set({
+      conversationId,
+      callerId: "charlie_789",
+      calleeId: "bob_456",
+      participantIds: ["charlie_789", "bob_456"],
+      callType: "AUDIO",
+      status: "RINGING",
+      offerSdp: "v=0\\r\\no=- forged",
+      createdAt: now,
+      updatedAt: now,
+    }));
+
     // Image posts use the same document schema as FeedRepository.createPost.
     await assertSucceeds(alice.collection("posts").doc("photo_post_1").set({
       authorId: "alice_123",
