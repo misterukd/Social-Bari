@@ -447,6 +447,11 @@ jobs:
           done
           test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           grep -q 'Modifier.size(56.dp)' "$AUTH_DIR/AuthScreen.kt"
+          grep -Fq '.height(140.dp)' "$AUTH_DIR/AuthScreen.kt"
+          grep -Fq '.padding(top = 16.dp, bottom = 6.dp, start = 8.dp, end = 8.dp)' "$AUTH_DIR/AuthScreen.kt"
+          ! grep -q 'Welcome Back' "$AUTH_DIR/AuthScreen.kt"
+          ! grep -q 'Log in to your Social Bari' "$AUTH_DIR/AuthScreen.kt"
+          grep -q 'Mobile Number Or Email' "$AUTH_DIR/AuthScreen.kt"
           grep -q 'google_sign_in_button' "$AUTH_DIR/AuthScreen.kt"
           echo "Social Bari logo installed in launcher, login, and shared in-app brand header; compact login layout verified."
 
