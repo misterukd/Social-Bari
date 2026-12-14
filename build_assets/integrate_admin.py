@@ -1,7 +1,23 @@
 from pathlib import Path
+import re
 import sys
 
 root = Path(sys.argv[1])
+
+# The GitHub runner already installs JDK 17. Remove the optional Foojay
+# resolver plugin so the build does not depend on resolving it at settings time.
+settings = root / "settings.gradle.kts"
+if settings.exists():
+    settings_text = settings.read_text()
+    settings_text, removed = re.subn(
+        r'(?m)^\\s*id\\(["\\']org\\.gradle\\.toolchains\\.foojay-resolver-convention["\\']\\)\\s*version\\s*["\\']1\\.0\\.0["\\']\\s*\\n?',
+        '',
+        settings_text
+    )
+    if removed:
+        settings_text = re.sub(r'(?s)plugins\\s*\\{\\s*\\}', '', settings_text, count=1)
+        settings.write_text(settings_text)
+        print("Removed optional Foojay resolver plugin; CI uses preinstalled JDK 17.")
 
 routes = root / "app/src/main/java/com/example/ui/navigation/SocialBariRoutes.kt"
 s = routes.read_text()
