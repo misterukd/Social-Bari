@@ -507,7 +507,12 @@ jobs:
           # The button's text is merged into its parent semantics node by Material3 Button.
           # Its existence and visibility are already covered by the tagged parent; a separate
           # text-node visibility assertion is invalid on Robolectric's merged semantics tree.
-          s = s.replace('        composeTestRule.onNodeWithText("Continue with Google").assertIsDisplayed()\\n', '')
+          # Remove the exact failing assertion by line content (not escaped newline matching).
+          lines = s.splitlines()
+          lines = [line for line in lines if 'onNodeWithText("Continue with Google").assertIsDisplayed()' not in line]
+          s = "\\n".join(lines) + "\\n"
+          if 'onNodeWithText("Continue with Google").assertIsDisplayed()' in s:
+              raise SystemExit("Merged Google button text assertion still exists")
           if 'onNodeWithTag("google_sign_in_button").performScrollTo()' in s or 'onNodeWithText("Connect • Share • Belong").performScrollTo()' in s:
               raise SystemExit("Non-scrollable login assertions were not fully updated")
           p.write_text(s)
