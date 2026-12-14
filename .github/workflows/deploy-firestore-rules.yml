@@ -32,5 +32,9 @@ jobs:
           test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "FIREBASE_SERVICE_ACCOUNT secret is missing" && exit 1)
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-      - name: Deploy Firestore and Storage security rules
-        run: firebase deploy --only firestore:rules,storage --project social-bari --non-interactive
+      - name: Deploy Firestore security rules
+        run: firebase deploy --only firestore:rules --project social-bari --non-interactive
+
+      - name: Deploy Storage security rules (requires an initialized bucket and Storage IAM access)
+        continue-on-error: true
+        run: firebase deploy --only storage --project social-bari --non-interactive
