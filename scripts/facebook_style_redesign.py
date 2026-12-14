@@ -358,7 +358,7 @@ if "SocialBariBrandMark(showWordmark = false" not in messenger_text:
     if actions_at < 0:
         raise SystemExit("Messenger TopAppBar actions slot not found")
     insert_at = actions_at + len("actions = {")
-    brand = "\\n                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))"
+    brand = "\n                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))"
     messenger_text = messenger_text[:insert_at] + brand + messenger_text[insert_at:]
     messenger.write_text(messenger_text)
 
@@ -367,7 +367,7 @@ messenger_text = messenger.read_text()
 top_bar = messenger_text.find("TopAppBar(")
 actions_at = messenger_text.find("actions = {", top_bar)
 brand_at = messenger_text.find("SocialBariBrandMark(showWordmark = false", actions_at)
-actions_end = messenger_text.find("\\n                },", actions_at)
+actions_end = messenger_text.find("\n                },", actions_at)
 if top_bar < 0 or actions_at < 0 or brand_at < 0 or (actions_end >= 0 and brand_at > actions_end):
     raise SystemExit("Social Bari logo is not rendered inside Messenger app-bar actions")
 if "Ask Meta AI" in messenger_text or 'Text("f"' in messenger_text:
