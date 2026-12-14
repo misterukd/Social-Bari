@@ -62,6 +62,23 @@ fun socialBariTypography(isBengali: Boolean = false): Typography {
 }
 """)
 
+# Keep readable but tighter line spacing; match each text style independently.
+type_source = type_file.read_text()
+line_heights = {
+    "displayLarge": 32, "headlineMedium": 26, "headlineSmall": 24,
+    "titleLarge": 22, "titleMedium": 20, "titleSmall": 18,
+    "bodyLarge": 20, "bodyMedium": 18, "bodySmall": 14,
+    "labelLarge": 18, "labelMedium": 14, "labelSmall": 13,
+}
+for style, height in line_heights.items():
+    type_source = re.sub(
+        rf"({style} = TextStyle\\([^\\n]*lineHeight = )\\d+\\.sp",
+        rf"\\g<1>{height}.sp",
+        type_source,
+        count=1,
+    )
+type_file.write_text(type_source)
+
 # Consistent compact shapes across every native screen, including secondary pages.
 theme = java / "core/designsystem/Theme.kt"
 s = theme.read_text()
