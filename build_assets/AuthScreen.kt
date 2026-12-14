@@ -205,7 +205,7 @@ fun AuthScreen(
                 Image(
                     painter = painterResource(id = R.drawable.social_bari_logo),
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(64.dp),
                     contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.height(2.dp))
