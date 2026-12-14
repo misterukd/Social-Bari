@@ -295,10 +295,8 @@ service cloud.firestore {
              exists(conversationPath) &&
              get(conversationPath).data.participantIds is list &&
              data.participantIds is list &&
-             data.participantIds.size() == get(conversationPath).data.participantIds.size() &&
-             data.participantIds.hasAll(get(conversationPath).data.participantIds) &&
-             get(conversationPath).data.participantIds.hasAll(data.participantIds) &&
-             request.auth.uid in get(conversationPath).data.participantIds;
+             request.auth.uid in get(conversationPath).data.participantIds &&
+             request.auth.uid in data.participantIds;
     }
 
     function canAccessMessage(data) {
