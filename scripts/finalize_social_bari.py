@@ -854,3 +854,20 @@ subprocess.run(
     [sys.executable, str(Path(__file__).with_name("facebook_style_redesign.py")), str(java_root)],
     check=True
 )
+
+
+# Keep the Messenger search field visibly outlined as requested.
+messenger_screen = java_root / "ui/messenger/MessengerScreens.kt"
+messenger_text = messenger_screen.read_text()
+old_search_colors = """                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent"""
+new_search_colors = """                    focusedBorderColor = Color(0xFF1746D1),
+                    unfocusedBorderColor = Color(0xFF91A4C5),
+                    focusedLabelColor = Color(0xFF1746D1),
+                    unfocusedLabelColor = Color(0xFF53627D)"""
+if old_search_colors in messenger_text:
+    messenger_text = messenger_text.replace(old_search_colors, new_search_colors, 1)
+elif new_search_colors not in messenger_text:
+    raise SystemExit("Messenger search border anchor missing; refusing to build without requested outline")
+messenger_screen.write_text(messenger_text)
+print("Messenger search field outline verified.")
