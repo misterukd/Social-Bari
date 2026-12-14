@@ -152,7 +152,7 @@ if failed:
     raise SystemExit("Facebook-style visual verification failed: " + ", ".join(failed))
 # Keep the Compose palette regression test aligned with the Facebook-like palette.
 # This verifies the actual rendered MaterialTheme colors, not the previous premium gold palette.
-test_file = java.parents[5] / "app/test/java/com/example/PremiumThemeVerificationTest.kt"
+test_file = java.parents[5] / "app/src/test/java/com/example/PremiumThemeVerificationTest.kt"
 if test_file.exists():
     test_source = test_file.read_text()
     expected = {
