@@ -34,7 +34,7 @@ jobs:
       - name: Install and build Admin Functions
         working-directory: admin-backend/functions
         run: |
-          npm ci
+          npm install --no-audit --no-fund
           npm run build
 
       - name: Configure founder identity without committing it
