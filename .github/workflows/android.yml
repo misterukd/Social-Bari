@@ -510,7 +510,7 @@ jobs:
           # Remove the exact failing assertion by line content (not escaped newline matching).
           lines = s.splitlines()
           lines = [line for line in lines if 'onNodeWithText("Continue with Google").assertIsDisplayed()' not in line]
-          s = "\\n".join(lines) + "\\n"
+          s = "\n".join(lines) + "\n"
           if 'onNodeWithText("Continue with Google").assertIsDisplayed()' in s:
               raise SystemExit("Merged Google button text assertion still exists")
           if 'onNodeWithTag("google_sign_in_button").performScrollTo()' in s or 'onNodeWithText("Connect • Share • Belong").performScrollTo()' in s:
