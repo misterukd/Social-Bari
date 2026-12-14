@@ -4,7 +4,7 @@ This directory contains the trusted Firebase Cloud Functions backend for the mob
 
 ## Callable functions
 
-- `bootstrapOwner`: first-time OWNER claim; accepts only the fixed, verified founder Google account.
+- `bootstrapOwner`: first-time OWNER claim; accepts only the verified founder Google account whose email is explicitly configured at deploy time.
 - `setStaffRole`: OWNER-only ADMIN/MODERATOR appointment or removal.
 - `setUserDisabled`: OWNER-only Firebase Authentication suspension/restoration.
 - `listUsers`: ADMIN/OWNER paged Auth-user list with minimal account metadata.
@@ -31,10 +31,10 @@ Cloud Functions deployment may require the Firebase project to use the Blaze bil
 ## First-time activation
 
 1. Deploy the functions.
-2. Sign in to Social-Bari with the verified founder Google account configured in `src/index.ts`.
-3. The Android app must call `bootstrapOwner` using Firebase Callable Functions.
+2. During deployment, set `SOCIAL_BARI_OWNER_EMAIL` to the exact verified founder Google account email; never commit that value to source control. Sign in to Social-Bari with that account.
+3. From the deployed app, the signed-in founder account must invoke `bootstrapOwner` using Firebase Callable Functions. (The current dashboard includes the management UI; first-time Owner bootstrap still needs to be invoked once.)
 4. Refresh the Firebase ID token before using Owner-only screens.
 
 ## Status
 
-Backend source is committed to GitHub. It is not deployed to the user's Firebase project from this repository. The Android Admin Dashboard integration and end-to-end Firebase verification are still required before this is a usable Admin Control system.
+Backend source is committed to GitHub. It is not deployed to the user's Firebase project from this repository. The Android Admin Dashboard is integrated by the APK workflow. Firebase deployment, first-time Owner bootstrap, and end-to-end verification remain required before production use.
