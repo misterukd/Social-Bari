@@ -165,7 +165,7 @@ fun AuthScreen(
             )
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -195,28 +195,28 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFEAF1FF))
-                    .padding(top = 3.dp, bottom = 2.dp, start = 10.dp, end = 10.dp),
+                    .padding(top = 1.dp, bottom = 1.dp, start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.social_bari_logo),
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(48.dp),
                     contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Social-", color = Color(0xFF174CB8), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Bari", color = Color(0xFFD49A16), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("Social-", color = Color(0xFF174CB8), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Bari", color = Color(0xFFD49A16), fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 10.sp)
+                Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 9.sp)
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFF7FBFF))
-                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                    .padding(horizontal = 10.dp, vertical = 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(2.dp))
@@ -225,8 +225,8 @@ fun AuthScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("━━━━━━━━━━", color = Color(0xFF174CB8), fontSize = 12.sp)
-                    Text("  👥  ", fontSize = 20.sp)
+                    Text("━━━━━━━━━━", color = Color(0xFF174CB8), fontSize = 9.sp)
+                    Text("  👥  ", fontSize = 16.sp)
                     Text("━━━━━━━━━━", color = Color(0xFF174CB8), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(2.dp))
@@ -251,11 +251,11 @@ fun AuthScreen(
                             text = "Country detected: $countryIso ($countryCallingCode) • Enter number without country code",
                             color = Color(0xFF52658B),
                             fontSize = 10.sp,
-                            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 2.dp)
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 1.dp)
                         )
                     }
                     if (loginMethod == "email") {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
@@ -278,7 +278,7 @@ fun AuthScreen(
                                         .addOnFailureListener { errorMessage = it.localizedMessage ?: "Could not send reset email." }
                                 }
                             },
-                            modifier = Modifier.testTag("forgot_password_button")
+                            modifier = Modifier.height(30.dp).testTag("forgot_password_button")
                         ) { Text("Forgot Password?") }
                     }
                     Button(
@@ -372,7 +372,7 @@ fun AuthScreen(
                             }
                         },
                         enabled = !isLoading,
-                        modifier = Modifier.fillMaxWidth().height(46.dp).testTag("phone_otp_action"),
+                        modifier = Modifier.fillMaxWidth().height(40.dp).testTag("phone_otp_action"),
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF174CB8))
                     ) {
@@ -388,7 +388,7 @@ fun AuthScreen(
                 }
 
                 if (errorMessage != null) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = errorMessage!!,
                         color = if (errorMessage!!.contains("sent", ignoreCase = true)) Color(0xFF16834A) else Color(0xFFB3261E),
@@ -401,14 +401,14 @@ fun AuthScreen(
                 Spacer(Modifier.height(2.dp))
                 androidx.compose.material3.TextButton(
                     onClick = { isCreatingAccount = !isCreatingAccount; errorMessage = null },
-                    modifier = Modifier.testTag("create_account_link")
+                    modifier = Modifier.height(32.dp).testTag("create_account_link")
                 ) { Text(if (isCreatingAccount) "Already have an account? Login" else "Don't have Account? Create Account") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
                     Text("OR", color = Color(0xFF7B8496), fontSize = 12.sp)
                     Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(2.dp))
                 Button(
                     onClick = {
                         errorMessage = null
@@ -432,7 +432,7 @@ fun AuthScreen(
                     enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(40.dp)
                         .testTag("google_sign_in_button"),
                     shape = RoundedCornerShape(36.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -459,17 +459,17 @@ fun AuthScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(28.dp)
                                     .clip(RoundedCornerShape(50))
                                     .background(Color.White),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("G", color = Color(0xFF4285F4), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                Text("G", color = Color(0xFF4285F4), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Continue with Google",
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 lineHeight = 18.sp,
                                 fontWeight = FontWeight.Medium
                             )
