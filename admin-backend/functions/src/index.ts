@@ -2,11 +2,12 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth, UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { defineString } from "firebase-functions/params";
 
 initializeApp();
 
 const db = getFirestore();
-const OWNER_EMAIL = "mister.ukd@gmail.com";
+const OWNER_EMAIL = defineString("SOCIAL_BARI_OWNER_EMAIL");
 type StaffRole = "ADMIN" | "MODERATOR";
 type AuthContext = { uid: string; token: Record<string, unknown> };
 
@@ -18,7 +19,7 @@ function requireSignedIn(request: { auth?: { uid: string; token: Record<string, 
 function isVerifiedOwner(auth: AuthContext): boolean {
   return auth.token.email_verified === true &&
     typeof auth.token.email === "string" &&
-    auth.token.email.toLowerCase() === OWNER_EMAIL;
+    auth.token.email.toLowerCase() === OWNER_EMAIL.value().toLowerCase();
 }
 
 async function requireOwner(request: { auth?: { uid: string; token: Record<string, unknown> } | null }): Promise<AuthContext> {
@@ -70,7 +71,7 @@ export const bootstrapOwner = onCall(async (request) => {
   const user = await getAuth().getUser(auth.uid);
   await getAuth().setCustomUserClaims(auth.uid, { ...(user.customClaims ?? {}), role: "OWNER" });
   await db.collection("admins").doc(auth.uid).set({
-    userId: auth.uid, email: OWNER_EMAIL, role: "OWNER", active: true,
+    userId: auth.uid, email: OWNER_EMAIL.value(), role: "OWNER", active: true,
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
   await writeAudit(auth.uid, "OWNER_BOOTSTRAP", auth.uid);
@@ -88,7 +89,7 @@ export const setStaffRole = onCall(async (request) => {
   }
   if (targetUid === owner.uid) throw new HttpsError("failed-precondition", "The Owner role cannot be changed.");
   const target = await getAuth().getUser(targetUid);
-  if (target.email?.toLowerCase() === OWNER_EMAIL) {
+  if (target.email?.toLowerCase() === OWNER_EMAIL.value().toLowerCase()) {
     throw new HttpsError("failed-precondition", "The Owner account cannot be reassigned.");
   }
   const claims = { ...(target.customClaims ?? {}) };
