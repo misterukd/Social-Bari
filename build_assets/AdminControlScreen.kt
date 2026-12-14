@@ -48,6 +48,8 @@ fun AdminControlScreen(onBack: () -> Unit) {
     var notice by remember { mutableStateOf<String?>(null) }
     var overview by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var users by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var staff by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var audit by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var targetUid by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf("MODERATOR") }
     var confirmTarget by remember { mutableStateOf<Map<String, Any?>?>(null) }
