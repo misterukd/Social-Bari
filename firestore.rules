@@ -887,8 +887,12 @@ service cloud.firestore {
                              (incoming().lastMessageText is string && incoming().lastMessageText.size() <= 500)) &&
                            (!('lastMessageSenderId' in incoming()) || incoming().lastMessageSenderId == request.auth.uid) &&
                            (!('lastMessageAt' in incoming()) || isValidTimestamp(incoming().lastMessageAt)) &&
-                           (!('typingUserIds' in incoming()) || isBoundedStringList(incoming().typingUserIds, 50, 128)) &&
-                           (!('unreadUserIds' in incoming()) || isBoundedStringList(incoming().unreadUserIds, 50, 128)) &&
+                           (!('typingUserIds' in incoming()) ||
+                             (incoming().typingUserIds is list && incoming().typingUserIds.size() <= 50 &&
+                              incoming().typingUserIds.hasOnly(existing().participantIds))) &&
+                           (!('unreadUserIds' in incoming()) ||
+                             (incoming().unreadUserIds is list && incoming().unreadUserIds.size() <= 50 &&
+                              incoming().unreadUserIds.hasOnly(existing().participantIds))) &&
                            (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt))
                          ) ||
                          (
