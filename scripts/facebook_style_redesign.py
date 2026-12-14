@@ -201,7 +201,8 @@ imports = [
     "import androidx.compose.foundation.rememberScrollState",
     "import androidx.compose.ui.graphics.Color",
     "import androidx.compose.ui.unit.sp",
-    "import com.example.ui.components.SocialBariBrandMark",
+    "import androidx.compose.ui.res.painterResource",
+    "import androidx.compose.foundation.Image",
 ]
 for imp in imports:
     if imp not in ms:
@@ -220,7 +221,12 @@ new_actions = """                actions = {
                     IconButton(onClick = { showNewChatDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))
                     }
-                    SocialBariBrandMark(showWordmark = false, modifier = Modifier.padding(horizontal = 8.dp))
+                    Image(
+                        painter = painterResource(id = R.drawable.social_bari_logo),
+                        contentDescription = "Social Bari",
+                        modifier = Modifier.padding(horizontal = 8.dp).size(32.dp),
+                        contentScale = ContentScale.Fit
+                    )
                 }"""
 if old_actions in ms:
     ms = ms.replace(old_actions, new_actions, 1)
@@ -235,7 +241,7 @@ if old_back in ms:
     ms = ms.replace(old_back, "                navigationIcon = {},", 1)
 
 ms = ms.replace(
-    'placeholder = { Text(stringResource(R.string.chat_search_hint)) },',
+    'placeholder = { Text("Ask Meta AI or search", color = Color(0xFF65676B), fontSize = 17.sp) },',
     'placeholder = { Text("Search", color = Color(0xFF65676B), fontSize = 17.sp) },'
 )
 ms = ms.replace(
@@ -297,7 +303,7 @@ messenger.write_text(ms)
 written = messenger.read_text()
 if written.startswith("\\\\n") or not written.startswith("package com.example.ui.messenger"):
     raise SystemExit("Messenger source header is malformed")
-if 'Text("messenger"' not in written or "Ask Meta AI or search" not in written or "Add story" not in written:
+if 'Text("messenger"' not in written or 'Text("Search"' not in written or "Ask Meta AI" in written or 'Text("f"' in written or "social_bari_logo" not in written or "Add story" not in written:
     raise SystemExit("Messenger reference layout verification failed")
 if "sendTextMessage" not in written or "ChatThreadScreen" in written:
     # ChatThreadScreen is declared in a separate source file; do not inject or rename it here.
