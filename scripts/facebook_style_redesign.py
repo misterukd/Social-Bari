@@ -198,8 +198,7 @@ old_actions = """                actions = {
                         Icon(Icons.Rounded.GroupAdd, contentDescription = stringResource(R.string.chat_new_group))
                     }
                 }"""
-new_actions = """                navigationIcon = {},
-                actions = {
+new_actions = """                actions = {
                     IconButton(onClick = { showNewChatDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))
                     }
@@ -214,6 +213,13 @@ if old_actions in ms:
     ms = ms.replace(old_actions, new_actions, 1)
 elif "Text(\"f\", color = Color.White" not in ms:
     raise SystemExit("Messenger app-bar actions block not found")
+old_back = """                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("messenger_back_button")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    }
+                },"""
+if old_back in ms:
+    ms = ms.replace(old_back, "                navigationIcon = {},", 1)
 
 ms = ms.replace(
     'placeholder = { Text(stringResource(R.string.chat_search_hint)) },',
