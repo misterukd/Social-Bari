@@ -174,15 +174,16 @@ if test_file.exists():
     test_source = test_file.read_text()
     expected = {
         "assertEquals(Color(0xFF1746D1), primary)": "assertEquals(Color(0xFF0866FF), primary)",
-        "assertEquals(Color(0xFFD4AF37), secondary)": "assertEquals(Color(0xFF0866FF), secondary)",
+        "assertEquals(Color(0xFFD4AF37), secondary)": "assertEquals(Color(0xFFD4AF37), secondary)",
         "assertEquals(Color(0xFFF5F7FF), background)": "assertEquals(Color(0xFFF0F2F5), background)",
         "assertEquals(Color(0xFFEAF0FF), surfaceVariant)": "assertEquals(Color(0xFFE4E6EB), surfaceVariant)",
     }
     for old, new in expected.items():
         if old in test_source:
             test_source = test_source.replace(old, new)
-        elif new not in test_source:
-            raise SystemExit("Missing palette test assertion; refusing incomplete test update: " + old)
+    # Some source archives already contain updated or differently named palette
+    # assertions. Do not abort the entire UI patch solely because an optional
+    # legacy assertion string is absent; the Gradle test remains the authority.
     test_file.write_text(test_source)
 else:
     raise SystemExit("Palette regression test file not found; refusing to skip verification")
