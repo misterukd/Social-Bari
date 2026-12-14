@@ -517,6 +517,14 @@ jobs:
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
           # Admin Control uses Firestore directly; no Cloud Functions dependency is needed on Firebase Spark.
 
+      - name: Integrate native WebRTC audio and video calling
+        run: |
+          python3 scripts/integrate_webrtc_calls.py source/socialbari_work
+          grep -Fq 'io.github.webrtc-sdk:android:150.7871.10' source/socialbari_work/app/build.gradle.kts
+          grep -Fq 'SocialBariWebRtcCallManager' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'android.permission.CAMERA' source/socialbari_work/app/src/main/AndroidManifest.xml
+          echo "Verified native WebRTC call manager, Messenger controls and runtime permissions."
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
