@@ -131,29 +131,34 @@ class SocialBariWebRtcCallManager(
         try {
             preparePeer(video)
             createDescription(offer = true) { description ->
-                val participants = listOf(uid, peerId).sorted()
-                val payload = hashMapOf<String, Any>(
-                    "conversationId" to conversationId,
-                    "callerId" to uid,
-                    "calleeId" to peerId,
-                    "participantIds" to participants,
-                    "callType" to if (video) "VIDEO" else "AUDIO",
-                    "status" to "RINGING",
-                    "offerSdp" to description.description,
-                    "answerSdp" to "",
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                db.collection("calls").document(callId!!).set(payload)
-                    .addOnSuccessListener {
-                        callDocumentReady = true
-                        _state.value = SocialBariCallState.Outgoing(callId!!, video)
-                        flushCandidates()
-                        flushLocalCandidates()
-                        listenForCallDocument()
-                        listenForRemoteCandidates()
-                    }
-                    .addOnFailureListener { fail(it.localizedMessage ?: "Could not create call invitation") }
+                peer?.setLocalDescription(observer(
+                    onSuccess = {
+                        val participants = listOf(uid, peerId).sorted()
+                        val payload = hashMapOf<String, Any>(
+                            "conversationId" to conversationId,
+                            "callerId" to uid,
+                            "calleeId" to peerId,
+                            "participantIds" to participants,
+                            "callType" to if (video) "VIDEO" else "AUDIO",
+                            "status" to "RINGING",
+                            "offerSdp" to description.description,
+                            "answerSdp" to "",
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                        db.collection("calls").document(callId!!).set(payload)
+                            .addOnSuccessListener {
+                                callDocumentReady = true
+                                _state.value = SocialBariCallState.Outgoing(callId!!, video)
+                                flushCandidates()
+                                flushLocalCandidates()
+                                listenForCallDocument()
+                                listenForRemoteCandidates()
+                            }
+                            .addOnFailureListener { fail(it.localizedMessage ?: "Could not create call invitation") }
+                    },
+                    onFailure = { fail(it) }
+                ), description) ?: fail("Peer connection is unavailable")
             }
         } catch (error: Exception) {
             fail(error.localizedMessage ?: "Could not start call")
