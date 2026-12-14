@@ -37,6 +37,7 @@ if 'route = SocialBariRoutes.ADMIN_CONTROL' not in s:
     if anchor not in s:
         raise SystemExit("Menu shortcut anchor missing")
     s = s.replace(anchor, addition, 1)
+    s = s.replace('    val shortcuts = listOf(', '    val shortcuts = listOfNotNull(', 1)
     menu.write_text(s)
 
 # Show Admin Control only to the fixed Owner or active ADMIN/MODERATOR accounts.
@@ -45,7 +46,7 @@ if "private fun AdminControlMenuShortcut()" not in menu_text:
     menu_text += '''
 
 @androidx.compose.runtime.Composable
-private fun AdminControlMenuShortcut() {
+private fun AdminControlMenuShortcut(): MenuShortcutItem? {
     val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
     val allowed = androidx.compose.runtime.remember(uid) {
         androidx.compose.runtime.mutableStateOf(uid == "gQ2eobETkpPdnNtP0UU18XBMag43")
@@ -61,7 +62,7 @@ private fun AdminControlMenuShortcut() {
                 .addOnFailureListener { allowed.value = false }
         }
     }
-    if (allowed.value) {
+    return if (allowed.value) {
         MenuShortcutItem(
             route = SocialBariRoutes.ADMIN_CONTROL,
             title = "Admin Control",
@@ -69,7 +70,7 @@ private fun AdminControlMenuShortcut() {
             icon = Icons.Rounded.Shield,
             tint = MaterialTheme.colorScheme.primary
         )
-    }
+    } else null
 }
 '''
     menu.write_text(menu_text)
