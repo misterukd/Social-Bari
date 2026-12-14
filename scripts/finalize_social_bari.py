@@ -870,4 +870,32 @@ if old_search_colors in messenger_text:
 elif new_search_colors not in messenger_text:
     raise SystemExit("Messenger search border anchor missing; refusing to build without requested outline")
 messenger_screen.write_text(messenger_text)
+
+# Propagate Firestore message-write failures after successful media uploads.
+# Previously the image/video/voice branches discarded the Result from sendMessage,
+# so users saw a failed send without the actual permission/path error.
+messenger_vm = java_root / "ui/messenger/MessengerViewModel.kt"
+vm_text = messenger_vm.read_text()
+replacements = [
+    (
+        '                    repository.sendMessage(conversation, sender, null, videoUrl, "VIDEO", replyTo)',
+        '                    repository.sendMessage(conversation, sender, null, videoUrl, "VIDEO", replyTo)\\n                        .onFailure { _actionMessage.value = it.localizedMessage ?: "Video message could not be sent" }'
+    ),
+    (
+        '                        .onSuccess { url -> repository.sendMessage(conversation, sender, null, url, "IMAGE", replyTo) }',
+        '                        .onSuccess { url ->\\n                            repository.sendMessage(conversation, sender, null, url, "IMAGE", replyTo)\\n                                .onFailure { _actionMessage.value = it.localizedMessage ?: "Image message could not be sent" }\\n                        }'
+    ),
+    (
+        '                    .onSuccess { url -> repository.sendMessage(conversation, sender, null, url, "VOICE", replyTo) }',
+        '                    .onSuccess { url ->\\n                        repository.sendMessage(conversation, sender, null, url, "VOICE", replyTo)\\n                            .onFailure { _actionMessage.value = it.localizedMessage ?: "Voice message could not be sent" }\\n                    }'
+    ),
+]
+for old, new in replacements:
+    if old in vm_text:
+        vm_text = vm_text.replace(old, new, 1)
+    elif new.replace("\\n", "\\n") not in vm_text:
+        raise SystemExit("Messenger media-result handling anchor missing; refusing silent media-send failure")
+messenger_vm.write_text(vm_text)
+print("Messenger media send failures now surface their exact Firestore error to the user.")
+
 print("Messenger search field outline verified.")
