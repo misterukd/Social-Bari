@@ -448,6 +448,53 @@ jobs:
           fi
           echo "Final Facebook-style palette, typography, cards, app bars and bottom navigation verified."
 
+      - name: Keep Messenger composer above the keyboard
+        run: |
+          PROJECT_DIR="source/socialbari_work"
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt" "$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          messenger = Path(sys.argv[1])
+          activity = Path(sys.argv[2])
+          s = messenger.read_text()
+          if "import androidx.compose.foundation.layout.imePadding" not in s:
+              anchor = "import androidx.compose.foundation.layout.heightIn\n"
+              if anchor not in s:
+                  raise SystemExit("Messenger layout import anchor not found")
+              s = s.replace(anchor, anchor + "import androidx.compose.foundation.layout.imePadding\n", 1)
+          start = s.index("fun ChatThreadScreen(")
+          end = s.index("@Composable\nprivate fun VoiceBubblePlayer", start)
+          thread = s[start:end]
+          old = """.fillMaxSize()
+                  .padding(innerPadding)"""
+          new = """.fillMaxSize()
+                  .padding(innerPadding)
+                  .imePadding()"""
+          if new not in thread:
+              if old not in thread:
+                  raise SystemExit("Chat thread root layout anchor not found")
+              thread = thread.replace(old, new, 1)
+          s = s[:start] + thread + s[end:]
+          if ".imePadding()" not in thread:
+              raise SystemExit("IME padding verification failed")
+          messenger.write_text(s)
+
+          a = activity.read_text()
+          if "import android.view.WindowManager" not in a:
+              a = a.replace("import android.os.Bundle\n", "import android.os.Bundle\nimport android.view.WindowManager\n", 1)
+          anchor = "        super.onCreate(savedInstanceState)\n"
+          if anchor not in a:
+              raise SystemExit("MainActivity onCreate anchor not found")
+          line = "        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)\n"
+          if line not in a:
+              a = a.replace(anchor, anchor + line, 1)
+          activity.write_text(a)
+          print("Verified: chat composer uses IME insets and Activity resizes when the keyboard opens.")
+          PY
+          grep -Fq '.imePadding()' "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          grep -Fq 'SOFT_INPUT_ADJUST_RESIZE' "$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt"
+
       - name: Run Firestore security regression tests
         run: |
           cd source/socialbari_work
