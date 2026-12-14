@@ -1,0 +1,579 @@
+package com.example.ui.messenger
+
+import android.content.Context
+import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.webrtc.AudioSource
+import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoCapturer
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+import java.util.UUID
+
+sealed interface SocialBariCallState {
+    data object Idle : SocialBariCallState
+    data class Incoming(val callId: String, val callerName: String, val video: Boolean) : SocialBariCallState
+    data class Outgoing(val callId: String, val video: Boolean) : SocialBariCallState
+    data class Connecting(val callId: String, val video: Boolean) : SocialBariCallState
+    data class Active(val callId: String, val video: Boolean) : SocialBariCallState
+    data class Failed(val message: String) : SocialBariCallState
+}
+
+class SocialBariWebRtcCallManager(
+    context: Context,
+    private val db: FirebaseFirestore,
+    private val conversationId: String,
+    private val uid: String
+) : PeerConnection.Observer {
+    private val appContext = context.applicationContext
+    private val _state = MutableStateFlow<SocialBariCallState>(SocialBariCallState.Idle)
+    val state: StateFlow<SocialBariCallState> = _state.asStateFlow()
+    private val _localVideo = MutableStateFlow<VideoTrack?>(null)
+    val localVideo: StateFlow<VideoTrack?> = _localVideo.asStateFlow()
+    private val _remoteVideo = MutableStateFlow<VideoTrack?>(null)
+    val remoteVideo: StateFlow<VideoTrack?> = _remoteVideo.asStateFlow()
+
+    var eglContext: EglBase.Context? = null
+        private set
+    private var eglBase: EglBase? = null
+    private var factory: PeerConnectionFactory? = null
+    private var peer: PeerConnection? = null
+    private var audioSource: AudioSource? = null
+    private var audioTrack: AudioTrack? = null
+    private var videoSource: VideoSource? = null
+    private var videoCapturer: VideoCapturer? = null
+    private var surfaceTextureHelper: SurfaceTextureHelper? = null
+    private var localVideoTrack: VideoTrack? = null
+    private var callId: String? = null
+    private var remoteUid: String? = null
+    private var isVideoCall = false
+    private var callDocumentReady = false
+    private var remoteDescriptionSet = false
+    private val pendingCandidates = mutableListOf<IceCandidate>()
+    private var callListener: ListenerRegistration? = null
+    private var incomingListener: ListenerRegistration? = null
+    private var candidateListener: ListenerRegistration? = null
+
+    fun listenForIncomingCalls() {
+        if (incomingListener != null) return
+        incomingListener = db.collection("calls")
+            .whereArrayContains("participantIds", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Incoming call listener failed", error)
+                    return@addSnapshotListener
+                }
+                val invite = snapshot?.documents?.firstOrNull {
+                    it.getString("conversationId") == conversationId &&
+                        it.getString("calleeId") == uid &&
+                        it.getString("status") == "RINGING"
+                } ?: return@addSnapshotListener
+                if (_state.value is SocialBariCallState.Idle) {
+                    _state.value = SocialBariCallState.Incoming(
+                        invite.id,
+                        invite.getString("callerName") ?: "Social-Bari user",
+                        invite.getString("callType") == "VIDEO"
+                    )
+                }
+            }
+    }
+
+    fun startOutgoing(peerId: String, video: Boolean) {
+        if (peerId.isBlank() || peerId == uid || _state.value !is SocialBariCallState.Idle) return
+        callId = db.collection("calls").document().id
+        remoteUid = peerId
+        isVideoCall = video
+        callDocumentReady = false
+        remoteDescriptionSet = false
+        _state.value = SocialBariCallState.Connecting(callId!!, video)
+        try {
+            preparePeer(video)
+            createDescription(offer = true) { description ->
+                val participants = listOf(uid, peerId).sorted()
+                val payload = hashMapOf<String, Any>(
+                    "conversationId" to conversationId,
+                    "callerId" to uid,
+                    "calleeId" to peerId,
+                    "participantIds" to participants,
+                    "callType" to if (video) "VIDEO" else "AUDIO",
+                    "status" to "RINGING",
+                    "offerSdp" to description.description,
+                    "answerSdp" to "",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                db.collection("calls").document(callId!!).set(payload)
+                    .addOnSuccessListener {
+                        callDocumentReady = true
+                        _state.value = SocialBariCallState.Outgoing(callId!!, video)
+                        flushCandidates()
+                        listenForCallDocument()
+                        listenForRemoteCandidates()
+                    }
+                    .addOnFailureListener { fail(it.localizedMessage ?: "Could not create call invitation") }
+            }
+        } catch (error: Exception) {
+            fail(error.localizedMessage ?: "Could not start call")
+        }
+    }
+
+    fun acceptIncoming(id: String) {
+        if (_state.value !is SocialBariCallState.Incoming) return
+        callId = id
+        _state.value = SocialBariCallState.Connecting(id, isVideo = true)
+        db.collection("calls").document(id).get()
+            .addOnSuccessListener { doc ->
+                val caller = doc.getString("callerId").orEmpty()
+                val video = doc.getString("callType") == "VIDEO"
+                val offer = doc.getString("offerSdp").orEmpty()
+                if (!doc.exists() || caller.isBlank() || offer.isBlank() ||
+                    doc.getString("calleeId") != uid || doc.getString("conversationId") != conversationId
+                ) {
+                    fail("Call invitation is no longer valid")
+                    return@addOnSuccessListener
+                }
+                remoteUid = caller
+                isVideoCall = video
+                try {
+                    preparePeer(video)
+                    setRemoteDescription(SessionDescription(SessionDescription.Type.OFFER, offer)) {
+                        createDescription(offer = false) { answer ->
+                            peer?.setLocalDescription(observer(
+                                onSuccess = {
+                                    db.collection("calls").document(id).update(
+                                        mapOf(
+                                            "answerSdp" to answer.description,
+                                            "status" to "ACCEPTED",
+                                            "updatedAt" to FieldValue.serverTimestamp()
+                                        )
+                                    ).addOnSuccessListener {
+                                        callDocumentReady = true
+                                        remoteDescriptionSet = true
+                                        _state.value = SocialBariCallState.Connecting(id, video)
+                                        flushCandidates()
+                                        listenForRemoteCandidates()
+                                    }.addOnFailureListener {
+                                        fail(it.localizedMessage ?: "Could not accept call")
+                                    }
+                                },
+                                onFailure = { fail(it) }
+                            ), answer)
+                        }
+                    }
+                } catch (error: Exception) {
+                    fail(error.localizedMessage ?: "Could not prepare call")
+                }
+            }
+            .addOnFailureListener { fail(it.localizedMessage ?: "Could not load call invitation") }
+    }
+
+    fun rejectIncoming(id: String) {
+        db.collection("calls").document(id).update(
+            mapOf("status" to "REJECTED", "updatedAt" to FieldValue.serverTimestamp())
+        ).addOnCompleteListener {
+            cleanup()
+            _state.value = SocialBariCallState.Idle
+        }
+    }
+
+    fun endCall() {
+        val id = callId
+        if (id != null) {
+            db.collection("calls").document(id).update(
+                mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
+            )
+        }
+        cleanup()
+        _state.value = SocialBariCallState.Idle
+    }
+
+    fun toggleMicrophone() {
+        audioTrack?.setEnabled(audioTrack?.enabled() != true)
+    }
+
+    fun toggleCamera() {
+        localVideoTrack?.setEnabled(localVideoTrack?.enabled() != true)
+    }
+
+    fun switchCamera() {
+        (videoCapturer as? CameraVideoCapturer)?.switchCamera(null)
+    }
+
+    private fun preparePeer(video: Boolean) {
+        if (factory == null) {
+            PeerConnectionFactory.initialize(
+                PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions()
+            )
+            eglBase = EglBase.create()
+            eglContext = eglBase?.eglBaseContext
+            factory = PeerConnectionFactory.builder()
+                .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglContext, true, true))
+                .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglContext))
+                .createPeerConnectionFactory()
+        }
+        val servers = listOf(
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+        )
+        val config = PeerConnection.RTCConfiguration(servers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        }
+        peer = factory?.createPeerConnection(config, this)
+            ?: throw IllegalStateException("WebRTC peer connection could not be created")
+        val audioConstraints = MediaConstraints()
+        audioSource = factory?.createAudioSource(audioConstraints)
+        audioTrack = factory?.createAudioTrack("sb_audio_$uid", audioSource)
+        peer?.addTrack(audioTrack, listOf("socialbari_stream"))
+        if (video) {
+            val enumerator = Camera2Enumerator(appContext)
+            val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+                ?: enumerator.deviceNames.firstOrNull()
+                ?: throw IllegalStateException("No camera is available")
+            videoCapturer = enumerator.createCapturer(cameraName, null)
+                ?: throw IllegalStateException("Camera could not be opened")
+            videoSource = factory?.createVideoSource(false)
+            surfaceTextureHelper = SurfaceTextureHelper.create("SocialBariCapture", eglContext)
+            videoCapturer?.initialize(surfaceTextureHelper, appContext, videoSource?.capturerObserver)
+            videoCapturer?.startCapture(640, 480, 24)
+            localVideoTrack = factory?.createVideoTrack("sb_video_$uid", videoSource)
+            localVideoTrack?.setEnabled(true)
+            localVideoTrack?.let {
+                _localVideo.value = it
+                peer?.addTrack(it, listOf("socialbari_stream"))
+            }
+        }
+    }
+
+    private fun createDescription(offer: Boolean, onReady: (SessionDescription) -> Unit) {
+        val pc = peer ?: throw IllegalStateException("Peer connection is not ready")
+        val observer = observer(
+            onCreate = onReady,
+            onFailure = { fail(it) }
+        )
+        if (offer) pc.createOffer(observer, MediaConstraints())
+        else pc.createAnswer(observer, MediaConstraints())
+    }
+
+    private fun setRemoteDescription(description: SessionDescription, onReady: () -> Unit) {
+        peer?.setRemoteDescription(observer(
+            onSuccess = {
+                remoteDescriptionSet = true
+                flushCandidates()
+                onReady()
+            },
+            onFailure = { fail(it) }
+        ), description) ?: fail("Peer connection is unavailable")
+    }
+
+    private fun observer(
+        onCreate: ((SessionDescription) -> Unit)? = null,
+        onSuccess: (() -> Unit)? = null,
+        onFailure: (String) -> Unit
+    ) = object : SdpObserver {
+        override fun onCreateSuccess(description: SessionDescription?) {
+            if (description == null) onFailure("WebRTC returned an empty session description")
+            else onCreate?.invoke(description)
+        }
+        override fun onSetSuccess() { onSuccess?.invoke() }
+        override fun onCreateFailure(error: String?) { onFailure(error ?: "WebRTC SDP creation failed") }
+        override fun onSetFailure(error: String?) { onFailure(error ?: "WebRTC SDP setup failed") }
+    }
+
+    private fun listenForCallDocument() {
+        val id = callId ?: return
+        callListener?.remove()
+        callListener = db.collection("calls").document(id).addSnapshotListener { doc, error ->
+            if (error != null || doc == null || !doc.exists()) return@addSnapshotListener
+            when (doc.getString("status")) {
+                "REJECTED", "ENDED" -> {
+                    cleanup()
+                    _state.value = SocialBariCallState.Idle
+                }
+                "ACCEPTED" -> {
+                    val answer = doc.getString("answerSdp").orEmpty()
+                    if (answer.isNotBlank() && !remoteDescriptionSet) {
+                        setRemoteDescription(SessionDescription(SessionDescription.Type.ANSWER, answer)) {
+                            _state.value = SocialBariCallState.Connecting(id, isVideoCall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun listenForRemoteCandidates() {
+        val id = callId ?: return
+        val other = remoteUid ?: return
+        candidateListener?.remove()
+        candidateListener = db.collection("calls").document(id).collection("candidates")
+            .whereEqualTo("senderId", other)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "ICE candidate listener failed", error)
+                    return@addSnapshotListener
+                }
+                snapshot?.documentChanges?.forEach { change ->
+                    val data = change.document
+                    val candidate = data.getString("candidate") ?: return@forEach
+                    val mid = data.getString("sdpMid") ?: return@forEach
+                    val line = (data.getLong("sdpMLineIndex") ?: 0L).toInt()
+                    val ice = IceCandidate(mid, line, candidate)
+                    if (remoteDescriptionSet) peer?.addIceCandidate(ice) else pendingCandidates.add(ice)
+                }
+            }
+    }
+
+    private fun flushCandidates() {
+        if (!remoteDescriptionSet) return
+        pendingCandidates.toList().forEach { peer?.addIceCandidate(it) }
+        pendingCandidates.clear()
+    }
+
+    override fun onIceCandidate(candidate: IceCandidate?) {
+        if (candidate == null) return
+        val id = callId ?: return
+        val payload = hashMapOf<String, Any>(
+            "senderId" to uid,
+            "candidate" to candidate.sdp.take(2048),
+            "sdpMid" to (candidate.sdpMid ?: "0").take(128),
+            "sdpMLineIndex" to candidate.sdpMLineIndex,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        if (!callDocumentReady) {
+            pendingLocalCandidates.add(payload)
+            return
+        }
+        db.collection("calls").document(id).collection("candidates").add(payload)
+            .addOnFailureListener { Log.w(TAG, "Could not publish ICE candidate", it) }
+    }
+
+    private val pendingLocalCandidates = mutableListOf<HashMap<String, Any>>()
+
+    private fun flushLocalCandidates() {
+        val id = callId ?: return
+        val queued = pendingLocalCandidates.toList()
+        pendingLocalCandidates.clear()
+        queued.forEach { db.collection("calls").document(id).collection("candidates").add(it) }
+    }
+
+    private fun fail(message: String) {
+        Log.w(TAG, message)
+        cleanup()
+        _state.value = SocialBariCallState.Failed(message)
+    }
+
+    private fun cleanup() {
+        callListener?.remove(); callListener = null
+        candidateListener?.remove(); candidateListener = null
+        runCatching { videoCapturer?.stopCapture() }
+        runCatching { videoCapturer?.dispose() }
+        runCatching { surfaceTextureHelper?.dispose() }
+        runCatching { peer?.close(); peer?.dispose() }
+        runCatching { audioTrack?.dispose(); audioSource?.dispose() }
+        runCatching { localVideoTrack?.dispose(); videoSource?.dispose() }
+        peer = null
+        videoCapturer = null
+        surfaceTextureHelper = null
+        audioTrack = null
+        audioSource = null
+        localVideoTrack = null
+        videoSource = null
+        _localVideo.value = null
+        _remoteVideo.value = null
+        callDocumentReady = false
+        remoteDescriptionSet = false
+        pendingCandidates.clear()
+        pendingLocalCandidates.clear()
+    }
+
+    fun close() {
+        incomingListener?.remove(); incomingListener = null
+        if (_state.value !is SocialBariCallState.Idle) endCall() else cleanup()
+    }
+
+    override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
+    override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+        when (state) {
+            PeerConnection.IceConnectionState.CONNECTED,
+            PeerConnection.IceConnectionState.COMPLETED -> {
+                val id = callId ?: return
+                _state.value = SocialBariCallState.Active(id, isVideoCall)
+            }
+            PeerConnection.IceConnectionState.FAILED -> fail("Call connection failed. Try again.")
+            else -> Unit
+        }
+    }
+    override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+    override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = Unit
+    override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) = Unit
+    override fun onAddStream(stream: org.webrtc.MediaStream?) {
+        stream?.videoTracks?.firstOrNull()?.let { _remoteVideo.value = it }
+    }
+    override fun onRemoveStream(stream: org.webrtc.MediaStream?) = Unit
+    override fun onDataChannel(channel: org.webrtc.DataChannel?) = Unit
+    override fun onRenegotiationNeeded() = Unit
+    override fun onAddTrack(receiver: org.webrtc.RtpReceiver?, mediaStreams: Array<out org.webrtc.MediaStream>?) {
+        (receiver?.track() as? VideoTrack)?.let { _remoteVideo.value = it }
+    }
+    override fun onTrack(transceiver: org.webrtc.RtpTransceiver?) {
+        (transceiver?.receiver?.track() as? VideoTrack)?.let { _remoteVideo.value = it }
+    }
+    override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) {
+        if (state == PeerConnection.PeerConnectionState.CONNECTED) {
+            callId?.let { _state.value = SocialBariCallState.Active(it, isVideoCall) }
+        }
+    }
+
+    private companion object {
+        const val TAG = "SocialBariWebRTC"
+    }
+}
+
+@Composable
+fun SocialBariWebRtcCallDialog(
+    manager: SocialBariWebRtcCallManager,
+    onAccept: (String) -> Unit,
+    onReject: (String) -> Unit,
+    onHangUp: () -> Unit
+) {
+    val state by manager.state.collectAsStateWithLifecycle()
+    val localTrack by manager.localVideo.collectAsStateWithLifecycle()
+    val remoteTrack by manager.remoteVideo.collectAsStateWithLifecycle()
+    if (state is SocialBariCallState.Idle) return
+
+    val video = when (val current = state) {
+        is SocialBariCallState.Incoming -> current.video
+        is SocialBariCallState.Outgoing -> current.video
+        is SocialBariCallState.Connecting -> current.video
+        is SocialBariCallState.Active -> current.video
+        else -> false
+    }
+    val title = when (val current = state) {
+        is SocialBariCallState.Incoming -> if (current.video) "Incoming video call" else "Incoming audio call"
+        is SocialBariCallState.Outgoing -> if (current.video) "Calling…" else "Audio call"
+        is SocialBariCallState.Connecting -> "Connecting…"
+        is SocialBariCallState.Active -> "Connected"
+        is SocialBariCallState.Failed -> current.message
+        else -> "Call"
+    }
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (video) {
+                    remoteTrack?.let { track ->
+                        AndroidView(
+                            factory = { view ->
+                                SurfaceViewRenderer(view).apply {
+                                    init(manager.eglContext, null)
+                                    setEnableHardwareScaler(true)
+                                    track.addSink(this)
+                                }
+                            },
+                            update = { renderer -> track.addSink(renderer) },
+                            modifier = Modifier.fillMaxWidth().height(220.dp)
+                        )
+                    }
+                    localTrack?.let { track ->
+                        AndroidView(
+                            factory = { view ->
+                                SurfaceViewRenderer(view).apply {
+                                    init(manager.eglContext, null)
+                                    setMirror(true)
+                                    setEnableHardwareScaler(true)
+                                    track.addSink(this)
+                                }
+                            },
+                            update = { renderer -> track.addSink(renderer) },
+                            modifier = Modifier.fillMaxWidth().height(110.dp)
+                        )
+                    }
+                }
+                Text(
+                    when (state) {
+                        is SocialBariCallState.Incoming -> (state as SocialBariCallState.Incoming).callerName
+                        is SocialBariCallState.Failed -> (state as SocialBariCallState.Failed).message
+                        else -> "Social-Bari"
+                    }
+                )
+                if (state is SocialBariCallState.Active || state is SocialBariCallState.Connecting) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        IconButton(onClick = manager::toggleMicrophone) {
+                            Icon(Icons.Rounded.Mic, contentDescription = "Toggle microphone")
+                        }
+                        if (video) {
+                            IconButton(onClick = manager::toggleCamera) {
+                                Icon(Icons.Rounded.Videocam, contentDescription = "Toggle camera")
+                            }
+                            IconButton(onClick = manager::switchCamera) {
+                                Icon(Icons.Rounded.VideocamOff, contentDescription = "Switch camera")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when (val current = state) {
+                is SocialBariCallState.Incoming -> Button(onClick = { onAccept(current.callId) }) { Text("Accept") }
+                is SocialBariCallState.Failed -> TextButton(onClick = onHangUp) { Text("Close") }
+                else -> TextButton(onClick = onHangUp) {
+                    Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(" End call")
+                }
+            }
+        },
+        dismissButton = {
+            (state as? SocialBariCallState.Incoming)?.let { current ->
+                TextButton(onClick = { onReject(current.callId) }) { Text("Decline") }
+            }
+        }
+    )
+}
