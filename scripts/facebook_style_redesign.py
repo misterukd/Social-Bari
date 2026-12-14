@@ -1,0 +1,154 @@
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1])
+java = root / "app/src/main/java/com/example"
+
+# Facebook-like visual tokens: white canvas/cards, neutral gray surfaces, familiar blue.
+color = java / "core/designsystem/Color.kt"
+s = color.read_text()
+tokens = {
+    "val BariBlue = Color(0xFF1746D1)": "val BariBlue = Color(0xFF0866FF)",
+    "val BariBlueDark = Color(0xFF0B1F4D)": "val BariBlueDark = Color(0xFF1C2B33)",
+    "val BariBlueLight = Color(0xFFA9C4FF)": "val BariBlueLight = Color(0xFF78A7FF)",
+    "val BariBlueContainerLight = Color(0xFFE8EEFF)": "val BariBlueContainerLight = Color(0xFFE7F3FF)",
+    "val BariCoral = Color(0xFFD4AF37)": "val BariCoral = Color(0xFF0866FF)",
+    "val BariCoralLight = Color(0xFFF5D76E)": "val BariCoralLight = Color(0xFF78A7FF)",
+    "val BariCoralContainerLight = Color(0xFFFFF5D6)": "val BariCoralContainerLight = Color(0xFFE7F3FF)",
+    "val BariTeal = Color(0xFF3B63C4)": "val BariTeal = Color(0xFF0866FF)",
+    "val BariTealLight = Color(0xFF9ABEFF)": "val BariTealLight = Color(0xFF78A7FF)",
+    "val BariTealContainerLight = Color(0xFFE8EEFF)": "val BariTealContainerLight = Color(0xFFE7F3FF)",
+    "val LightBackground = Color(0xFFF5F7FF)": "val LightBackground = Color(0xFFF0F2F5)",
+    "val LightSurfaceVariant = Color(0xFFEAF0FF)": "val LightSurfaceVariant = Color(0xFFE4E6EB)",
+    "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFF050505)",
+    "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFF65676B)",
+    "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFFCED0D4)",
+    "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFFE4E6EB)",
+}
+for old, new in tokens.items():
+    if old in s:
+        s = s.replace(old, new)
+    elif new not in s:
+        raise SystemExit("Missing color token; refusing incomplete visual update: " + old)
+color.write_text(s)
+
+# Roboto/system sans typography with Facebook-like compact sizing and weights.
+type_file = java / "core/designsystem/Type.kt"
+type_file.write_text("""package com.example.core.designsystem
+
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+private val SocialSans = FontFamily.Default
+
+fun socialBariTypography(isBengali: Boolean = false): Typography {
+    return Typography(
+        displayLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp),
+        headlineMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp),
+        headlineSmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
+        titleLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp),
+        titleMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
+        titleSmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+        bodyLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp),
+        bodyMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
+        labelLarge = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+        labelMedium = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+        labelSmall = TextStyle(fontFamily = SocialSans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp)
+    )
+}
+""")
+
+# Consistent compact shapes across every native screen, including secondary pages.
+theme = java / "core/designsystem/Theme.kt"
+s = theme.read_text()
+s = re.sub(r"extraSmall = RoundedCornerShape\(\d+\.dp\)", "extraSmall = RoundedCornerShape(4.dp)", s)
+s = re.sub(r"small = RoundedCornerShape\(\d+\.dp\)", "small = RoundedCornerShape(6.dp)", s)
+s = re.sub(r"medium = RoundedCornerShape\(\d+\.dp\)", "medium = RoundedCornerShape(8.dp)", s)
+s = re.sub(r"large = RoundedCornerShape\(\d+\.dp\)", "large = RoundedCornerShape(10.dp)", s)
+s = re.sub(r"extraLarge = RoundedCornerShape\(\d+\.dp\)", "extraLarge = RoundedCornerShape(12.dp)", s)
+theme.write_text(s)
+
+# Header: white Facebook-style app bar, blue wordmark and blue actions; no gold stripe.
+components = java / "ui/components/SocialBariComponents.kt"
+s = components.read_text()
+s = s.replace("color = MaterialTheme.colorScheme.primary,\n        tonalElevation = 3.dp", "color = MaterialTheme.colorScheme.surface,\n        tonalElevation = 0.dp", 1)
+s = s.replace("SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.onPrimary)",
+              "SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.primary)", 1)
+s = s.replace("tint = MaterialTheme.colorScheme.onPrimary", "tint = MaterialTheme.colorScheme.primary")
+s = s.replace("HorizontalDivider(color = MaterialTheme.colorScheme.secondary, thickness = 2.dp)",
+              "HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)")
+s = s.replace("horizontal = 12.dp, vertical = 6.dp", "horizontal = 12.dp, vertical = 4.dp")
+components.write_text(s)
+
+# Standardize every secondary page app bar to the same white/gray/blue hierarchy.
+for rel in [
+    "ui/profile/ProfileScreens.kt", "ui/messenger/MessengerScreens.kt",
+    "ui/settings/SettingsScreen.kt", "ui/community/GroupsAndPagesScreens.kt",
+    "ui/community/ReelsScreen.kt", "ui/secondary/EventsAndMarketplaceScreens.kt",
+    "ui/secondary/SearchAndModerationScreens.kt"
+]:
+    p = java / rel
+    if not p.exists():
+        continue
+    s = p.read_text()
+    s = s.replace("containerColor = MaterialTheme.colorScheme.primary,",
+                  "containerColor = MaterialTheme.colorScheme.surface,")
+    s = s.replace("titleContentColor = MaterialTheme.colorScheme.onPrimary,",
+                  "titleContentColor = MaterialTheme.colorScheme.onSurface,")
+    s = s.replace("navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,",
+                  "navigationIconContentColor = MaterialTheme.colorScheme.primary,")
+    s = s.replace("actionIconContentColor = MaterialTheme.colorScheme.secondary",
+                  "actionIconContentColor = MaterialTheme.colorScheme.primary")
+    p.write_text(s)
+
+# Bottom navigation: white bar, blue selected state, subtle blue selection pill.
+main = java / "MainActivity.kt"
+s = main.read_text()
+s = s.replace("containerColor = MaterialTheme.colorScheme.primaryContainer,\n                            windowInsets = WindowInsets.navigationBars",
+              "containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars")
+s = s.replace("selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,",
+              "selectedIconColor = MaterialTheme.colorScheme.primary,")
+s = s.replace("selectedTextColor = MaterialTheme.colorScheme.secondary,",
+              "selectedTextColor = MaterialTheme.colorScheme.primary,")
+s = s.replace("indicatorColor = MaterialTheme.colorScheme.secondaryContainer,",
+              "indicatorColor = MaterialTheme.colorScheme.primaryContainer,")
+main.write_text(s)
+
+# Apply Facebook-like flat card corners and remove heavy shadows without touching actions/state.
+screen_files = list((java / "ui").rglob("*.kt"))
+for p in screen_files:
+    s = p.read_text()
+    s = re.sub(r"RoundedCornerShape\((?:14|16|18|20|22|24|26)\.dp\)", "RoundedCornerShape(8.dp)", s)
+    s = re.sub(r"CardDefaults\.cardElevation\(defaultElevation = (?:4|5|6|8)\.dp\)",
+               "CardDefaults.cardElevation(defaultElevation = 0.dp)", s)
+    p.write_text(s)
+
+# Home feed should start directly with stories and composer, not an invented marketing hero.
+home = java / "ui/home/HomeScreen.kt"
+s = home.read_text()
+start = s.find('            item {\n                Surface(\n                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),')
+if start >= 0:
+    marker = '            item {\n                CreatePostComposerCard('
+    end = s.find(marker, start)
+    if end < 0:
+        raise SystemExit("Could not find Home composer after hero; refusing unsafe removal")
+    s = s[:start] + s[end:]
+    home.write_text(s)
+
+# Guard: the intended design tokens must be present before allowing the build to continue.
+checks = {
+    "Facebook blue": "val BariBlue = Color(0xFF0866FF)" in color.read_text(),
+    "Facebook background": "val LightBackground = Color(0xFFF0F2F5)" in color.read_text(),
+    "Roboto/system font": "FontFamily.Default" in type_file.read_text(),
+    "white app header": "color = MaterialTheme.colorScheme.surface,\n        tonalElevation = 0.dp" in components.read_text(),
+    "white bottom bar": "containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars" in main.read_text(),
+}
+failed = [name for name, ok in checks.items() if not ok]
+if failed:
+    raise SystemExit("Facebook-style visual verification failed: " + ", ".join(failed))
+print("Applied Facebook-like visual system across Social Bari: blue/white/gray palette, system sans typography, compact sizing, flat cards, consistent app bars and bottom navigation.")
