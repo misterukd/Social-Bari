@@ -275,16 +275,20 @@ service cloud.firestore {
     }
 
     function isValidConversation(data) {
+      // Compact list checks keep conversation metadata updates under the Firestore
+      // 1,000-expression limit while retaining participant-subset validation.
       return data.type in ['DIRECT', 'GROUP'] &&
-             isBoundedStringList(data.participantIds, 50, 128) && data.participantIds.size() >= 2 &&
-             isBoundedStringList(data.adminIds, 20, 128) &&
+             data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
+             data.adminIds is list && data.adminIds.size() <= 20 && data.adminIds.hasOnly(data.participantIds) &&
              (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
              (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
              (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
              (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
-             isBoundedStringList(data.typingUserIds, 50, 128) &&
-             isBoundedStringList(data.unreadUserIds, 50, 128) &&
+             data.typingUserIds is list && data.typingUserIds.size() <= 50 &&
+             data.typingUserIds.hasOnly(data.participantIds) &&
+             data.unreadUserIds is list && data.unreadUserIds.size() <= 50 &&
+             data.unreadUserIds.hasOnly(data.participantIds) &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
 
