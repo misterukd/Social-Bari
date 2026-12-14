@@ -466,14 +466,11 @@ jobs:
           start = s.index("fun ChatThreadScreen(")
           end = s.index("@Composable\nprivate fun VoiceBubblePlayer", start)
           thread = s[start:end]
-          old = """.fillMaxSize()
-                  .padding(innerPadding)"""
-          new = """.fillMaxSize()
-                  .padding(innerPadding)
-                  .imePadding()"""
-          if new not in thread:
+          old = ".padding(innerPadding)"
+          new = ".padding(innerPadding)\\n                .imePadding()"
+          if ".imePadding()" not in thread:
               if old not in thread:
-                  raise SystemExit("Chat thread root layout anchor not found")
+                  raise SystemExit("Chat thread innerPadding modifier not found")
               thread = thread.replace(old, new, 1)
           s = s[:start] + thread + s[end:]
           if ".imePadding()" not in thread:
