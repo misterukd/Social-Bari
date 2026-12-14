@@ -1,261 +1,225 @@
 package com.example.ui.admin
 
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+
+private const val OWNER_UID = "gQ2eobETkpPdnNtP0UU18XBMag43"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminControlScreen(onBack: () -> Unit) {
-    val functions = remember { FirebaseFunctions.getInstance() }
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val uid = auth.currentUser?.uid.orEmpty()
+    val owner = uid == OWNER_UID
+    var role by remember { mutableStateOf("CHECKING") }
+    var tab by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var overview by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var users by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var reports by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var staff by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
-    var audit by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var logs by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var targetUid by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf("MODERATOR") }
-    var confirmTarget by remember { mutableStateOf<Map<String, Any?>?>(null) }
+    var staffRole by remember { mutableStateOf("MODERATOR") }
+    var selectedUser by remember { mutableStateOf<Map<String, Any?>?>(null) }
 
-    fun loadDashboard() {
+    fun audit(action: String, target: String, detail: String = "") = mapOf(
+        "actorUid" to uid, "action" to action, "targetUid" to target,
+        "details" to detail.take(300), "createdAt" to FieldValue.serverTimestamp()
+    )
+
+    fun refresh() {
         scope.launch {
-            loading = true
-            error = null
+            busy = true
+            problem = null
             try {
-                val result = functions.getHttpsCallable("getAdminOverview").call().await().data as? Map<*, *>
-                overview = result?.entries?.associate { it.key.toString() to it.value } ?: emptyMap()
-                val page = functions.getHttpsCallable("listUsers")
-                    .call(mapOf("pageSize" to 100)).await().data as? Map<*, *>
-                val list = page?.get("users") as? List<*>
-                users = list.orEmpty().mapNotNull { item ->
-                    (item as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value }
+                check(uid.isNotBlank()) { "Please sign in first." }
+                role = if (owner) "OWNER" else {
+                    val grant = db.collection("admins").document(uid).get().await()
+                    if (grant.getBoolean("active") == true) grant.getString("role") ?: "NONE" else "NONE"
                 }
-                notice = "Dashboard refreshed"
-            } catch (t: Throwable) {
-                error = t.message ?: "Admin permission required or backend is not deployed."
-            } finally {
-                loading = false
-            }
+                check(role != "NONE") { "Admin permission is not assigned to this account." }
+                users = db.collection("users").limit(100).get().await().documents.map { d ->
+                    d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
+                }
+                reports = db.collection("reports").whereEqualTo("status", "PENDING").limit(100).get().await().documents.map { d ->
+                    d.data.orEmpty().toMutableMap().apply { put("id", d.id) }
+                }
+                if (owner) {
+                    staff = db.collection("admins").limit(100).get().await().documents.map { d ->
+                        d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
+                    }
+                    logs = db.collection("admin_audit_logs").limit(50).get().await().documents.map { d ->
+                        d.data.orEmpty().toMutableMap().apply { put("id", d.id) }
+                    }
+                }
+            } catch (t: Throwable) { problem = t.message ?: "Unable to load Admin Control." }
+            finally { busy = false }
         }
     }
 
-    LaunchedEffect(Unit) { loadDashboard() }
+    LaunchedEffect(uid) { refresh() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Admin Control") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = { TextButton(onClick = { loadDashboard() }) { Text("Refresh") } }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (loading) CircularProgressIndicator()
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text("Social-Bari Admin Control") },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            actions = { TextButton(onClick = { refresh() }) { Text("Refresh") } }
+        )
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Firebase Spark • Cloud Functions not required", color = MaterialTheme.colorScheme.primary)
+            Text("Access: $role")
+            if (busy) CircularProgressIndicator()
+            problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            TabRow(selectedTabIndex = selectedTab) {
-                listOf("Overview", "Users", "Staff", "Audit").forEachIndexed { index, title ->
-                    Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) })
+            if (role != "NONE" && role != "CHECKING") {
+                TabRow(selectedTabIndex = tab) {
+                    listOf("Overview", "Users", "Reports", "Staff", "Audit").forEachIndexed { i, title ->
+                        Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+                    }
                 }
-            }
-            when (selectedTab) {
-                0 -> {
-                    listOf("totalUsers", "reportCount", "listingCount", "staffCount").forEach { key ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(key.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge)
-                                Text(overview[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
+                when (tab) {
+                    0 -> {
+                        SparkStat("Profiles loaded (max 100)", users.size.toString())
+                        SparkStat("Pending reports loaded", reports.size.toString())
+                        SparkStat("Staff records", if (owner) staff.size.toString() else "Owner only")
+                        Text("Profile records only; this is not a Firebase Authentication directory.", style = MaterialTheme.typography.bodySmall)
+                        Text("Messenger private messages are not displayed.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    1 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(users, key = { it["uid"].toString() }) { user ->
+                            val id = user["uid"].toString()
+                            val suspended = user["accountStatus"] == "SUSPENDED"
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(user["fullName"]?.toString() ?: "Social-Bari user")
+                                    Text("@${user["username"] ?: "unknown"} • $id", style = MaterialTheme.typography.bodySmall)
+                                    Text("Profile: ${if (suspended) "SUSPENDED" else "ACTIVE"}")
+                                    if (owner && id != OWNER_UID) OutlinedButton(onClick = { selectedUser = user }) { Text(if (suspended) "Restore profile" else "Suspend profile") }
+                                }
                             }
                         }
                     }
-                    Text("Messenger private messages are not shown in Admin Control.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(enabled = !loading, onClick = {
-                        scope.launch {
-                            loading = true
-                            error = null
-                            try {
-                                functions.getHttpsCallable("bootstrapOwner").call().await()
-                                notice = "Owner account activated. Refresh your sign-in token if needed."
-                            } catch (t: Throwable) { error = t.message ?: "Owner activation failed" }
-                            finally { loading = false }
-                        }
-                    }) { Text("Activate Owner Account") }
-                }
-                1 -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(users, key = { it["uid"]?.toString().orEmpty() }) { user ->
-                            val uid = user["uid"]?.toString().orEmpty()
+                    2 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(reports, key = { it["id"].toString() }) { report ->
+                            val id = report["id"].toString()
                             Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(user["displayName"]?.toString()?.takeIf { it.isNotBlank() } ?: "Unnamed user")
-                                    Text(user["email"]?.toString() ?: uid, style = MaterialTheme.typography.bodySmall)
-                                    Text(if (user["disabled"] == true) "Suspended" else "Active")
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        OutlinedButton(onClick = { confirmTarget = user }) {
-                                            Text(if (user["disabled"] == true) "Restore" else "Suspend")
-                                        }
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("${report["targetType"] ?: "Report"} • ${report["targetId"] ?: ""}")
+                                    Text(report["reason"]?.toString() ?: "No reason")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { scope.launch {
+                                            try {
+                                                db.collection("reports").document(id).update(mapOf("status" to "REVIEWED", "updatedAt" to FieldValue.serverTimestamp())).await()
+                                                notice = "Report reviewed"; refresh()
+                                            } catch (t: Throwable) { problem = t.message ?: "Update failed" }
+                                        } }) { Text("Reviewed") }
+                                        OutlinedButton(onClick = { scope.launch {
+                                            try {
+                                                db.collection("reports").document(id).update(mapOf("status" to "DISMISSED", "updatedAt" to FieldValue.serverTimestamp())).await()
+                                                notice = "Report dismissed"; refresh()
+                                            } catch (t: Throwable) { problem = t.message ?: "Update failed" }
+                                        } }) { Text("Dismiss") }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                2 -> {
-                    LaunchedEffect(selectedTab) {
-                        try {
-                            val result = functions.getHttpsCallable("listStaff").call().await().data as? Map<*, *>
-                            staff = (result?.get("staff") as? List<*>)?.mapNotNull { item ->
-                                (item as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value }
-                            }.orEmpty()
-                        } catch (t: Throwable) { error = t.message ?: "Owner permission required." }
-                    }
-                    Text("Staff roster (Owner only).", style = MaterialTheme.typography.bodyMedium)
-                    staff.forEach { member ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(member["email"]?.toString() ?: member["userId"]?.toString().orEmpty())
-                                Text(member["role"]?.toString() ?: "STAFF", style = MaterialTheme.typography.bodySmall)
-                            }
+                    3 -> if (owner) {
+                        Text("Owner-only staff management")
+                        OutlinedTextField(targetUid, { targetUid = it.trim() }, label = { Text("Staff Firebase UID") }, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { staffRole = "ADMIN" }) { Text(if (staffRole == "ADMIN") "✓ Admin" else "Admin") }
+                            OutlinedButton(onClick = { staffRole = "MODERATOR" }) { Text(if (staffRole == "MODERATOR") "✓ Moderator" else "Moderator") }
                         }
-                    }
-                    Text("Assign or remove staff role (Owner only).", style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = targetUid, onValueChange = { targetUid = it },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Staff User UID") }, singleLine = true
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { selectedRole = "ADMIN" }) { Text(if (selectedRole == "ADMIN") "✓ Admin" else "Admin") }
-                        OutlinedButton(onClick = { selectedRole = "MODERATOR" }) { Text(if (selectedRole == "MODERATOR") "✓ Moderator" else "Moderator") }
-                    }
-                    Button(
-                        enabled = targetUid.isNotBlank() && !loading,
-                        onClick = {
-                            scope.launch {
-                                loading = true
-                                error = null
-                                try {
-                                    functions.getHttpsCallable("setStaffRole")
-                                        .call(mapOf("targetUid" to targetUid.trim(), "role" to selectedRole, "active" to true)).await()
-                                    notice = "$selectedRole role assigned"
-                                    targetUid = ""
-                                    loadDashboard()
-                                } catch (t: Throwable) { error = t.message ?: "Could not assign role" }
-                                finally { loading = false }
-                            }
-                        }
-                    ) { Text("Assign role") }
-                    OutlinedButton(
-                        enabled = targetUid.isNotBlank() && !loading,
-                        onClick = {
-                            scope.launch {
-                                loading = true
-                                error = null
-                                try {
-                                    functions.getHttpsCallable("setStaffRole")
-                                        .call(mapOf("targetUid" to targetUid.trim(), "role" to selectedRole, "active" to false)).await()
-                                    notice = "Staff role removed"
-                                    targetUid = ""
-                                    loadDashboard()
-                                } catch (t: Throwable) { error = t.message ?: "Could not remove role" }
-                                finally { loading = false }
-                            }
-                        }
-                    ) { Text("Remove role") }
-                }
-                else -> {
-                    LaunchedEffect(selectedTab) {
-                        try {
-                            val result = functions.getHttpsCallable("listAuditLogs").call(mapOf("limit" to 50)).await().data as? Map<*, *>
-                            audit = (result?.get("logs") as? List<*>)?.mapNotNull { item ->
-                                (item as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value }
-                            }.orEmpty()
-                        } catch (t: Throwable) { error = t.message ?: "Owner permission required." }
-                    }
-                    Text("Administrative activity (Owner only).", style = MaterialTheme.typography.bodyMedium)
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(audit, key = { it["id"]?.toString().orEmpty() }) { log ->
+                        Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
+                            busy = true
+                            try {
+                                val target = targetUid
+                                check(target != OWNER_UID) { "Owner role cannot be changed." }
+                                val stamp = FieldValue.serverTimestamp()
+                                val batch = db.batch()
+                                batch.set(db.collection("admins").document(target), mapOf("userId" to target, "role" to staffRole, "active" to true, "createdBy" to uid, "createdAt" to stamp, "updatedAt" to stamp), SetOptions.merge())
+                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_ASSIGNED", target, staffRole))
+                                batch.commit().await()
+                                targetUid = ""; notice = "$staffRole assigned"; refresh()
+                            } catch (t: Throwable) { problem = t.message ?: "Assign failed" }
+                            finally { busy = false }
+                        } }) { Text("Assign role") }
+                        OutlinedButton(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
+                            busy = true
+                            try {
+                                val target = targetUid
+                                check(target != OWNER_UID) { "Owner role cannot be removed." }
+                                val batch = db.batch()
+                                batch.delete(db.collection("admins").document(target))
+                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_REMOVED", target))
+                                batch.commit().await()
+                                targetUid = ""; notice = "Staff role removed"; refresh()
+                            } catch (t: Throwable) { problem = t.message ?: "Remove failed" }
+                            finally { busy = false }
+                        } }) { Text("Remove role") }
+                        staff.forEach { Text("${it["role"] ?: "STAFF"} • ${it["uid"]}") }
+                    } else Text("Only the Owner can manage staff.")
+                    else -> if (owner) LazyColumn {
+                        items(logs, key = { it["id"].toString() }) { item ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp)) {
-                                    Text(log["action"]?.toString() ?: "Admin action")
-                                    Text("Target: " + (log["targetUid"]?.toString() ?: "—"), style = MaterialTheme.typography.bodySmall)
-                                    Text("Actor: " + (log["actorUid"]?.toString() ?: "—"), style = MaterialTheme.typography.bodySmall)
+                                    Text(item["action"]?.toString() ?: "Admin action")
+                                    Text("Target: ${item["targetUid"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
-                    }
+                    } else Text("Owner only.")
                 }
             }
         }
     }
 
-    confirmTarget?.let { user ->
-        val uid = user["uid"]?.toString().orEmpty()
-        val disabled = user["disabled"] == true
+    selectedUser?.let { user ->
+        val id = user["uid"].toString()
+        val suspended = user["accountStatus"] == "SUSPENDED"
         AlertDialog(
-            onDismissRequest = { confirmTarget = null },
-            title = { Text(if (disabled) "Restore account?" else "Suspend account?") },
-            text = { Text("This changes Firebase Authentication access for this user.") },
-            confirmButton = {
-                Button(onClick = {
-                    confirmTarget = null
-                    scope.launch {
-                        loading = true
-                        error = null
-                        try {
-                            functions.getHttpsCallable("setUserDisabled")
-                                .call(mapOf("targetUid" to uid, "disabled" to !disabled)).await()
-                            notice = if (disabled) "Account restored" else "Account suspended"
-                            loadDashboard()
-                        } catch (t: Throwable) { error = t.message ?: "Action failed" }
-                        finally { loading = false }
-                    }
-                }) { Text("Confirm") }
-            },
-            dismissButton = { TextButton(onClick = { confirmTarget = null }) { Text("Cancel") } }
+            onDismissRequest = { selectedUser = null },
+            title = { Text(if (suspended) "Restore profile?" else "Suspend profile?") },
+            text = { Text("This updates Firestore profile status only; it does not disable Firebase Authentication sign-in.") },
+            confirmButton = { TextButton(onClick = {
+                selectedUser = null
+                scope.launch {
+                    try {
+                        db.collection("users").document(id).update(mapOf("accountStatus" to if (suspended) "ACTIVE" else "SUSPENDED", "updatedAt" to FieldValue.serverTimestamp())).await()
+                        db.collection("admin_audit_logs").document().set(audit(if (suspended) "PROFILE_RESTORED" else "PROFILE_SUSPENDED", id)).await()
+                        notice = "Profile status updated"; refresh()
+                    } catch (t: Throwable) { problem = t.message ?: "Status update failed" }
+                }
+            }) { Text("Confirm") } },
+            dismissButton = { TextButton(onClick = { selectedUser = null }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun SparkStat(label: String, value: String) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(value, style = MaterialTheme.typography.headlineMedium)
+        }
     }
 }
