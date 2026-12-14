@@ -922,6 +922,66 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().adminIds;
     }
 
+    // One-to-one WebRTC call signaling. Media stays peer-to-peer; Firestore stores
+    // only the call state, SDP offers/answers and ICE candidates.
+    match /calls/{callId} {
+      function callParticipants() {
+        return resource.data.participantIds is list &&
+               request.auth.uid in resource.data.participantIds;
+      }
+      allow get, list: if isSignedIn() && callParticipants();
+      allow create: if isSignedIn() && isValidId(callId) &&
+                       incoming().keys().hasOnly([
+                         'conversationId', 'callerId', 'calleeId', 'participantIds',
+                         'callType', 'status', 'offerSdp', 'answerSdp',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().conversationId is string && isValidId(incoming().conversationId) &&
+                       incoming().callerId == request.auth.uid &&
+                       incoming().calleeId is string && isValidId(incoming().calleeId) &&
+                       incoming().calleeId != request.auth.uid &&
+                       incoming().participantIds is list && incoming().participantIds.size() == 2 &&
+                       incoming().participantIds.hasAll([incoming().callerId, incoming().calleeId]) &&
+                       incoming().callType in ['AUDIO', 'VIDEO'] &&
+                       incoming().status == 'RINGING' &&
+                       incoming().offerSdp is string && incoming().offerSdp.size() <= 20000 &&
+                       (!('answerSdp' in incoming()) || incoming().answerSdp == '') &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       exists(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
+                       get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds.hasAll(incoming().participantIds);
+      allow update: if isSignedIn() && callParticipants() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'answerSdp', 'updatedAt'
+                       ]) &&
+                       incoming().status in ['ACCEPTED', 'REJECTED', 'ENDED'] &&
+                       (!('answerSdp' in incoming()) ||
+                         (incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if false;
+
+      match /candidates/{candidateId} {
+        function parentCall() {
+          return get(/databases/$(database)/documents/calls/$(callId));
+        }
+        allow get, list: if isSignedIn() &&
+                           request.auth.uid in parentCall().data.participantIds;
+        allow create: if isSignedIn() && isValidId(candidateId) &&
+                         request.resource.data.keys().hasOnly([
+                           'senderId', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'
+                         ]) &&
+                         request.resource.data.senderId == request.auth.uid &&
+                         request.auth.uid in parentCall().data.participantIds &&
+                         request.resource.data.candidate is string &&
+                         request.resource.data.candidate.size() <= 2048 &&
+                         request.resource.data.sdpMid is string &&
+                         request.resource.data.sdpMid.size() <= 128 &&
+                         request.resource.data.sdpMLineIndex is int &&
+                         isValidTimestamp(request.resource.data.createdAt);
+        allow update, delete: if false;
+      }
+    }
+
     match /messages/{messageId} {
       allow get: if isValidId(messageId) && canAccessMessage(existing());
       allow list: if canAccessMessage(resource.data);
