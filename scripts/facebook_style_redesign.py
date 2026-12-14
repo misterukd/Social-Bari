@@ -259,8 +259,10 @@ replacement = """                singleLine = true,
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Color(0xFFF0F2F5),
                     unfocusedContainerColor = Color(0xFFF0F2F5),
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent
+                    focusedBorderColor = Color(0xFF1746D1),
+                    unfocusedBorderColor = Color(0xFF91A4C5),
+                    focusedLabelColor = Color(0xFF1746D1),
+                    unfocusedLabelColor = Color(0xFF53627D)
                 ),
                 shape = RoundedCornerShape(30.dp),"""
 if needle in ms:
