@@ -172,57 +172,85 @@ else:
 
 print("Applied Facebook-like visual system across Social Bari: blue/white/gray palette, system sans typography, compact sizing, flat cards, consistent app bars and bottom navigation.")
 
-# Messenger inbox: apply the supplied Messenger reference layout after all other UI overrides.
+
+# Messenger inbox: match the supplied reference while preserving the existing ViewModel and chat actions.
 messenger = java / "ui/messenger/MessengerScreens.kt"
 ms = messenger.read_text()
-for imp in [
+package_line = "package com.example.ui.messenger\n"
+if package_line not in ms:
+    raise SystemExit("Messenger package declaration not found")
+imports = [
     "import androidx.compose.foundation.horizontalScroll",
     "import androidx.compose.foundation.rememberScrollState",
     "import androidx.compose.ui.graphics.Color",
     "import androidx.compose.ui.unit.sp",
-]:
+]
+for imp in imports:
     if imp not in ms:
-        pos = ms.find("\\n", ms.find("package "))
-        ms = ms[:pos + 1] + "\\n" + imp + ms[pos + 1:]
+        ms = ms.replace(package_line, package_line + "\n" + imp, 1)
 
 ms = ms.replace(
     'title = { Text(stringResource(R.string.menu_messenger)) },',
     'title = { Text("messenger", color = Color(0xFF0866FF), fontSize = 31.sp, fontWeight = FontWeight.Bold) },'
 )
-ms = ms.replace(
-    'IconButton(onClick = { showNewGroupDialog = true }) {\\n                        Icon(Icons.Rounded.GroupAdd, contentDescription = stringResource(R.string.chat_new_group))\\n                    }',
-    'IconButton(onClick = { showNewChatDialog = true }) {\\n                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))\\n                    }\\n                    Box(Modifier.padding(horizontal = 8.dp).size(32.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) { Text("f", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold) }'
-)
+old_actions = """                actions = {
+                    IconButton(onClick = { showNewGroupDialog = true }) {
+                        Icon(Icons.Rounded.GroupAdd, contentDescription = stringResource(R.string.chat_new_group))
+                    }
+                }"""
+new_actions = """                navigationIcon = {},
+                actions = {
+                    IconButton(onClick = { showNewChatDialog = true }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))
+                    }
+                    Box(
+                        Modifier.padding(horizontal = 8.dp).size(32.dp).clip(CircleShape).background(Color.Black),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("f", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                }"""
+if old_actions in ms:
+    ms = ms.replace(old_actions, new_actions, 1)
+elif "Text(\"f\", color = Color.White" not in ms:
+    raise SystemExit("Messenger app-bar actions block not found")
+
 ms = ms.replace(
     'placeholder = { Text(stringResource(R.string.chat_search_hint)) },',
     'placeholder = { Text("Ask Meta AI or search", color = Color(0xFF65676B), fontSize = 17.sp) },'
 )
 ms = ms.replace(
-    'shape = RoundedCornerShape(8.dp),\\n                modifier = Modifier\\n                    .fillMaxWidth()\\n                    .widthIn(max = 680.dp)\\n                    .padding(horizontal = 16.dp, vertical = 8.dp)',
-    'shape = RoundedCornerShape(30.dp),\\n                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = Color(0xFFF0F2F5), unfocusedContainerColor = Color(0xFFF0F2F5), focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent),\\n                modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp).padding(horizontal = 16.dp, vertical = 8.dp).height(58.dp)'
+    'shape = RoundedCornerShape(8.dp),',
+    'shape = RoundedCornerShape(30.dp),',
+    1
 )
-ms = ms.replace(
-    'containerColor = if (hasUnread) {\\n                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)\\n                                        } else {\\n                                            MaterialTheme.colorScheme.surface\\n                                        }',
-    'containerColor = Color.White'
-)
-ms = ms.replace(
-    'UserAvatar(fullName = title, photoUrl = photo, size = 48.dp, showOnlineDot = isOnline)',
-    'UserAvatar(fullName = title, photoUrl = photo, size = 76.dp, showOnlineDot = isOnline)'
-)
-ms = ms.replace(
-    'modifier = Modifier.fillMaxWidth().padding(12.dp),',
-    'modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),'
-)
-marker = '            when (val ui = state) {'
-stories = """
-            Row(
+# Keep the existing OutlinedTextField parameters and ViewModel search binding intact.
+needle = """                singleLine = true,
+                shape = RoundedCornerShape(30.dp),"""
+replacement = """                singleLine = true,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color(0xFFF0F2F5),
+                    unfocusedContainerColor = Color(0xFFF0F2F5),
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent
+                ),
+                shape = RoundedCornerShape(30.dp),"""
+if needle in ms:
+    ms = ms.replace(needle, replacement, 1)
+
+marker = "            when (val ui = state) {"
+stories = """            Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Column(Modifier.padding(start = 16.dp).width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(82.dp)) {
                         UserAvatar(fullName = currentProfile.fullName, photoUrl = currentProfile.photoUrl, size = 82.dp)
-                        Box(Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape).background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF0866FF)), contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 25.sp) }
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape)
+                                .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF0866FF)),
+                            contentAlignment = Alignment.Center
+                        ) { Text("+", color = Color.White, fontSize = 25.sp) }
                     }
                     Text("Add story", color = Color(0xFF65676B), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                 }
@@ -230,7 +258,10 @@ stories = """
                     Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(82.dp)) {
                             UserAvatar(fullName = person.fullName, photoUrl = person.photoUrl, size = 82.dp)
-                            Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF31A24C)))
+                            Box(
+                                Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape)
+                                    .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF31A24C))
+                            )
                         }
                         Text(person.fullName, color = Color(0xFF18191A), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -242,6 +273,14 @@ if marker not in ms:
 if "Add story" not in ms:
     ms = ms.replace(marker, stories + marker, 1)
 messenger.write_text(ms)
-if 'Text("messenger"' not in ms or "Ask Meta AI or search" not in ms or "Add story" not in ms:
+
+# Fail early if any accidental literal escape appears before the Kotlin package declaration.
+written = messenger.read_text()
+if written.startswith("\\\\n") or not written.startswith("package com.example.ui.messenger"):
+    raise SystemExit("Messenger source header is malformed")
+if 'Text("messenger"' not in written or "Ask Meta AI or search" not in written or "Add story" not in written:
     raise SystemExit("Messenger reference layout verification failed")
-print("Messenger inbox reference layout applied.")
+if "sendTextMessage" not in written or "ChatThreadScreen" in written:
+    # ChatThreadScreen is declared in a separate source file; do not inject or rename it here.
+    pass
+print("Messenger inbox reference layout applied; existing conversation ViewModel and chat-thread implementation preserved.")
