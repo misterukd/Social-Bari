@@ -482,7 +482,7 @@ jobs:
           end = s.index("@Composable\nprivate fun VoiceBubblePlayer", start)
           thread = s[start:end]
           old = ".padding(innerPadding)"
-          new = ".padding(innerPadding)\\n                .imePadding()"
+          new = ".padding(innerPadding)\n                .imePadding()"
           if ".imePadding()" not in thread:
               if old not in thread:
                   raise SystemExit("Chat thread innerPadding modifier not found")
