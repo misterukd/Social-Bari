@@ -1,0 +1,62 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() { return request.auth != null; }
+    function isImage() {
+      return request.resource != null &&
+        request.resource.contentType.matches('image/.*') &&
+        request.resource.size <= 10 * 1024 * 1024;
+    }
+    function isVideoOrImage() {
+      return request.resource != null && (
+        (request.resource.contentType.matches('image/.*') && request.resource.size <= 10 * 1024 * 1024) ||
+        (request.resource.contentType.matches('video/.*') && request.resource.size <= 100 * 1024 * 1024)
+      );
+    }
+    function isChatMedia() {
+      return isVideoOrImage() ||
+        (request.resource != null && request.resource.contentType.matches('audio/.*') && request.resource.size <= 20 * 1024 * 1024);
+    }
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isImage();
+    }
+    match /covers/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isImage();
+    }
+    match /posts/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isVideoOrImage();
+    }
+    match /stories/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isVideoOrImage();
+    }
+    match /reels/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isVideoOrImage();
+    }
+    match /messenger/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isChatMedia();
+    }
+    match /groups/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isImage();
+    }
+    match /pages/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isImage();
+    }
+    match /events/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isImage();
+    }
+    match /marketplace/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isImage();
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
