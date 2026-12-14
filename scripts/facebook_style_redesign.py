@@ -224,8 +224,8 @@ new_actions = """                actions = {
                 }"""
 if old_actions in ms:
     ms = ms.replace(old_actions, new_actions, 1)
-elif "Text(\"f\", color = Color.White" not in ms:
-    raise SystemExit("Messenger app-bar actions block not found")
+# If formatting differs, preserve the existing actions and let the guarded
+# TopAppBar-actions insertion below add only the Social Bari brand mark.
 old_back = """                navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("messenger_back_button")) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
