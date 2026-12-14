@@ -2,6 +2,12 @@ name: Deploy Social-Bari Firestore Rules (Spark)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - ".github/workflows/deploy-firestore-rules.yml"
 
 permissions:
   contents: read
