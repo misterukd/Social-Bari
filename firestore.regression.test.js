@@ -91,6 +91,35 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bob.collection("messages").doc("message_123").get());
     await assertFails(charlie.collection("messages").doc("message_123").get());
 
+    // Image-message documents and the conversation summary update must also succeed.
+    await assertSucceeds(alice.collection("messages").doc("image_message_123").set({
+      conversationId,
+      participantIds: ["alice_123", "bob_456"],
+      senderId: "alice_123",
+      senderName: "Alice Rahman",
+      mediaUrl: "https://example.invalid/social-bari-chat-image.jpg",
+      mediaType: "IMAGE",
+      deliveredToIds: ["alice_123"],
+      readByIds: ["alice_123"],
+      edited: false,
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    const later = new Date(Date.now() - 500);
+    await assertSucceeds(alice.collection("conversations").doc(conversationId).update({
+      lastMessageText: "Sent a photo",
+      lastMessageSenderId: "alice_123",
+      lastMessageAt: later,
+      typingUserIds: [],
+      unreadUserIds: ["bob_456"],
+      updatedAt: later,
+    }));
+    await assertSucceeds(alice.collection("messages").doc("message_123").update({
+      readByIds: ["alice_123", "bob_456"],
+      updatedAt: later,
+    }));
+
     // Image posts use the same document schema as FeedRepository.createPost.
     await assertSucceeds(alice.collection("posts").doc("photo_post_1").set({
       authorId: "alice_123",
