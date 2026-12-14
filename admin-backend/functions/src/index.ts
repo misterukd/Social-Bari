@@ -137,15 +137,20 @@ export const listUsers = onCall(async (request) => {
 /** Admin/Owner only. Counts are aggregate metadata, not message or private conversation content. */
 export const getAdminOverview = onCall(async (request) => {
   await requireAdmin(request);
-  const [users, reports, listings, staff] = await Promise.all([
-    getAuth().listUsers(1),
+  const [reports, listings, staff] = await Promise.all([
     db.collection("reports").count().get(),
     db.collection("marketplace_listings").count().get(),
     db.collection("admins").count().get()
   ]);
+  let totalUsers = 0;
+  let pageToken: string | undefined;
+  do {
+    const page = await getAuth().listUsers(1000, pageToken);
+    totalUsers += page.users.length;
+    pageToken = page.pageToken;
+  } while (pageToken);
   return {
-    totalUsers: users.pageToken ? null : users.users.length,
-    userCountIsSample: Boolean(users.pageToken),
+    totalUsers,
     reportCount: reports.data().count,
     listingCount: listings.data().count,
     staffCount: staff.data().count
