@@ -12,22 +12,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -154,6 +149,7 @@ class SocialBariWebRtcCallManager(
                         callDocumentReady = true
                         _state.value = SocialBariCallState.Outgoing(callId!!, video)
                         flushCandidates()
+                        flushLocalCandidates()
                         listenForCallDocument()
                         listenForRemoteCandidates()
                     }
@@ -167,7 +163,6 @@ class SocialBariWebRtcCallManager(
     fun acceptIncoming(id: String) {
         if (_state.value !is SocialBariCallState.Incoming) return
         callId = id
-        _state.value = SocialBariCallState.Connecting(id, isVideo = true)
         db.collection("calls").document(id).get()
             .addOnSuccessListener { doc ->
                 val caller = doc.getString("callerId").orEmpty()
@@ -181,6 +176,7 @@ class SocialBariWebRtcCallManager(
                 }
                 remoteUid = caller
                 isVideoCall = video
+                _state.value = SocialBariCallState.Connecting(id, video)
                 try {
                     preparePeer(video)
                     setRemoteDescription(SessionDescription(SessionDescription.Type.OFFER, offer)) {
@@ -198,6 +194,8 @@ class SocialBariWebRtcCallManager(
                                         remoteDescriptionSet = true
                                         _state.value = SocialBariCallState.Connecting(id, video)
                                         flushCandidates()
+                                        flushLocalCandidates()
+                                        listenForCallDocument()
                                         listenForRemoteCandidates()
                                     }.addOnFailureListener {
                                         fail(it.localizedMessage ?: "Could not accept call")
@@ -269,7 +267,7 @@ class SocialBariWebRtcCallManager(
         val audioConstraints = MediaConstraints()
         audioSource = factory?.createAudioSource(audioConstraints)
         audioTrack = factory?.createAudioTrack("sb_audio_$uid", audioSource)
-        peer?.addTrack(audioTrack, listOf("socialbari_stream"))
+        audioTrack?.let { peer?.addTrack(it, listOf("socialbari_stream")) }
         if (video) {
             val enumerator = Camera2Enumerator(appContext)
             val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
@@ -417,6 +415,11 @@ class SocialBariWebRtcCallManager(
         runCatching { peer?.close(); peer?.dispose() }
         runCatching { audioTrack?.dispose(); audioSource?.dispose() }
         runCatching { localVideoTrack?.dispose(); videoSource?.dispose() }
+        runCatching { factory?.dispose() }
+        runCatching { eglBase?.release() }
+        factory = null
+        eglBase = null
+        eglContext = null
         peer = null
         videoCapturer = null
         surfaceTextureHelper = null
@@ -512,7 +515,7 @@ fun SocialBariWebRtcCallDialog(
                         AndroidView(
                             factory = { view ->
                                 SurfaceViewRenderer(view).apply {
-                                    init(manager.eglContext, null)
+                                    init(manager.eglContext ?: throw IllegalStateException("WebRTC renderer is not initialized"), null)
                                     setEnableHardwareScaler(true)
                                     track.addSink(this)
                                 }
