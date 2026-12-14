@@ -182,8 +182,8 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color.White)
-                    .height(116.dp)
-                    .padding(top = 8.dp, bottom = 6.dp, start = 8.dp, end = 8.dp),
+                    .height(140.dp)
+                    .padding(top = 16.dp, bottom = 6.dp, start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
