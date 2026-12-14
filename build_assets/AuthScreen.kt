@@ -182,14 +182,14 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color.White)
-                    .height(170.dp)
+                    .height(116.dp)
                     .padding(top = 8.dp, bottom = 6.dp, start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.social_bari_logo),
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(72.dp),
+                    modifier = Modifier.size(56.dp),
                     contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.height(5.dp))
@@ -198,12 +198,6 @@ fun AuthScreen(
                     Text("Bari", color = Color(0xFFD49A16), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Connect • Share • Belong", color = Color(0xFF102B78), fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF174CB8)))
-                    Text("  ♟  ♟  ♟  ", color = Color(0xFF174CB8), fontSize = 18.sp)
-                    Box(Modifier.weight(1f).height(1.dp).background(Color(0xFF174CB8)))
-                }
             }
 
             Column(
@@ -212,10 +206,10 @@ fun AuthScreen(
                     .weight(1f)
                     .background(Color.White)
                     .padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(1.dp))
+                Spacer(Modifier.height(2.dp))
                 OutlinedTextField(
                         value = email,
                         onValueChange = {
@@ -228,8 +222,7 @@ fun AuthScreen(
                         },
                         modifier = Modifier.fillMaxWidth().height(56.dp).testTag("email_login_field"),
                         label = { Text("Mobile Number Or Email") },
-                        leadingIcon = { Text("✉", color = Color(0xFF174CB8), fontSize = 20.sp) },
-                        singleLine = true,
+                                                singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -246,8 +239,7 @@ fun AuthScreen(
                         onValueChange = { password = it },
                         modifier = Modifier.fillMaxWidth().height(56.dp).testTag("email_password_field"),
                         label = { Text("Password") },
-                        leadingIcon = { Text("▣", color = Color(0xFF174CB8), fontSize = 19.sp) },
-                        singleLine = true,
+                                                singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         trailingIcon = {
