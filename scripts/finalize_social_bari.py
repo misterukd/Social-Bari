@@ -571,7 +571,8 @@ new_expectations = """        composeTestRule.onNodeWithTag("auth_mode_login").a
         composeTestRule.onNodeWithTag("auth_mode_create").assertDoesNotExist()
         composeTestRule.onNodeWithTag("auth_lang_en_chip").assertDoesNotExist()
         composeTestRule.onNodeWithTag("auth_lang_bn_chip").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+        // This login screen is intentionally non-scrollable; assert visibility directly.
+        composeTestRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
         composeTestRule.onNodeWithText("Continue with Google").assertIsDisplayed()
         composeTestRule.onNodeWithText("Connect • Share • Belong").assertExists()"""
 if old_expectations in test_source:
