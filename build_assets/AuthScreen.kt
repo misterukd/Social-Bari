@@ -162,48 +162,18 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF07194F), Color(0xFF075BEB), Color(0xFF0B286F))
-                )
-            )
+.background(Color.White)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val topGold = Path().apply {
-                moveTo(-size.width * 0.08f, size.height * 0.06f)
-                quadraticTo(size.width * 0.38f, -size.height * 0.01f, size.width * 0.62f, size.height * 0.08f)
-                quadraticTo(size.width * 0.86f, size.height * 0.16f, size.width * 1.08f, size.height * 0.03f)
-            }
-            drawPath(topGold, Color(0xFFD4AF37), style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round))
-            val topBlue = Path().apply {
-                moveTo(-size.width * 0.08f, size.height * 0.10f)
-                quadraticTo(size.width * 0.38f, size.height * 0.03f, size.width * 0.62f, size.height * 0.12f)
-                quadraticTo(size.width * 0.86f, size.height * 0.20f, size.width * 1.08f, size.height * 0.07f)
-            }
-            drawPath(topBlue, Color(0xFF075BEB), style = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Round))
-            val wave = Path().apply {
-                moveTo(-size.width * 0.08f, size.height * 0.91f)
-                quadraticTo(size.width * 0.40f, size.height * 0.84f, size.width * 0.62f, size.height * 0.94f)
-                quadraticTo(size.width * 0.86f, size.height * 1.04f, size.width * 1.08f, size.height * 0.87f)
-            }
-            drawPath(wave, Color(0xFFD4AF37), style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
-            val blueWave = Path().apply {
-                moveTo(-size.width * 0.08f, size.height * 0.95f)
-                quadraticTo(size.width * 0.40f, size.height * 0.88f, size.width * 0.62f, size.height * 0.98f)
-                quadraticTo(size.width * 0.86f, size.height * 1.08f, size.width * 1.08f, size.height * 0.91f)
-            }
-            drawPath(blueWave, Color(0xFF075BEB), style = Stroke(width = 22.dp.toPx(), cap = StrokeCap.Round))
-        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.96f)
                 .clip(RoundedCornerShape(30.dp))
-                .background(Color(0xFFF7FBFF))
+                .background(Color.White)
                 ,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -211,7 +181,7 @@ fun AuthScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFEAF1FF))
+                    .background(Color.White)
                     .height(220.dp)
                     .padding(top = 10.dp, bottom = 8.dp, start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
