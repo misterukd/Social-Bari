@@ -73,6 +73,7 @@ import com.example.core.designsystem.LocalHostActivity
 import com.example.core.designsystem.findActivity
 import com.example.data.preferences.AppLanguage
 
+// Login layout dimensions are tuned to the supplied reference screenshot.
 private val socialBariCallingCodes = mapOf(
 "US" to "+1","CA" to "+1","GB" to "+44","IE" to "+353","BD" to "+880","IN" to "+91","PK" to "+92","NP" to "+977","LK" to "+94",
 "AU" to "+61","NZ" to "+64","SG" to "+65","MY" to "+60","ID" to "+62","TH" to "+66","PH" to "+63","VN" to "+84","CN" to "+86","JP" to "+81","KR" to "+82",
