@@ -1,6 +1,6 @@
 
 name: Build Social Bari Premium APK
-# Rebuild after verified Messenger logo and search correction.
+# Rebuild with explicit Messenger verification diagnostics.
 
 on:
   workflow_dispatch:
