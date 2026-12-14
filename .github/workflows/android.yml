@@ -1,5 +1,6 @@
 
 name: Build Social Bari Premium APK
+# Rebuild after compact login layout visibility fix.
 
 on:
   workflow_dispatch:
