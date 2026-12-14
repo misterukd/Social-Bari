@@ -93,7 +93,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             TabRow(selectedTabIndex = selectedTab) {
-                listOf("Overview", "Users", "Staff").forEachIndexed { index, title ->
+                listOf("Overview", "Users", "Staff", "Audit").forEachIndexed { index, title ->
                     Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) })
                 }
             }
@@ -108,6 +108,17 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         }
                     }
                     Text("Messenger private messages are not shown in Admin Control.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(enabled = !loading, onClick = {
+                        scope.launch {
+                            loading = true
+                            error = null
+                            try {
+                                functions.getHttpsCallable("bootstrapOwner").call().await()
+                                notice = "Owner account activated. Refresh your sign-in token if needed."
+                            } catch (t: Throwable) { error = t.message ?: "Owner activation failed" }
+                            finally { loading = false }
+                        }
+                    }) { Text("Activate Owner Account") }
                 }
                 1 -> {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,7 +139,24 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                else -> {
+                2 -> {
+                    LaunchedEffect(selectedTab) {
+                        try {
+                            val result = functions.getHttpsCallable("listStaff").call().await().data as? Map<*, *>
+                            staff = (result?.get("staff") as? List<*>)?.mapNotNull { item ->
+                                (item as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value }
+                            }.orEmpty()
+                        } catch (t: Throwable) { error = t.message ?: "Owner permission required." }
+                    }
+                    Text("Staff roster (Owner only).", style = MaterialTheme.typography.bodyMedium)
+                    staff.forEach { member ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(member["email"]?.toString() ?: member["userId"]?.toString().orEmpty())
+                                Text(member["role"]?.toString() ?: "STAFF", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     Text("Assign or remove staff role (Owner only).", style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
                         value = targetUid, onValueChange = { targetUid = it },
@@ -172,6 +200,28 @@ fun AdminControlScreen(onBack: () -> Unit) {
                             }
                         }
                     ) { Text("Remove role") }
+                }
+                else -> {
+                    LaunchedEffect(selectedTab) {
+                        try {
+                            val result = functions.getHttpsCallable("listAuditLogs").call(mapOf("limit" to 50)).await().data as? Map<*, *>
+                            audit = (result?.get("logs") as? List<*>)?.mapNotNull { item ->
+                                (item as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value }
+                            }.orEmpty()
+                        } catch (t: Throwable) { error = t.message ?: "Owner permission required." }
+                    }
+                    Text("Administrative activity (Owner only).", style = MaterialTheme.typography.bodyMedium)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(audit, key = { it["id"]?.toString().orEmpty() }) { log ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(log["action"]?.toString() ?: "Admin action")
+                                    Text("Target: " + (log["targetUid"]?.toString() ?: "—"), style = MaterialTheme.typography.bodySmall)
+                                    Text("Actor: " + (log["actorUid"]?.toString() ?: "—"), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
