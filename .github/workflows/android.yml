@@ -515,7 +515,7 @@ jobs:
           cp build_assets/AdminControlScreen.kt "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
           python3 build_assets/integrate_admin.py "$PROJECT_DIR"
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
-          grep -Fq 'implementation(libs.firebase.functions)' "$APP/build.gradle.kts"
+          # Admin Control uses Firestore directly; no Cloud Functions dependency is needed on Firebase Spark.
 
       - name: Run Firestore security regression tests
         run: |
