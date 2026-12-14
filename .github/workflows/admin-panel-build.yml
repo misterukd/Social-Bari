@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "Social-Bari-Admin-Panel-Kotlin-Fixed.zip"
+      - "Social-Bari-Admin-Dashboard-Phase2.zip"
       - ".github/workflows/admin-panel-build.yml"
 
 permissions:
@@ -25,25 +25,25 @@ jobs:
 
       - name: Extract Admin Panel project
         run: |
-          test -s Social-Bari-Admin-Panel-Kotlin-Fixed.zip
+          test -s Social-Bari-Admin-Dashboard-Phase2.zip
           mkdir -p source
-          unzip -q Social-Bari-Admin-Panel-Kotlin-Fixed.zip -d source
-          test -s source/socialbari_work/gradlew
-          test -s source/socialbari_work/app/build.gradle.kts
-          test -s source/socialbari_work/app/google-services.json
-          chmod +x source/socialbari_work/gradlew
+          unzip -q Social-Bari-Admin-Dashboard-Phase2.zip -d source
+          test -s source/gradlew
+          test -s source/app/build.gradle.kts
+          test -s source/app/google-services.json
+          chmod +x source/gradlew
 
       - name: Run unit tests
-        working-directory: source/socialbari_work
+        working-directory: source
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
 
       - name: Build debug APK
-        working-directory: source/socialbari_work
+        working-directory: source
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Verify APK exists
         run: |
-          APK=$(find source/socialbari_work/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          APK=$(find source/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           test -n "$APK"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
