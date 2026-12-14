@@ -403,15 +403,15 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt")
-          s = p.read_text()
-          start = s.find("fun ChatThreadScreen(")
-          end = s.find("@Composable\\nprivate fun VoiceBubblePlayer", start)
-          if start < 0 or end < 0:
-              raise SystemExit("ChatThreadScreen boundaries not found")
-          print("=== MESSENGER CHAT THREAD SOURCE START ===")
-          print(s[start:end])
-          print("=== MESSENGER CHAT THREAD SOURCE END ===")
+          root = Path("source/socialbari_work/app/src/main/java/com/example/ui/messenger")
+          for p in sorted(root.glob("*.kt")):
+              s = p.read_text()
+              print(f"=== FILE {p.name} ===")
+              for i, line in enumerate(s.splitlines(), 1):
+                  if "@Composable" in line or "fun " in line and any(k in line.lower() for k in ("chat", "thread", "message")):
+                      print(f"{i}: {line}")
+              print("=== SOURCE HEAD ===")
+              print("\\n".join(s.splitlines()[:90]))
           PY
 
       - name: Apply verified premium UI redesign
