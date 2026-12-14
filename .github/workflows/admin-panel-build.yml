@@ -3,8 +3,13 @@ name: Build Social-Bari Admin Panel APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
-      - "Social-Bari-Admin-Dashboard-Phase2.zip"
+      - "Social-Bari-Premium-Completee.zip"
+      - "google-services.json"
+      - "build_assets/AdminControlScreen.kt"
+      - "build_assets/integrate_admin.py"
       - ".github/workflows/admin-panel-build.yml"
 
 permissions:
@@ -23,33 +28,47 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Extract Admin Panel project
+      - name: Extract the maintained Social-Bari Android project
         run: |
-          test -s Social-Bari-Admin-Dashboard-Phase2.zip
+          test -s Social-Bari-Premium-Completee.zip
+          test -s google-services.json
           mkdir -p source
-          unzip -q Social-Bari-Admin-Dashboard-Phase2.zip -d source
-          test -s source/gradlew
-          test -s source/app/build.gradle.kts
-          test -s source/app/google-services.json
-          chmod +x source/gradlew
+          unzip -q Social-Bari-Premium-Completee.zip -d source
+          PROJECT_DIR="source/socialbari_work"
+          test -s "$PROJECT_DIR/gradlew"
+          test -s "$PROJECT_DIR/app/build.gradle.kts"
+          chmod +x "$PROJECT_DIR/gradlew"
+          cp google-services.json "$PROJECT_DIR/app/google-services.json"
 
-      - name: Run unit tests
-        working-directory: source
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
-
-      - name: Build debug APK
-        working-directory: source
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK exists
+      - name: Integrate mobile Admin Control dashboard
         run: |
-          APK=$(find source/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          PROJECT_DIR="source/socialbari_work"
+          APP="$PROJECT_DIR/app"
+          mkdir -p "$APP/src/main/java/com/example/ui/admin"
+          cp build_assets/AdminControlScreen.kt "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
+          python3 build_assets/integrate_admin.py "$PROJECT_DIR"
+          grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
+          grep -Fq 'implementation(libs.firebase.functions)' "$APP/build.gradle.kts"
+          test -s "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
+
+      - name: Run Android unit tests
+        working-directory: source/socialbari_work
+        run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest
+
+      - name: Build Admin Panel APK
+        working-directory: source/socialbari_work
+        run: ./gradlew --no-daemon --max-workers=2 assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK=$(find source/socialbari_work/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           test -n "$APK"
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          test -s "$APK"
+          echo "Verified APK: $APK"
 
       - name: Upload Admin Panel APK
         uses: actions/upload-artifact@v4
         with:
           name: Social-Bari-Admin-Panel-APK
-          path: ${{ env.APK_PATH }}
+          path: source/socialbari_work/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
