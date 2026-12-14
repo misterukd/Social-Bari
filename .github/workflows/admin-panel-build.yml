@@ -42,6 +42,17 @@ jobs:
           mkdir -p source
           unzip -q Social-Bari-Premium-Completee.zip -d source
           PROJECT_DIR="source/socialbari_work"
+          # GitHub Actions already provisions Java 17; use it directly.
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("source/socialbari_work/settings.gradle.kts")
+          lines = settings.read_text().splitlines(keepends=True)
+          kept = [line for line in lines if "foojay-resolver-convention" not in line]
+          if len(kept) == len(lines) and any("foojay-resolver-convention" in line for line in lines):
+              raise SystemExit("Could not safely remove Foojay resolver plugin.")
+          settings.write_text("".join(kept))
+          print("Using preinstalled Java 17; Foojay resolver plugin removed.")
+          PY
           test -s "$PROJECT_DIR/gradlew"
           test -s "$PROJECT_DIR/app/build.gradle.kts"
           chmod +x "$PROJECT_DIR/gradlew"
