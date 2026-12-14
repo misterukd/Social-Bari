@@ -1,6 +1,6 @@
 
 name: Build Social Bari Premium APK
-# Rebuild after Messenger source-header and app-bar corrections.
+# Rebuild after compact spacing and Social Bari Messenger branding update.
 
 on:
   workflow_dispatch:
