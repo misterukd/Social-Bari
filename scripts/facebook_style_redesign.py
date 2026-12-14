@@ -303,7 +303,16 @@ messenger.write_text(ms)
 written = messenger.read_text()
 if written.startswith("\\\\n") or not written.startswith("package com.example.ui.messenger"):
     raise SystemExit("Messenger source header is malformed")
-if 'Text("messenger"' not in written or 'Text("Search"' not in written or "Ask Meta AI" in written or 'Text("f"' in written or "social_bari_logo" not in written or "Add story" not in written:
+checks = {
+    "messenger_title": 'Text("messenger"' in written,
+    "search_placeholder": 'Text("Search"' in written,
+    "no_meta_ai": "Ask Meta AI" not in written,
+    "no_facebook_letter": 'Text("f"' not in written,
+    "social_bari_logo": "social_bari_logo" in written,
+    "stories_row": "Add story" in written,
+}
+print("Messenger verification:", checks)
+if not all(checks.values()):
     raise SystemExit("Messenger reference layout verification failed")
 if "sendTextMessage" not in written or "ChatThreadScreen" in written:
     # ChatThreadScreen is declared in a separate source file; do not inject or rename it here.
