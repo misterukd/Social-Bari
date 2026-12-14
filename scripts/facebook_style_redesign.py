@@ -310,7 +310,7 @@ checks = {
     "search_placeholder": 'Text("Search"' in written,
     "no_meta_ai": "Ask Meta AI" not in written,
     "no_facebook_letter": 'Text("f"' not in written,
-    "social_bari_logo": "social_bari_logo" in written,
+    "social_bari_logo": "SocialBariBrandMark(showWordmark = false" in written,
     "stories_row": "Add story" in written,
 }
 print("Messenger verification:", checks)
