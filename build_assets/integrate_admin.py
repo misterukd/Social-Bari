@@ -2,23 +2,6 @@ from pathlib import Path
 import sys
 
 root = Path(sys.argv[1])
-toml = root / "gradle/libs.versions.toml"
-s = toml.read_text()
-if 'firebase-functions = { group = "com.google.firebase", name = "firebase-functions" }' not in s:
-    anchor = 'firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }'
-    if anchor not in s:
-        raise SystemExit("Firebase catalog anchor missing")
-    s = s.replace(anchor, anchor + '\nfirebase-functions = { group = "com.google.firebase", name = "firebase-functions" }', 1)
-    toml.write_text(s)
-
-gradle = root / "app/build.gradle.kts"
-s = gradle.read_text()
-if 'implementation(libs.firebase.functions)' not in s:
-    anchor = '  implementation(libs.firebase.firestore)'
-    if anchor not in s:
-        raise SystemExit("Firebase dependency anchor missing")
-    s = s.replace(anchor, anchor + '\n  implementation(libs.firebase.functions)', 1)
-    gradle.write_text(s)
 
 routes = root / "app/src/main/java/com/example/ui/navigation/SocialBariRoutes.kt"
 s = routes.read_text()
@@ -39,11 +22,10 @@ if 'route = SocialBariRoutes.ADMIN_CONTROL' not in s:
             icon = Icons.Rounded.Shield,
             tint = MaterialTheme.colorScheme.secondary
         ),'''
-    addition = anchor + '''
-        MenuShortcutItem(
+    addition = anchor + '''\n        MenuShortcutItem(
             route = SocialBariRoutes.ADMIN_CONTROL,
             title = "Admin Control",
-            subtitle = "Users, staff roles and dashboard",
+            subtitle = "Users, reports, staff and audit",
             icon = Icons.Rounded.Shield,
             tint = MaterialTheme.colorScheme.primary
         ),'''
@@ -66,12 +48,12 @@ if 'composable(SocialBariRoutes.ADMIN_CONTROL)' not in s:
                             onBack = { navController.popBackStack() }
                         )
                     }'''
-    addition = anchor + '''
-                    composable(SocialBariRoutes.ADMIN_CONTROL) {
+    addition = anchor + '''\n                    composable(SocialBariRoutes.ADMIN_CONTROL) {
                         AdminControlScreen(onBack = { navController.popBackStack() })
                     }'''
     if anchor not in s:
         raise SystemExit("MainActivity route anchor missing")
     s = s.replace(anchor, addition, 1)
-main.write_text(s)
-print("Admin Control Android integration patches applied.")
+    main.write_text(s)
+
+print("Spark-compatible Admin Control Android integration patches applied.")
