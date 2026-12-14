@@ -2,8 +2,7 @@ from pathlib import Path
 import re
 import sys
 
-root = Path(sys.argv[1])
-java = root / "app/src/main/java/com/example"
+java = Path(sys.argv[1])
 
 # Facebook-like visual tokens: white canvas/cards, neutral gray surfaces, familiar blue.
 color = java / "core/designsystem/Color.kt"
