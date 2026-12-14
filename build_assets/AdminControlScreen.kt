@@ -1,5 +1,7 @@
 package com.example.ui.admin
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +91,8 @@ fun AdminControlScreen(onBack: () -> Unit) {
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -103,7 +106,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                 0 -> {
                     listOf("totalUsers", "reportCount", "listingCount", "staffCount").forEach { key ->
                         Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
+                            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(key.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge)
                                 Text(overview[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
                             }
@@ -127,11 +130,11 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         items(users, key = { it["uid"]?.toString().orEmpty() }) { user ->
                             val uid = user["uid"]?.toString().orEmpty()
                             Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(user["displayName"]?.toString()?.takeIf { it.isNotBlank() } ?: "Unnamed user")
                                     Text(user["email"]?.toString() ?: uid, style = MaterialTheme.typography.bodySmall)
                                     Text(if (user["disabled"] == true) "Suspended" else "Active")
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         OutlinedButton(onClick = { confirmTarget = user }) {
                                             Text(if (user["disabled"] == true) "Restore" else "Suspend")
                                         }
@@ -153,7 +156,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                     Text("Staff roster (Owner only).", style = MaterialTheme.typography.bodyMedium)
                     staff.forEach { member ->
                         Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
+                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(member["email"]?.toString() ?: member["userId"]?.toString().orEmpty())
                                 Text(member["role"]?.toString() ?: "STAFF", style = MaterialTheme.typography.bodySmall)
                             }
