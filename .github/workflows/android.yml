@@ -399,6 +399,21 @@ jobs:
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
+      - name: Inspect Messenger source for safe call UI integration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt")
+          s = p.read_text()
+          start = s.find("fun ChatThreadScreen(")
+          end = s.find("@Composable\\nprivate fun VoiceBubblePlayer", start)
+          if start < 0 or end < 0:
+              raise SystemExit("ChatThreadScreen boundaries not found")
+          print("=== MESSENGER CHAT THREAD SOURCE START ===")
+          print(s[start:end])
+          print("=== MESSENGER CHAT THREAD SOURCE END ===")
+          PY
+
       - name: Apply verified premium UI redesign
         run: python3 scripts/redesign_social_bari_ui.py source/socialbari_work/app/src/main/java/com/example
 
