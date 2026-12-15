@@ -34,6 +34,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
     var users by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var reports by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var staff by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var subscriptions by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var logs by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var targetUid by remember { mutableStateOf("") }
     var staffRole by remember { mutableStateOf("MODERATOR") }
@@ -68,6 +69,9 @@ fun AdminControlScreen(onBack: () -> Unit) {
                     logs = db.collection("admin_audit_logs").limit(50).get().await().documents.map { d ->
                         d.data.orEmpty().toMutableMap().apply { put("id", d.id) }
                     }
+                    subscriptions = db.collection("subscriptions").limit(100).get().await().documents.map { d ->
+                        d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
+                    }
                 }
             } catch (t: Throwable) { problem = t.message ?: "Unable to load Admin Control." }
             finally { busy = false }
@@ -90,9 +94,9 @@ fun AdminControlScreen(onBack: () -> Unit) {
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             if (role != "NONE" && role != "CHECKING") {
-                TabRow(selectedTabIndex = tab) {
+                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
                     listOf("Overview", "Users", "Reports", "Staff", "Subscriptions", "Audit").forEachIndexed { i, title ->
-                        Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+                        Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title, maxLines = 1) })
                     }
                 }
                 when (tab) {
@@ -185,7 +189,21 @@ fun AdminControlScreen(onBack: () -> Unit) {
                     } else Text("Only the Owner can manage staff.")
                     4 -> if (owner) {
                         Text("Subscription control • Owner only", style = MaterialTheme.typography.titleMedium)
-                        Text("Enter a user's Firebase UID from the Users tab. A 30-day subscription will activate the blue verified badge.", style = MaterialTheme.typography.bodySmall)
+                        Text("Active and expired subscription records (up to 100). Manual 30-day activation grants the subscriber blue badge; this is not automatic Play Store billing.", style = MaterialTheme.typography.bodySmall)
+                        if (subscriptions.isEmpty()) {
+                            Text("No subscription records yet.", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            subscriptions.take(20).forEach { sub ->
+                                val expiry = sub["expiresAt"] as? com.google.firebase.Timestamp
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(sub["uid"]?.toString() ?: "Unknown user", style = MaterialTheme.typography.bodyMedium)
+                                        Text(sub["plan"]?.toString() ?: "SUBSCRIPTION", style = MaterialTheme.typography.labelMedium)
+                                        Text("Expires: " + (expiry?.toDate()?.toString() ?: "Not set"), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                         OutlinedTextField(value = targetUid, onValueChange = { targetUid = it.trim() }, label = { Text("User Firebase UID") }, modifier = Modifier.fillMaxWidth())
                         Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
