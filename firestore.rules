@@ -297,15 +297,14 @@ service cloud.firestore {
     // in a different order, without granting access to non-members.
     function messageMatchesConversation(data) {
       let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
-      let conversationData = get(conversationPath).data;
       return isSignedIn() &&
              isValidId(data.conversationId) &&
              exists(conversationPath) &&
-             conversationData.participantIds is list &&
+             get(conversationPath).data.participantIds is list &&
              data.participantIds is list &&
-             data.participantIds.hasAll(conversationData.participantIds) &&
-             conversationData.participantIds.hasAll(data.participantIds) &&
-             request.auth.uid in conversationData.participantIds &&
+             data.participantIds.hasAll(get(conversationPath).data.participantIds) &&
+             get(conversationPath).data.participantIds.hasAll(data.participantIds) &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
              request.auth.uid in data.participantIds;
     }
 
@@ -315,12 +314,11 @@ service cloud.firestore {
     // A removed member is still denied because they are no longer in the live conversation.
     function canAccessMessage(data) {
       let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
-      let conversationData = get(conversationPath).data;
       return isSignedIn() &&
              isValidId(data.conversationId) &&
              exists(conversationPath) &&
-             conversationData.participantIds is list &&
-             request.auth.uid in conversationData.participantIds &&
+             get(conversationPath).data.participantIds is list &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
              data.participantIds is list &&
              request.auth.uid in data.participantIds;
     }
@@ -1310,7 +1308,7 @@ service cloud.firestore {
         request.resource.data.userId == userId &&
         request.resource.data.badgeType in ['ADMIN', 'MODERATOR', 'SUBSCRIBER'] &&
         request.resource.data.active is bool &&
-        request.resource.data.updatedAt == request.time &&
+        isValidTimestamp(request.resource.data.updatedAt) &&
         (!('role' in request.resource.data) || request.resource.data.role in ['ADMIN', 'MODERATOR']) &&
         (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt is timestamp);
       allow delete: if isOwner() && isValidId(userId);
