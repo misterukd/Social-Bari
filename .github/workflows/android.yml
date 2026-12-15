@@ -551,6 +551,9 @@ jobs:
           cp build_assets/VerifiedBadge.kt "$APP/src/main/java/com/example/ui/components/VerifiedBadge.kt"
           grep -Fq 'fun VerifiedBadge(' "$APP/src/main/java/com/example/ui/components/VerifiedBadge.kt"
           python3 build_assets/integrate_admin.py "$PROJECT_DIR"
+          python3 build_assets/integrate_verified_badges.py "$APP/src/main/java"
+          grep -Fq "VerifiedBadge(userId = userId)" "$APP/src/main/java/com/example/ui/components/SocialBariComponents.kt"
+          echo "Verified badges connected to shared avatars across profile, feed, comments and messenger."
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
           # Admin Control uses Firestore directly; no Cloud Functions dependency is needed on Firebase Spark.
 
