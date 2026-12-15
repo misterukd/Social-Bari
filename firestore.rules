@@ -297,15 +297,16 @@ service cloud.firestore {
     // in a different order, without granting access to non-members.
     function messageMatchesConversation(data) {
       let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
-      let conversationData = get(conversationPath).data;
+      // Check existence before reading. A let-bound get() is evaluated before the
+      // return expression and can throw when a stale/orphan message has no conversation.
       return isSignedIn() &&
              isValidId(data.conversationId) &&
              exists(conversationPath) &&
-             conversationData.participantIds is list &&
+             get(conversationPath).data.participantIds is list &&
              data.participantIds is list &&
-             data.participantIds.hasAll(conversationData.participantIds) &&
-             conversationData.participantIds.hasAll(data.participantIds) &&
-             request.auth.uid in conversationData.participantIds &&
+             data.participantIds.hasAll(get(conversationPath).data.participantIds) &&
+             get(conversationPath).data.participantIds.hasAll(data.participantIds) &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
              request.auth.uid in data.participantIds;
     }
 
@@ -315,12 +316,12 @@ service cloud.firestore {
     // A removed member is still denied because they are no longer in the live conversation.
     function canAccessMessage(data) {
       let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
-      let conversationData = get(conversationPath).data;
+      // Do not eagerly evaluate get() before confirming the conversation exists.
       return isSignedIn() &&
              isValidId(data.conversationId) &&
              exists(conversationPath) &&
-             conversationData.participantIds is list &&
-             request.auth.uid in conversationData.participantIds &&
+             get(conversationPath).data.participantIds is list &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
              data.participantIds is list &&
              request.auth.uid in data.participantIds;
     }
