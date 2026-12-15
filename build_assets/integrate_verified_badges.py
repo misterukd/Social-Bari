@@ -3,95 +3,51 @@ import sys
 
 root = Path(sys.argv[1])
 
-def replace_once(relative, old, new):
-    path = root / relative
-    source = path.read_text()
-    if old not in source:
-        raise SystemExit(f"Badge integration anchor missing in {relative}: {old[:100]!r}")
-    path.write_text(source.replace(old, new, 1))
+def patch(path, old, new, label):
+    p = root / path
+    s = p.read_text()
+    if old not in s:
+        raise SystemExit(f"Badge integration anchor missing ({label}) in {path}")
+    p.write_text(s.replace(old, new, 1))
 
-# Verified badges belong beside names, never on profile photos.
-replace_once(
-    "com/example/ui/components/SocialBariComponents.kt",
-    """        androidx.compose.foundation.layout.Box(
-            contentAlignment = androidx.compose.ui.Alignment.BottomEnd
-        ) {
-    val initials = fullName.trim()""",
-    """    val initials = fullName.trim()"""
-)
-replace_once(
-    "com/example/ui/components/SocialBariComponents.kt",
-    """
-            if (!userId.isNullOrBlank()) {
-                com.example.ui.components.VerifiedBadge(userId = userId)
-            }
-        }
-    }
-
-@Composable
-fun SocialBariTopBar""",
-    """
-}
-
-@Composable
-fun SocialBariTopBar"""
-)
-
-replace_once(
+# Avatar component intentionally remains badge-free. Place the marker beside display names.
+patch(
     "com/example/ui/profile/ProfileScreens.kt",
-    """                                fontWeight = FontWeight.Bold
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(50),""",
-    """                                fontWeight = FontWeight.Bold
-                            )
-                            com.example.ui.components.VerifiedBadge(userId = profile.userId)
-                            Surface(
-                                shape = RoundedCornerShape(50),"""
+    'title = { Text(profile.fullName, fontWeight = FontWeight.Bold) },',
+    '''title = {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                        Text(profile.fullName, fontWeight = FontWeight.Bold)
+                        com.example.ui.components.VerifiedBadge(userId = profile.userId)
+                    }
+                },''',
+    "profile title"
 )
 
-replace_once(
+patch(
     "com/example/ui/home/PostComposerAndCards.kt",
-    """                        Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        if (!post.feeling.isNullOrBlank()) {""",
-    """                        Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        com.example.ui.components.VerifiedBadge(userId = post.authorId)
-                        if (!post.feeling.isNullOrBlank()) {"""
+    'Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)',
+    '''Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        com.example.ui.components.VerifiedBadge(userId = post.authorId)''',
+    "post author name"
 )
-replace_once(
+patch(
     "com/example/ui/home/PostComposerAndCards.kt",
-    """                Text(comment.authorName, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            }""",
-    """                Text(comment.authorName, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                com.example.ui.components.VerifiedBadge(userId = comment.authorId)
-            }"""
+    'Text(comment.authorName, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)',
+    '''Text(comment.authorName, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                com.example.ui.components.VerifiedBadge(userId = comment.authorId)''',
+    "comment author name"
 )
 
-replace_once(
+patch(
     "com/example/ui/messenger/MessengerScreens.kt",
-    """                                                fontWeight = if (hasUnread) FontWeight.ExtraBold else FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = conv.lastMessageText""",
-    """                                                fontWeight = if (hasUnread) FontWeight.ExtraBold else FontWeight.Bold
-                                            )
-                                            if (conv.type == "DIRECT" && peerId != null) {
-                                                com.example.ui.components.VerifiedBadge(userId = peerId)
-                                            }
-                                            Text(
-                                                text = conv.lastMessageText"""
-)
-replace_once(
-    "com/example/ui/messenger/MessengerScreens.kt",
-    """                        Text(threadTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (typingOthers.isNotEmpty()) {""",
-    """                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    'Text(threadTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)',
+    '''Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(threadTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (conv?.type == "DIRECT" && peerId != null) {
                                 com.example.ui.components.VerifiedBadge(userId = peerId)
                             }
-                        }
-                        if (typingOthers.isNotEmpty()) {"""
+                        }''',
+    "messenger conversation title"
 )
 
-print("Verified badges are displayed beside names in profile, feed posts, comments and Messenger; avatar overlay removed.")
+print("Verified badges placed beside names in profile, posts, comments and direct Messenger header; avatars remain badge-free.")
