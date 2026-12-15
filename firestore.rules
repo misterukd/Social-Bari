@@ -1271,5 +1271,15 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
     }
+
+    // Verified subscriptions: users may read only their own entitlement;
+    // only the fixed Owner may grant or revoke it from Admin Control.
+    match /subscriptions/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isOwner() && isValidId(userId) &&
+        (!('userId' in request.resource.data) || request.resource.data.userId == userId);
+    }
+
   }
 }
