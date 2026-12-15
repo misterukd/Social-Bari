@@ -52,6 +52,12 @@ match /admin_audit_logs/{logId} {
 }
 ```
 
+## Verified badge metadata
+
+The Android app reads the minimal public badge document at `verified_badges/{uid}`. Only the Owner can create, update, or delete these documents. Signed-in users can read one badge document by UID; collection listing is denied. The document contains only `userId`, `badgeType`, `role` (staff only), `active`, `expiresAt` (subscribers only), and `updatedAt`.
+
+Admin Control writes this public metadata together with the private `subscriptions/{uid}` entitlement when a 30-day subscription is granted or revoked. The app checks the expiration timestamp before rendering a subscriber badge. Owner, ADMIN, and MODERATOR badges are based on the Owner UID or Owner-managed active staff records.
+
 ## What works on Spark
 
 - Owner-only appointment/removal of ADMIN and MODERATOR records in `admins/{uid}`.
