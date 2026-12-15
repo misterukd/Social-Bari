@@ -589,6 +589,9 @@ jobs:
       - name: Add Messenger emoji picker and selectable reactions
         run: python3 scripts/add_messenger_features.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
+      - name: Add Messenger contact profile dialog
+        run: python3 scripts/add_contact_profile_dialog.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
