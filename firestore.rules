@@ -292,15 +292,20 @@ service cloud.firestore {
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
 
-    // Messages must match an existing conversation and its current membership.
+    // Firestore arrays are ordered; participant membership must be compared as a set.
+    // This permits legacy messages whose participantIds contain the same members
+    // in a different order, without granting access to non-members.
     function messageMatchesConversation(data) {
       let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
-      return isValidId(data.conversationId) &&
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
              exists(conversationPath) &&
              get(conversationPath).data.participantIds is list &&
              data.participantIds is list &&
-             data.participantIds == get(conversationPath).data.participantIds &&
-             request.auth.uid in get(conversationPath).data.participantIds;
+             data.participantIds.hasAll(get(conversationPath).data.participantIds) &&
+             get(conversationPath).data.participantIds.hasAll(data.participantIds) &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
+             request.auth.uid in data.participantIds;
     }
 
     // Read access is based on current conversation membership AND the message's
