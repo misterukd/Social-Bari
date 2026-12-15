@@ -42,7 +42,9 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       badgeType: "SUBSCRIBER",
       active: true,
       expiresAt: new Date(Date.now() + 86400000),
-      updatedAt: serverTimestamp(),
+      // Use a concrete timestamp in the emulator regression test; production clients
+      // may still use FieldValue.serverTimestamp().
+      updatedAt: now,
     });
     await assertSucceeds(alice.collection("verified_badges").doc("bob_456").get());
     await assertFails(alice.collection("verified_badges").doc("bob_456").set({
