@@ -90,7 +90,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             if (role != "NONE" && role != "CHECKING") {
                 TabRow(selectedTabIndex = tab) {
-                    listOf("Overview", "Users", "Reports", "Staff", "Audit").forEachIndexed { i, title ->
+                    listOf("Overview", "Users", "Reports", "Staff", "Subscriptions", "Audit").forEachIndexed { i, title ->
                         Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
                     }
                 }
@@ -177,6 +177,39 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         } }) { Text("Remove role") }
                         staff.forEach { Text("${it["role"] ?: "STAFF"} • ${it["uid"]}") }
                     } else Text("Only the Owner can manage staff.")
+                    4 -> if (owner) {
+                        Text("Subscription control • Owner only", style = MaterialTheme.typography.titleMedium)
+                        Text("Enter a user's Firebase UID from the Users tab. A 30-day subscription will activate the blue verified badge.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = targetUid, onValueChange = { targetUid = it.trim() }, label = { Text("User Firebase UID") }, modifier = Modifier.fillMaxWidth())
+                        Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
+                            busy = true
+                            try {
+                                val target = targetUid
+                                check(target != OWNER_UID) { "Staff accounts do not need a subscription." }
+                                val profile = db.collection("users").document(target).get().await()
+                                check(profile.exists()) { "User profile not found. Check the UID." }
+                                val expires = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L))
+                                val batch = db.batch()
+                                batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to true, "plan" to "ADMIN_30_DAY", "expiresAt" to expires, "grantedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                batch.set(db.collection("admin_audit_logs").document(), audit("SUBSCRIPTION_GRANTED_30_DAYS", target))
+                                batch.commit().await()
+                                notice = "30-day subscription activated"; targetUid = ""
+                            } catch (t: Throwable) { problem = t.message ?: "Subscription activation failed" }
+                            finally { busy = false }
+                        } }) { Text("Activate 30 days") }
+                        OutlinedButton(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
+                            busy = true
+                            try {
+                                val target = targetUid
+                                val batch = db.batch()
+                                batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to false, "revokedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                batch.set(db.collection("admin_audit_logs").document(), audit("SUBSCRIPTION_REVOKED", target))
+                                batch.commit().await()
+                                notice = "Subscription revoked"; targetUid = ""
+                            } catch (t: Throwable) { problem = t.message ?: "Subscription revoke failed" }
+                            finally { busy = false }
+                        } }) { Text("Revoke subscription") }
+                    } else Text("Only the Owner can manage subscriptions.")
                     else -> if (owner) LazyColumn {
                         items(logs, key = { it["id"].toString() }) { item ->
                             Card(Modifier.fillMaxWidth()) {
