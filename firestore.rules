@@ -1310,7 +1310,7 @@ service cloud.firestore {
         request.resource.data.userId == userId &&
         request.resource.data.badgeType in ['ADMIN', 'MODERATOR', 'SUBSCRIBER'] &&
         request.resource.data.active is bool &&
-        isValidTimestamp(request.resource.data.updatedAt) &&
+        request.resource.data.updatedAt is timestamp &&
         (!('role' in request.resource.data) || request.resource.data.role in ['ADMIN', 'MODERATOR']) &&
         (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt is timestamp);
       allow delete: if isOwner() && isValidId(userId);
