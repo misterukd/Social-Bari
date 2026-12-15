@@ -39,6 +39,7 @@ jobs:
           unzip -q "$ZIP_FILE" -d source
 
           PROJECT_DIR="source/socialbari_work"
+          python3 scripts/add_messenger_features.py "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
           # Keep Kotlin aligned with Firebase Auth's Kotlin 2.4 metadata.
           sed -i -E 's/^kotlin = "[^"]+"/kotlin = "2.4.20"/' "$PROJECT_DIR/gradle/libs.versions.toml"
           grep -Fqx 'kotlin = "2.4.20"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin version alignment failed"; exit 1; }
