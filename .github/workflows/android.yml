@@ -553,6 +553,19 @@ jobs:
           python3 build_assets/integrate_admin.py "$PROJECT_DIR"
           python3 build_assets/integrate_verified_badges.py "$APP/src/main/java"
           grep -Fq "VerifiedBadge(userId = profile.userId)" "$APP/src/main/java/com/example/ui/profile/ProfileScreens.kt"
+          python3 - "$APP/src/main/java/com/example/ui/profile/ProfileScreens.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          source = Path(sys.argv[1]).read_text()
+          expected = "com.example.ui.components.VerifiedBadge(userId = profile.userId)"
+          if source.count(expected) != 2:
+              raise SystemExit(f"Expected badges beside both profile names (top and display name); found {source.count(expected)}")
+          display_block = source[source.index("text = profile.fullName"):]
+          display_block = display_block[:display_block.index("Text(\n                            text = \"@")]
+          if "profile.profileVisibility" in display_block:
+              raise SystemExit("PUBLIC/visibility chip still appears beside the profile display name")
+          print("Verified: both profile names have badges and the PUBLIC chip is hidden.")
+          PY
           grep -Fq "VerifiedBadge(userId = post.authorId)" "$APP/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
           grep -Fq "VerifiedBadge(userId = comment.authorId)" "$APP/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
           grep -Fq "VerifiedBadge(userId = peerId)" "$APP/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
