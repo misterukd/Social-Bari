@@ -1020,37 +1020,44 @@ service cloud.firestore {
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
-      // Keep message updates inline: avoid nested helper evaluation on the hot path.
-      // Access is limited to the immutable participant snapshot established at creation.
+      // Sender edits and recipient receipts are separate grants. Firestore ORs
+      // multiple allow statements; splitting avoids evaluating absent branch fields.
       allow update: if isSignedIn() &&
                        isValidId(messageId) &&
-                       existing().participantIds is list &&
-                       request.auth.uid in existing().participantIds &&
-                       incoming().senderId == existing().senderId &&
-                       incoming().conversationId == existing().conversationId &&
-                       incoming().participantIds == existing().participantIds &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().updatedAt is timestamp &&
-                       incoming().updatedAt <= request.time &&
-                       (
-                         (
-                           request.auth.uid == existing().senderId &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
-                           incoming().edited is bool &&
-                           incoming().deleted is bool &&
-                           (!('text' in incoming()) ||
-                             (incoming().text is string && incoming().text.size() <= 2000))
-                         ) ||
-                         (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
-                           incoming().deliveredToIds is list &&
-                           incoming().deliveredToIds.size() <= 50 &&
-                           incoming().deliveredToIds.hasOnly(existing().participantIds) &&
-                           incoming().readByIds is list &&
-                           incoming().readByIds.size() <= 50 &&
-                           incoming().readByIds.hasOnly(existing().participantIds)
-                         )
-                       );
+                       resource.data.participantIds is list &&
+                       request.auth.uid in resource.data.participantIds &&
+                       request.resource.data.senderId == resource.data.senderId &&
+                       request.resource.data.conversationId == resource.data.conversationId &&
+                       request.resource.data.participantIds == resource.data.participantIds &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.updatedAt is timestamp &&
+                       request.resource.data.updatedAt <= request.time &&
+                       request.auth.uid == resource.data.senderId &&
+                       request.resource.data.keys().hasAll(['edited', 'deleted']) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
+                       request.resource.data.edited is bool &&
+                       request.resource.data.deleted is bool &&
+                       (!('text' in request.resource.data) ||
+                         (request.resource.data.text is string && request.resource.data.text.size() <= 2000));
+
+      allow update: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       resource.data.participantIds is list &&
+                       request.auth.uid in resource.data.participantIds &&
+                       request.resource.data.senderId == resource.data.senderId &&
+                       request.resource.data.conversationId == resource.data.conversationId &&
+                       request.resource.data.participantIds == resource.data.participantIds &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.updatedAt is timestamp &&
+                       request.resource.data.updatedAt <= request.time &&
+                       request.resource.data.keys().hasAll(['deliveredToIds', 'readByIds']) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
+                       request.resource.data.deliveredToIds is list &&
+                       request.resource.data.deliveredToIds.size() <= 50 &&
+                       request.resource.data.deliveredToIds.hasOnly(resource.data.participantIds) &&
+                       request.resource.data.readByIds is list &&
+                       request.resource.data.readByIds.size() <= 50 &&
+                       request.resource.data.readByIds.hasOnly(resource.data.participantIds);
 
       allow delete: if isSignedIn() && isValidId(messageId) &&
                        canAccessMessage(existing()) && existing().senderId == request.auth.uid;
