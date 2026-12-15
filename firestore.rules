@@ -315,40 +315,45 @@ service cloud.firestore {
     // messages can retain a previous participant order or group membership snapshot.
     // A removed member is still denied because they are no longer in the live conversation.
     function canAccessMessage(data) {
-      // A message is readable/updatable only while the caller remains in both
-      // the message snapshot and the live conversation. One get() avoids
-      // repeated document lookups and the extra exists() expression.
+      let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
       return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             data.participantIds is list &&
              request.auth.uid in data.participantIds &&
-             request.auth.uid in get(
-               /databases/$(database)/documents/conversations/$(data.conversationId)
-             ).data.participantIds;
+             exists(conversationPath) &&
+             get(conversationPath).data.participantIds is list &&
+             request.auth.uid in get(conversationPath).data.participantIds;
     }
 
     function canUpdateMessage(data) {
-      let changed = request.resource.data.diff(resource.data).affectedKeys();
-      let stableFields = incoming().senderId == data.senderId &&
-                         incoming().conversationId == data.conversationId &&
-                         incoming().participantIds == data.participantIds &&
-                         incoming().createdAt == data.createdAt &&
-                         incoming().updatedAt is timestamp &&
-                         incoming().updatedAt <= request.time;
-      let senderEdit = request.auth.uid == data.senderId &&
-                       changed.hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
-                       (!('text' in incoming()) ||
-                         (incoming().text is string && incoming().text.size() <= 2000)) &&
-                       incoming().edited is bool &&
-                       incoming().deleted is bool;
-      let receiptUpdate = changed.hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
-                          incoming().deliveredToIds is list &&
-                          incoming().deliveredToIds.size() <= 50 &&
-                          incoming().deliveredToIds.hasOnly(data.participantIds) &&
-                          incoming().readByIds is list &&
-                          incoming().readByIds.size() <= 50 &&
-                          incoming().readByIds.hasOnly(data.participantIds);
-      return isSignedIn() && isValidId(data.conversationId) &&
-             canAccessMessage(data) && stableFields &&
-             (senderEdit || receiptUpdate);
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             canAccessMessage(data) &&
+             incoming().senderId == data.senderId &&
+             incoming().conversationId == data.conversationId &&
+             incoming().participantIds == data.participantIds &&
+             incoming().createdAt == data.createdAt &&
+             incoming().updatedAt is timestamp &&
+             incoming().updatedAt <= request.time &&
+             (
+               (
+                 request.auth.uid == data.senderId &&
+                 incoming().diff(data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
+                 (!('text' in incoming()) ||
+                   (incoming().text is string && incoming().text.size() <= 2000)) &&
+                 incoming().edited is bool &&
+                 incoming().deleted is bool
+               ) ||
+               (
+                 incoming().diff(data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
+                 incoming().deliveredToIds is list &&
+                 incoming().deliveredToIds.size() <= 50 &&
+                 incoming().deliveredToIds.hasOnly(data.participantIds) &&
+                 incoming().readByIds is list &&
+                 incoming().readByIds.size() <= 50 &&
+                 incoming().readByIds.hasOnly(data.participantIds)
+               )
+             );
     }
 
     function isValidMessage(data) {
