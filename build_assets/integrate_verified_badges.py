@@ -24,6 +24,33 @@ patch(
 )
 
 patch(
+    "com/example/ui/profile/ProfileScreens.kt",
+    """                            Text(
+                                text = profile.fullName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = profile.profileVisibility,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }""",
+    """                            Text(
+                                text = profile.fullName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            com.example.ui.components.VerifiedBadge(userId = profile.userId)""",
+    "profile display name badge and hide visibility chip"
+)
+
+patch(
     "com/example/ui/home/PostComposerAndCards.kt",
     'Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)',
     '''Text(post.authorName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
