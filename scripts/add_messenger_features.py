@@ -100,3 +100,21 @@ assert 'Map<String, List<String>>' in _viewmodel.read_text()
 assert 'mapValues { (_, list) -> list.lastOrNull()' not in _repository.read_text()
 assert 'reactionSummary.forEach { (type, count)' in p.read_text()
 print("Messenger reaction aggregation verified: all reaction types and counts are retained.")
+
+# Keep the repository, ViewModel backing state, and exposed StateFlow on the same
+# multi-reaction type so the UI receives a list of reaction names per message.
+_repo_signature_old = 'fun observeMessageReactions(): Flow<Map<String, String>> = flow {'
+_repo_signature_new = 'fun observeMessageReactions(): Flow<Map<String, List<String>>> = flow {'
+if _repo_signature_old in _repo:
+    _repo = _repo.replace(_repo_signature_old, _repo_signature_new, 1)
+elif _repo_signature_new not in _repo:
+    raise SystemExit("Messenger repository reaction Flow signature not found")
+_repository.write_text(_repo)
+
+_vm_exposed_old = 'val messageReactions: StateFlow<Map<String, String>> = _messageReactions.asStateFlow()'
+_vm_exposed_new = 'val messageReactions: StateFlow<Map<String, List<String>>> = _messageReactions.asStateFlow()'
+if _vm_exposed_old in _vm:
+    _vm = _vm.replace(_vm_exposed_old, _vm_exposed_new, 1)
+elif _vm_exposed_new not in _vm:
+    raise SystemExit("Messenger ViewModel exposed reaction StateFlow not found")
+_viewmodel.write_text(_vm)
