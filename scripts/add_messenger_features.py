@@ -53,7 +53,7 @@ p.write_text(s)
 print('Messenger UI patch applied: 7 selectable reactions and emoji insertion picker.')
 
 
-// Keep every user's Messenger reaction instead of collapsing a message to one arbitrary reaction.
+# Keep every user's Messenger reaction instead of collapsing a message to one arbitrary reaction.
 from pathlib import Path as _Path
 _project = next(parent for parent in p.parents if parent.name == "socialbari_work") if any(parent.name == "socialbari_work" for parent in p.parents) else None
 if _project is None:
