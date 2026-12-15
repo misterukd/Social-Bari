@@ -8,6 +8,11 @@ const fs = require("node:fs");
 const { ref, uploadBytes } = require("firebase/storage");
 const { serverTimestamp } = require("firebase/firestore");
 
+async function labeled(label, operation) {
+  try { return await operation(); }
+  catch (error) { throw new Error(label + " failed: " + (error?.message || String(error))); }
+}
+
 const PROJECT_ID = "demo-no-project";
 const FIRESTORE_HOST = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":")[0];
 const FIRESTORE_PORT = Number((process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":")[1]);
@@ -165,39 +170,19 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: later,
     }));
     console.log("MESSENGER_UPDATE_1_ALICE_RECEIPT");
-    await assertSucceeds(alice.collection("messages").doc("message_123").update({
-      readByIds: ["alice_123", "bob_456"],
-      updatedAt: later,
-    }));
+    await labeled("ALICE_RECEIPT_UPDATE", () => assertSucceeds(alice.collection("messages").doc("message_123").update({ readByIds: ["alice_123", "bob_456"], updatedAt: later })));
 
     // Sender may edit their own message content, but a recipient may only
     // update delivery/read receipts and must not edit someone else's text.
     const editedAt = new Date(Date.now() - 400);
     console.log("MESSENGER_UPDATE_2_ALICE_EDIT");
-    await assertSucceeds(alice.collection("messages").doc("message_123").update({
-      text: "Hello, edited",
-      edited: true,
-      deleted: false,
-      updatedAt: editedAt,
-    }));
+    await labeled("ALICE_SENDER_EDIT", () => assertSucceeds(alice.collection("messages").doc("message_123").update({ text: "Hello, edited", edited: true, deleted: false, updatedAt: editedAt })));
     console.log("MESSENGER_UPDATE_3_BOB_RECEIPT");
-    await assertSucceeds(bob.collection("messages").doc("message_123").update({
-      deliveredToIds: ["alice_123", "bob_456"],
-      readByIds: ["alice_123", "bob_456"],
-      updatedAt: new Date(Date.now() - 300),
-    }));
+    await labeled("BOB_RECEIPT_UPDATE", () => assertSucceeds(bob.collection("messages").doc("message_123").update({ deliveredToIds: ["alice_123", "bob_456"], readByIds: ["alice_123", "bob_456"], updatedAt: new Date(Date.now() - 300) })));
     console.log("MESSENGER_UPDATE_4_BOB_UNAUTHORIZED_EDIT");
-    await assertFails(bob.collection("messages").doc("message_123").update({
-      text: "Unauthorized edit",
-      edited: true,
-      deleted: false,
-      updatedAt: new Date(Date.now() - 200),
-    }));
+    await labeled("BOB_UNAUTHORIZED_EDIT", () => assertFails(bob.collection("messages").doc("message_123").update({ text: "Unauthorized edit", edited: true, deleted: false, updatedAt: new Date(Date.now() - 200) })));
     console.log("MESSENGER_UPDATE_5_CHARLIE_DENIED");
-    await assertFails(charlie.collection("messages").doc("message_123").update({
-      readByIds: ["alice_123", "bob_456", "charlie_789"],
-      updatedAt: new Date(Date.now() - 100),
-    }));
+    await labeled("CHARLIE_DENIED_UPDATE", () => assertFails(charlie.collection("messages").doc("message_123").update({ readByIds: ["alice_123", "bob_456", "charlie_789"], updatedAt: new Date(Date.now() - 100) })));
 
     // WebRTC signaling is limited to the two members of the existing conversation.
     const callId = "call_alice_bob_123";
