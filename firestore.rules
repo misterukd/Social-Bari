@@ -1020,15 +1020,26 @@ service cloud.firestore {
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
-      allow update: if isSignedIn() && isValidId(messageId) && isValidMessage(incoming()) &&
+      allow update: if isSignedIn() && isValidId(messageId) &&
                        canAccessMessage(existing()) &&
-                       messageMatchesConversation(incoming()) &&
                        incoming().senderId == existing().senderId &&
                        incoming().conversationId == existing().conversationId &&
-                       incoming().createdAt == existing().createdAt && (
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time && (
                          (existing().senderId == request.auth.uid &&
-                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt'])) ||
-                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt'])
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
+                          (!('text' in incoming()) || (incoming().text is string && incoming().text.size() <= 2000)) &&
+                          incoming().edited is bool &&
+                          incoming().deleted is bool) ||
+                         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
+                          incoming().deliveredToIds is list &&
+                          incoming().deliveredToIds.size() <= 50 &&
+                          incoming().deliveredToIds.hasOnly(existing().participantIds) &&
+                          incoming().readByIds is list &&
+                          incoming().readByIds.size() <= 50 &&
+                          incoming().readByIds.hasOnly(existing().participantIds))
                        );
 
       allow delete: if isSignedIn() && isValidId(messageId) &&
