@@ -108,7 +108,10 @@ fun AdminControlScreen(onBack: () -> Unit) {
                             val suspended = user["accountStatus"] == "SUSPENDED"
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(user["fullName"]?.toString() ?: "Social-Bari user")
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(user["fullName"]?.toString() ?: "Social-Bari user")
+                                        AdminVerifiedBadge(userId = id, db = db)
+                                    }
                                     Text("@${user["username"] ?: "unknown"} • $id", style = MaterialTheme.typography.bodySmall)
                                     Text("Profile: ${if (suspended) "SUSPENDED" else "ACTIVE"}")
                                     if (owner && id != OWNER_UID) OutlinedButton(onClick = { selectedUser = user }) { Text(if (suspended) "Restore profile" else "Suspend profile") }
@@ -254,5 +257,27 @@ private fun SparkStat(label: String, value: String) {
             Text(label, style = MaterialTheme.typography.labelLarge)
             Text(value, style = MaterialTheme.typography.headlineMedium)
         }
+    }
+}
+
+@Composable
+private fun AdminVerifiedBadge(userId: String, db: FirebaseFirestore) {
+    var verified by remember(userId) { mutableStateOf(false) }
+    LaunchedEffect(userId) {
+        verified = try {
+            if (userId == OWNER_UID) true else {
+                val staff = db.collection("admins").document(userId).get().await()
+                val staffVerified = staff.getBoolean("active") == true &&
+                    staff.getString("role") in listOf("ADMIN", "MODERATOR")
+                if (staffVerified) true else {
+                    val subscription = db.collection("subscriptions").document(userId).get().await()
+                    val expiresAt = subscription.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
+                    subscription.getBoolean("active") == true && expiresAt > System.currentTimeMillis()
+                }
+            }
+        } catch (_: Throwable) { false }
+    }
+    if (verified) {
+        Text("✓", color = androidx.compose.ui.graphics.Color(0xFF1877F2), style = MaterialTheme.typography.titleMedium)
     }
 }
