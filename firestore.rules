@@ -325,6 +325,32 @@ service cloud.firestore {
              ).data.participantIds;
     }
 
+    function canUpdateMessage(data) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let stableFields = incoming().senderId == data.senderId &&
+                         incoming().conversationId == data.conversationId &&
+                         incoming().participantIds == data.participantIds &&
+                         incoming().createdAt == data.createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time;
+      let senderEdit = request.auth.uid == data.senderId &&
+                       changed.hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
+                       (!('text' in incoming()) ||
+                         (incoming().text is string && incoming().text.size() <= 2000)) &&
+                       incoming().edited is bool &&
+                       incoming().deleted is bool;
+      let receiptUpdate = changed.hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
+                          incoming().deliveredToIds is list &&
+                          incoming().deliveredToIds.size() <= 50 &&
+                          incoming().deliveredToIds.hasOnly(data.participantIds) &&
+                          incoming().readByIds is list &&
+                          incoming().readByIds.size() <= 50 &&
+                          incoming().readByIds.hasOnly(data.participantIds);
+      return isSignedIn() && isValidId(data.conversationId) &&
+             canAccessMessage(data) && stableFields &&
+             (senderEdit || receiptUpdate);
+    }
+
     function isValidMessage(data) {
       // Keep message checks compact; the 50-slot validator expanded beyond Firestore's
       // 1,000-expression budget when create/update also checked conversation membership.
@@ -1019,38 +1045,8 @@ service cloud.firestore {
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
-      // Keep message-content edits and delivery/read receipts as separate allow
-      // expressions. Firestore can report an evaluation error from one side of a
-      // compound OR even when the other branch is the intended operation.
-      allow update: if isSignedIn() && isValidId(messageId) &&
-                       canAccessMessage(existing()) &&
-                       existing().senderId == request.auth.uid &&
-                       incoming().senderId == existing().senderId &&
-                       incoming().conversationId == existing().conversationId &&
-                       incoming().participantIds == existing().participantIds &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().updatedAt is timestamp &&
-                       incoming().updatedAt <= request.time &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
-                       (!('text' in incoming()) || (incoming().text is string && incoming().text.size() <= 2000)) &&
-                       incoming().edited is bool &&
-                       incoming().deleted is bool;
-
-      allow update: if isSignedIn() && isValidId(messageId) &&
-                       canAccessMessage(existing()) &&
-                       incoming().senderId == existing().senderId &&
-                       incoming().conversationId == existing().conversationId &&
-                       incoming().participantIds == existing().participantIds &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().updatedAt is timestamp &&
-                       incoming().updatedAt <= request.time &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
-                       incoming().deliveredToIds is list &&
-                       incoming().deliveredToIds.size() <= 50 &&
-                       incoming().deliveredToIds.hasOnly(existing().participantIds) &&
-                       incoming().readByIds is list &&
-                       incoming().readByIds.size() <= 50 &&
-                       incoming().readByIds.hasOnly(existing().participantIds);
+      // One shared update rule avoids duplicate expensive membership evaluation.
+      allow update: if isValidId(messageId) && canUpdateMessage(existing());
 
       allow delete: if isSignedIn() && isValidId(messageId) &&
                        canAccessMessage(existing()) && existing().senderId == request.auth.uid;
