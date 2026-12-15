@@ -21,7 +21,7 @@ state_anchor = "    var showNewGroupDialog by remember { mutableStateOf(false) }
 if "var showMessengerMenu by remember" not in s:
     replace_once(
         state_anchor,
-        state_anchor + "\\n    var showMessengerMenu by remember { mutableStateOf(false) }\\n    var showMessengerSettings by remember { mutableStateOf(false) }\\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
+        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
         "menu state"
     )
 
