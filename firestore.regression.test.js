@@ -169,6 +169,31 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: later,
     }));
 
+    // Sender may edit their own message content, but a recipient may only
+    // update delivery/read receipts and must not edit someone else's text.
+    const editedAt = new Date(Date.now() - 400);
+    await assertSucceeds(alice.collection("messages").doc("message_123").update({
+      text: "Hello, edited",
+      edited: true,
+      deleted: false,
+      updatedAt: editedAt,
+    }));
+    await assertSucceeds(bob.collection("messages").doc("message_123").update({
+      deliveredToIds: ["alice_123", "bob_456"],
+      readByIds: ["alice_123", "bob_456"],
+      updatedAt: new Date(Date.now() - 300),
+    }));
+    await assertFails(bob.collection("messages").doc("message_123").update({
+      text: "Unauthorized edit",
+      edited: true,
+      deleted: false,
+      updatedAt: new Date(Date.now() - 200),
+    }));
+    await assertFails(charlie.collection("messages").doc("message_123").update({
+      readByIds: ["alice_123", "bob_456", "charlie_789"],
+      updatedAt: new Date(Date.now() - 100),
+    }));
+
     // WebRTC signaling is limited to the two members of the existing conversation.
     const callId = "call_alice_bob_123";
     await assertSucceeds(alice.collection("calls").doc(callId).set({
