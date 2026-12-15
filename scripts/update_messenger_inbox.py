@@ -21,7 +21,8 @@ state_anchor = "    var showNewGroupDialog by remember { mutableStateOf(false) }
 if "var showMessengerMenu by remember" not in s:
     replace_once(
         state_anchor,
-        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }",
+        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }
+    var chatHeadsEnabled by remember { mutableStateOf(false) }",
         "menu state"
     )
 
@@ -76,11 +77,24 @@ replace_once(
 settings_dialog = '''    if (showMessengerSettings) {
         AlertDialog(
             onDismissRequest = { showMessengerSettings = false },
-            title = { Text("Messenger settings") },
-            text = { Text("Messenger-এর সেটিংস অপশনগুলো এই মেনু থেকেই সাজানো হবে। কোন কোন সেটিংস চান, সেগুলো পরের ধাপে যুক্ত করা যাবে।") },
-            confirmButton = {
-                TextButton(onClick = { showMessengerSettings = false }) { Text(stringResource(R.string.action_confirm)) }
-            }
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconButton(onClick = { showMessengerSettings = false }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                    Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("◉", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Avatar", fontSize = 18.sp, color = Color(0xFF161616)) }
+                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("●", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("App icon", fontSize = 18.sp, color = Color(0xFF161616)) }
+                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("♟", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Notifications & sounds", fontSize = 18.sp, color = Color(0xFF161616)) }
+                    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("●", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Chat heads", fontSize = 18.sp, color = Color(0xFF161616), modifier = Modifier.weight(1f)); androidx.compose.material3.Switch(checked = chatHeadsEnabled, onCheckedChange = { chatHeadsEnabled = it }) }
+                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("♿", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Accessibility", fontSize = 18.sp, color = Color(0xFF161616)) }
+                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("⌂", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Privacy & safety", fontSize = 18.sp, color = Color(0xFF161616)) }
+                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("文A", fontSize = 24.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Language identification", fontSize = 18.sp, color = Color(0xFF161616)) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMessengerSettings = false }) { Text("Close") } }
         )
     }
 
