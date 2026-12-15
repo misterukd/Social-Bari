@@ -316,14 +316,12 @@ service cloud.firestore {
     // A removed member is still denied because they are no longer in the live conversation.
     function canAccessMessage(data) {
       let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
-      // Do not eagerly evaluate get() before confirming the conversation exists.
+      // Keep membership checks compact to stay below the Rules expression budget.
       return isSignedIn() &&
              isValidId(data.conversationId) &&
              exists(conversationPath) &&
-             get(conversationPath).data.participantIds is list &&
-             request.auth.uid in get(conversationPath).data.participantIds &&
-             data.participantIds is list &&
-             request.auth.uid in data.participantIds;
+             get(conversationPath).data.participantIds.hasAny([request.auth.uid]) &&
+             data.participantIds.hasAny([request.auth.uid]);
     }
 
     function isValidMessage(data) {
