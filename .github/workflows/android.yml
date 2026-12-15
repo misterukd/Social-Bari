@@ -595,7 +595,7 @@ jobs:
           cp firestore.regression.test.js source/socialbari_work/firestore.regression.test.js
           cd source/socialbari_work
           npm install --no-save firebase-tools@13.29.2 firebase @firebase/rules-unit-testing
-          npx firebase emulators:exec --only firestore,storage --project demo-no-project "node --test firestore.regression.test.js"
+          npx firebase emulators:exec --only firestore,storage --project demo-no-project "node --test --test-reporter=tap firestore.regression.test.js"
 
       - name: Archive complete Android source for full theme audit
         run: |
