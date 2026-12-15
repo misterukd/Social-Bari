@@ -118,6 +118,26 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bob.collection("messages").doc("message_123").get());
     await assertFails(charlie.collection("messages").doc("message_123").get());
 
+    // Existing messages remain readable by current members when the participant
+    // snapshot has a different order; removed/non-members remain denied.
+    await assertSucceeds(alice.collection("messages").doc("legacy_order_message").set({
+      conversationId,
+      participantIds: ["bob_456", "alice_123"],
+      senderId: "bob_456",
+      senderName: "Bob Karim",
+      text: "Legacy participant ordering",
+      mediaType: "TEXT",
+      deliveredToIds: ["bob_456"],
+      readByIds: ["bob_456"],
+      edited: false,
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(alice.collection("messages").doc("legacy_order_message").get());
+    await assertSucceeds(bob.collection("messages").doc("legacy_order_message").get());
+    await assertFails(charlie.collection("messages").doc("legacy_order_message").get());
+
     // Image-message documents and the conversation summary update must also succeed.
     await assertSucceeds(alice.collection("messages").doc("image_message_123").set({
       conversationId,
