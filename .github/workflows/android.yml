@@ -552,8 +552,15 @@ jobs:
           grep -Fq 'fun VerifiedBadge(' "$APP/src/main/java/com/example/ui/components/VerifiedBadge.kt"
           python3 build_assets/integrate_admin.py "$PROJECT_DIR"
           python3 build_assets/integrate_verified_badges.py "$APP/src/main/java"
-          grep -Fq "VerifiedBadge(userId = userId)" "$APP/src/main/java/com/example/ui/components/SocialBariComponents.kt"
-          echo "Verified badges connected to shared avatars across profile, feed, comments and messenger."
+          grep -Fq "VerifiedBadge(userId = profile.userId)" "$APP/src/main/java/com/example/ui/profile/ProfileScreens.kt"
+          grep -Fq "VerifiedBadge(userId = post.authorId)" "$APP/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
+          grep -Fq "VerifiedBadge(userId = comment.authorId)" "$APP/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
+          grep -Fq "VerifiedBadge(userId = peerId)" "$APP/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          if grep -Fq "VerifiedBadge(userId = userId)" "$APP/src/main/java/com/example/ui/components/SocialBariComponents.kt"; then
+            echo "ERROR: badge must not be overlaid on avatars"
+            exit 1
+          fi
+          echo "Verified badges connected beside names in profile, posts, comments and Messenger; avatars remain badge-free."
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
           # Admin Control uses Firestore directly; no Cloud Functions dependency is needed on Firebase Spark.
 
