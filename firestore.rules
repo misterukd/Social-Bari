@@ -1024,12 +1024,7 @@ service cloud.firestore {
       // expressions. Firestore can report an evaluation error from one side of a
       // compound OR even when the other branch is the intended operation.
       allow update: if isSignedIn() && isValidId(messageId) &&
-                       resource.data.participantIds is list &&
-                       resource.data.participantIds.hasAny([request.auth.uid]) &&
-                       resource.data.conversationId is string &&
-                       exists(/databases/$(database)/documents/conversations/$(resource.data.conversationId)) &&
-                       get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data.participantIds is list &&
-                       get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data.participantIds.hasAny([request.auth.uid]) &&
+                       canAccessMessage(existing()) &&
                        existing().senderId == request.auth.uid &&
                        incoming().senderId == existing().senderId &&
                        incoming().conversationId == existing().conversationId &&
@@ -1043,12 +1038,7 @@ service cloud.firestore {
                        incoming().deleted is bool;
 
       allow update: if isSignedIn() && isValidId(messageId) &&
-                       resource.data.participantIds is list &&
-                       resource.data.participantIds.hasAny([request.auth.uid]) &&
-                       resource.data.conversationId is string &&
-                       exists(/databases/$(database)/documents/conversations/$(resource.data.conversationId)) &&
-                       get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data.participantIds is list &&
-                       get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data.participantIds.hasAny([request.auth.uid]) &&
+                       canAccessMessage(existing()) &&
                        incoming().senderId == existing().senderId &&
                        incoming().conversationId == existing().conversationId &&
                        incoming().participantIds == existing().participantIds &&
