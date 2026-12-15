@@ -326,37 +326,6 @@ service cloud.firestore {
              request.auth.uid in data.participantIds;
     }
 
-    function canUpdateMessage(data) {
-      return isSignedIn() &&
-             isValidId(data.conversationId) &&
-             canAccessMessage(data) &&
-             incoming().senderId == data.senderId &&
-             incoming().conversationId == data.conversationId &&
-             incoming().participantIds == data.participantIds &&
-             incoming().createdAt == data.createdAt &&
-             incoming().updatedAt is timestamp &&
-             incoming().updatedAt <= request.time &&
-             (
-               (
-                 request.auth.uid == data.senderId &&
-                 incoming().diff(data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
-                 (!('text' in incoming()) ||
-                   (incoming().text is string && incoming().text.size() <= 2000)) &&
-                 incoming().edited is bool &&
-                 incoming().deleted is bool
-               ) ||
-               (
-                 incoming().diff(data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
-                 incoming().deliveredToIds is list &&
-                 incoming().deliveredToIds.size() <= 50 &&
-                 incoming().deliveredToIds.hasOnly(data.participantIds) &&
-                 incoming().readByIds is list &&
-                 incoming().readByIds.size() <= 50 &&
-                 incoming().readByIds.hasOnly(data.participantIds)
-               )
-             );
-    }
-
     function isValidMessage(data) {
       // Keep message checks compact; the 50-slot validator expanded beyond Firestore's
       // 1,000-expression budget when create/update also checked conversation membership.
@@ -1051,8 +1020,37 @@ service cloud.firestore {
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
-      // One shared update rule avoids duplicate expensive membership evaluation.
-      allow update: if isValidId(messageId) && canUpdateMessage(existing());
+      // Keep message updates inline: avoid nested helper evaluation on the hot path.
+      // Access is limited to the immutable participant snapshot established at creation.
+      allow update: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       existing().participantIds is list &&
+                       request.auth.uid in existing().participantIds &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().conversationId == existing().conversationId &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       (
+                         (
+                           request.auth.uid == existing().senderId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
+                           incoming().edited is bool &&
+                           incoming().deleted is bool &&
+                           (!('text' in incoming()) ||
+                             (incoming().text is string && incoming().text.size() <= 2000))
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
+                           incoming().deliveredToIds is list &&
+                           incoming().deliveredToIds.size() <= 50 &&
+                           incoming().deliveredToIds.hasOnly(existing().participantIds) &&
+                           incoming().readByIds is list &&
+                           incoming().readByIds.size() <= 50 &&
+                           incoming().readByIds.hasOnly(existing().participantIds)
+                         )
+                       );
 
       allow delete: if isSignedIn() && isValidId(messageId) &&
                        canAccessMessage(existing()) && existing().senderId == request.auth.uid;
