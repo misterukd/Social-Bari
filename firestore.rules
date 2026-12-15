@@ -1277,8 +1277,9 @@ service cloud.firestore {
     match /subscriptions/{userId} {
       allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if isOwner() && isValidId(userId) &&
+      allow create, update: if isOwner() && isValidId(userId) &&
         (!('userId' in request.resource.data) || request.resource.data.userId == userId);
+      allow delete: if isOwner() && isValidId(userId);
     }
 
   }
