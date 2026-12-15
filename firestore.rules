@@ -303,8 +303,19 @@ service cloud.firestore {
              request.auth.uid in get(conversationPath).data.participantIds;
     }
 
+    // Read access is based on current conversation membership AND the message's
+    // participant snapshot. Do not require the two arrays to be identical: older
+    // messages can retain a previous participant order or group membership snapshot.
+    // A removed member is still denied because they are no longer in the live conversation.
     function canAccessMessage(data) {
-      return isSignedIn() && messageMatchesConversation(data);
+      let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             exists(conversationPath) &&
+             get(conversationPath).data.participantIds is list &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
+             data.participantIds is list &&
+             request.auth.uid in data.participantIds;
     }
 
     function isValidMessage(data) {
