@@ -414,6 +414,36 @@ jobs:
               print("\\n".join(s.splitlines()[:90]))
           PY
 
+      - name: Inspect shared profile and author UI for verified badge integration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+          targets = [
+              "ui/components/SocialBariComponents.kt",
+              "ui/profile/ProfileScreens.kt",
+              "ui/home/HomeScreen.kt",
+              "ui/messenger/MessengerScreens.kt",
+          ]
+          terms = ("fun UserAvatar", "UserAvatar(", "authorName", "senderName", "currentProfile.fullName")
+          for rel in targets:
+              path = root / rel
+              if not path.exists():
+                  print(f"=== MISSING {rel} ===")
+                  continue
+              lines = path.read_text().splitlines()
+              print(f"=== BADGE INSPECTION {rel} ===")
+              shown = set()
+              for i, line in enumerate(lines):
+                  if any(term in line for term in terms):
+                      lo, hi = max(0, i - 5), min(len(lines), i + 7)
+                      for n in range(lo, hi):
+                          if n not in shown:
+                              print(f"{n+1}: {lines[n]}")
+                              shown.add(n)
+                      print("---")
+          PY
+
       - name: Apply verified premium UI redesign
         run: python3 scripts/redesign_social_bari_ui.py source/socialbari_work/app/src/main/java/com/example
 
