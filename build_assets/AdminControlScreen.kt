@@ -12,6 +12,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.example.ui.components.VerifiedBadge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -110,7 +111,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text(user["fullName"]?.toString() ?: "Social-Bari user")
-                                        AdminVerifiedBadge(userId = id, db = db)
+                                        VerifiedBadge(userId = id, db = db)
                                     }
                                     Text("@${user["username"] ?: "unknown"} • $id", style = MaterialTheme.typography.bodySmall)
                                     Text("Profile: ${if (suspended) "SUSPENDED" else "ACTIVE"}")
@@ -159,6 +160,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                 val stamp = FieldValue.serverTimestamp()
                                 val batch = db.batch()
                                 batch.set(db.collection("admins").document(target), mapOf("userId" to target, "role" to staffRole, "active" to true, "createdBy" to uid, "createdAt" to stamp, "updatedAt" to stamp), SetOptions.merge())
+                                batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to staffRole, "role" to staffRole, "active" to true, "updatedAt" to stamp), SetOptions.merge())
                                 batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_ASSIGNED", target, staffRole))
                                 batch.commit().await()
                                 targetUid = ""; notice = "$staffRole assigned"; refresh()
@@ -172,6 +174,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                 check(target != OWNER_UID) { "Owner role cannot be removed." }
                                 val batch = db.batch()
                                 batch.delete(db.collection("admins").document(target))
+                                batch.delete(db.collection("verified_badges").document(target))
                                 batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_REMOVED", target))
                                 batch.commit().await()
                                 targetUid = ""; notice = "Staff role removed"; refresh()
@@ -194,6 +197,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                 val expires = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L))
                                 val batch = db.batch()
                                 batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to true, "plan" to "ADMIN_30_DAY", "expiresAt" to expires, "grantedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to true, "expiresAt" to expires, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
                                 batch.set(db.collection("admin_audit_logs").document(), audit("SUBSCRIPTION_GRANTED_30_DAYS", target))
                                 batch.commit().await()
                                 notice = "30-day subscription activated"; targetUid = ""
@@ -206,6 +210,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                 val target = targetUid
                                 val batch = db.batch()
                                 batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to false, "revokedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to false, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
                                 batch.set(db.collection("admin_audit_logs").document(), audit("SUBSCRIPTION_REVOKED", target))
                                 batch.commit().await()
                                 notice = "Subscription revoked"; targetUid = ""
@@ -257,27 +262,5 @@ private fun SparkStat(label: String, value: String) {
             Text(label, style = MaterialTheme.typography.labelLarge)
             Text(value, style = MaterialTheme.typography.headlineMedium)
         }
-    }
-}
-
-@Composable
-private fun AdminVerifiedBadge(userId: String, db: FirebaseFirestore) {
-    var verified by remember(userId) { mutableStateOf(false) }
-    LaunchedEffect(userId) {
-        verified = try {
-            if (userId == OWNER_UID) true else {
-                val staff = db.collection("admins").document(userId).get().await()
-                val staffVerified = staff.getBoolean("active") == true &&
-                    staff.getString("role") in listOf("ADMIN", "MODERATOR")
-                if (staffVerified) true else {
-                    val subscription = db.collection("subscriptions").document(userId).get().await()
-                    val expiresAt = subscription.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
-                    subscription.getBoolean("active") == true && expiresAt > System.currentTimeMillis()
-                }
-            }
-        } catch (_: Throwable) { false }
-    }
-    if (verified) {
-        Text("✓", color = androidx.compose.ui.graphics.Color(0xFF1877F2), style = MaterialTheme.typography.titleMedium)
     }
 }
