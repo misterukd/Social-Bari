@@ -27,7 +27,15 @@ photo_anchor = """    val videoPicker = rememberLauncherForActivityResult(Activi
         }
     }
 """
-camera = photo_anchor + """    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+camera = photo_anchor + """    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val conv = activeConv ?: return@rememberLauncherForActivityResult
+        if (uri != null) {
+            val isVideo = context.contentResolver.getType(uri)?.startsWith("video/") == true
+            viewModel.sendMediaMessage(conv, currentProfile, uri, isVideo = isVideo, replyTo = replyingTo)
+            replyingTo = null
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         val conv = activeConv
         if (bitmap != null && conv != null) {
             runCatching {
@@ -189,7 +197,7 @@ start_anchor = """            Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = {
-                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                 }) {"""
 start = s.find(start_anchor)
 if start < 0: raise SystemExit("Messenger composer start anchor missing")
@@ -205,7 +213,7 @@ composer = """            Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                IconButton(onClick = { showEmojiPicker = !showEmojiPicker }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { filePicker.launch("*/*") }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Rounded.Add, contentDescription = "More actions", tint = Color(0xFF1010A8), modifier = Modifier.size(32.dp))
                 }
                 IconButton(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.size(44.dp)) {
