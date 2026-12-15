@@ -592,7 +592,13 @@ jobs:
       - name: Add Messenger contact profile dialog
         run: python3 scripts/add_contact_profile_dialog.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
-      - name: Integrate functional Stories into Messenger\n        run: python3 scripts/integrate_messenger_stories.py source/socialbari_work\n\n      - name: Run production Firestore and Storage security regression tests
+      - name: Integrate functional Stories into Messenger
+        run: python3 scripts/integrate_messenger_stories.py source/socialbari_work
+
+      - name: Apply approved Messenger conversation UI
+        run: python3 scripts/apply_messenger_chat_ui.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+
+      - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
           cp firestore.rules source/socialbari_work/firestore.rules
