@@ -598,6 +598,35 @@ jobs:
       - name: Apply approved Messenger conversation UI
         run: python3 scripts/apply_messenger_chat_ui.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
+      - name: Resize Messenger composer icons and widen message field
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt")
+          s = p.read_text()
+          start = s.index('            Row(\n                modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 4.dp, vertical = 8.dp)')
+          end = s.index('\n            }\n        }\n    }', start) + len('\n            }')
+          block = s[start:end]
+          replacements = {
+              'modifier = Modifier.size(44.dp)': 'modifier = Modifier.size(36.dp)',
+              'modifier = Modifier.size(48.dp)': 'modifier = Modifier.size(36.dp)',
+              'modifier = Modifier.size(32.dp)': 'modifier = Modifier.size(22.dp)',
+              'modifier = Modifier.size(30.dp)': 'modifier = Modifier.size(22.dp)',
+              'modifier = Modifier.size(28.dp)': 'modifier = Modifier.size(21.dp)',
+          }
+          for old, new in replacements.items():
+              block = block.replace(old, new)
+          if 'modifier = Modifier.size(36.dp)' not in block or 'modifier = Modifier.size(22.dp)' not in block:
+              raise SystemExit("Messenger composer icon sizing patch did not apply")
+          if 'modifier = Modifier.weight(1f)' not in block:
+              raise SystemExit("Message input weight anchor missing")
+          if 'OutlinedTextField(' not in block or 'maxLines = 3' not in block:
+              raise SystemExit("Message input field anchor missing")
+          s = s[:start] + block + s[end:]
+          p.write_text(s)
+          print("Messenger composer updated: compact icons; message input receives remaining row width.")
+          PY
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
