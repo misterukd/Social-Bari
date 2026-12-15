@@ -1020,12 +1020,12 @@ service cloud.firestore {
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
-      // Keep the two update grants minimal. Unlisted fields are immutable because
-      // affectedKeys() only permits the specific fields shown in each branch.
+      // Check the changed-field allowlist first so the unrelated grant exits
+      // before reading fields that are not part of that update operation.
       allow update: if request.auth != null &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
                        isValidId(messageId) &&
                        resource.data.senderId == request.auth.uid &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt']) &&
                        request.resource.data.edited is bool &&
                        request.resource.data.deleted is bool &&
                        request.resource.data.updatedAt is timestamp &&
@@ -1034,10 +1034,10 @@ service cloud.firestore {
                          (request.resource.data.text is string && request.resource.data.text.size() <= 2000));
 
       allow update: if request.auth != null &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
                        isValidId(messageId) &&
                        resource.data.participantIds is list &&
                        request.auth.uid in resource.data.participantIds &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt']) &&
                        request.resource.data.deliveredToIds is list &&
                        request.resource.data.deliveredToIds.size() <= 50 &&
                        request.resource.data.deliveredToIds.hasOnly(resource.data.participantIds) &&
