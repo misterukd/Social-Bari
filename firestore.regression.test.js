@@ -99,7 +99,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     // Direct Messenger chat creation and message send use the exact app document shape.
     const conversationId = "direct_alice_123_bob_456";
     await assertSucceeds(alice.collection("conversations").doc(conversationId).get());
-    await assertSucceeds(alice.collection("conversations").doc(conversationId).set({
+    await labeled("DIRECT_CONVERSATION_CREATE", () => assertSucceeds(alice.collection("conversations").doc(conversationId).set({
       type: "DIRECT",
       participantIds: ["alice_123", "bob_456"],
       adminIds: ["alice_123", "bob_456"],
@@ -107,8 +107,8 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       unreadUserIds: [],
       createdAt: now,
       updatedAt: now,
-    }));
-    await assertSucceeds(alice.collection("messages").doc("message_123").set({
+    })));
+    await labeled("TEXT_MESSAGE_CREATE", () => assertSucceeds(alice.collection("messages").doc("message_123").set({
       conversationId,
       participantIds: ["alice_123", "bob_456"],
       senderId: "alice_123",
@@ -121,13 +121,13 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       deleted: false,
       createdAt: now,
       updatedAt: now,
-    }));
+    })));
     await assertSucceeds(bob.collection("messages").doc("message_123").get());
     await assertFails(charlie.collection("messages").doc("message_123").get());
 
     // Existing messages remain readable by current members when the participant
     // snapshot has a different order; removed/non-members remain denied.
-    await assertSucceeds(alice.collection("messages").doc("legacy_order_message").set({
+    await labeled("LEGACY_ORDER_MESSAGE_CREATE", () => assertSucceeds(alice.collection("messages").doc("legacy_order_message").set({
       conversationId,
       participantIds: ["bob_456", "alice_123"],
       senderId: "bob_456",
@@ -140,13 +140,13 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       deleted: false,
       createdAt: now,
       updatedAt: now,
-    }));
+    })));
     await assertSucceeds(alice.collection("messages").doc("legacy_order_message").get());
     await assertSucceeds(bob.collection("messages").doc("legacy_order_message").get());
     await assertFails(charlie.collection("messages").doc("legacy_order_message").get());
 
     // Image-message documents and the conversation summary update must also succeed.
-    await assertSucceeds(alice.collection("messages").doc("image_message_123").set({
+    await labeled("IMAGE_MESSAGE_CREATE", () => assertSucceeds(alice.collection("messages").doc("image_message_123").set({
       conversationId,
       participantIds: ["alice_123", "bob_456"],
       senderId: "alice_123",
@@ -159,16 +159,16 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       deleted: false,
       createdAt: now,
       updatedAt: now,
-    }));
+    })));
     const later = new Date(Date.now() - 500);
-    await assertSucceeds(alice.collection("conversations").doc(conversationId).update({
+    await labeled("CONVERSATION_SUMMARY_UPDATE", () => assertSucceeds(alice.collection("conversations").doc(conversationId).update({
       lastMessageText: "Sent a photo",
       lastMessageSenderId: "alice_123",
       lastMessageAt: later,
       typingUserIds: [],
       unreadUserIds: ["bob_456"],
       updatedAt: later,
-    }));
+    })));
     console.log("MESSENGER_UPDATE_1_ALICE_RECEIPT");
     await labeled("ALICE_RECEIPT_UPDATE", () => assertSucceeds(alice.collection("messages").doc("message_123").update({ readByIds: ["alice_123", "bob_456"], updatedAt: later })));
 
