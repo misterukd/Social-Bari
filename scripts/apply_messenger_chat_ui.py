@@ -197,7 +197,7 @@ start_anchor = """            Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = {
-                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }) {"""
 start = s.find(start_anchor)
 if start < 0: raise SystemExit("Messenger composer start anchor missing")
@@ -219,7 +219,7 @@ composer = """            Row(
                 IconButton(onClick = { cameraLauncher.launch(null) }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = Color(0xFF1010A8), modifier = Modifier.size(30.dp))
                 }
-                IconButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = Color(0xFF1010A8), modifier = Modifier.size(30.dp))
                 }
                 IconButton(onClick = {
