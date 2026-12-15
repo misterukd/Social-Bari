@@ -1026,8 +1026,8 @@ service cloud.firestore {
                        incoming().conversationId == existing().conversationId &&
                        incoming().createdAt == existing().createdAt && (
                          (existing().senderId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt'])) ||
-                         incoming().diff(existing()).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt'])
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'deleted', 'updatedAt'])) ||
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredToIds', 'readByIds', 'updatedAt'])
                        );
 
       allow delete: if isSignedIn() && isValidId(messageId) &&
