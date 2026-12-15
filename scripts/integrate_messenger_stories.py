@@ -16,7 +16,7 @@ def once(old, new, source, label):
 
 # Imports
 s = once("import com.example.data.model.UserProfile\n",
-         "import com.example.data.model.UserProfile\nimport com.example.data.model.StoryItem\nimport com.example.data.model.StoriesUiData\n",
+         "import com.example.data.model.UserProfile\nimport com.example.data.model.StoryItem\nimport com.example.ui.stories.StoriesUiData\n",
          s, "story model imports")
 s = once("import com.example.ui.components.SocialBariBrandMark\n",
          "import com.example.ui.components.SocialBariBrandMark\nimport com.example.ui.stories.CreateStoryDialog\nimport com.example.ui.stories.LiveStoriesStrip\nimport com.example.ui.stories.StoriesAndAlertsViewModel\nimport com.example.ui.stories.StoryViewerDialog\n",
