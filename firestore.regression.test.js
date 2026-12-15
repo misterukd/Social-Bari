@@ -164,6 +164,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       unreadUserIds: ["bob_456"],
       updatedAt: later,
     }));
+    console.log("MESSENGER_UPDATE_1_ALICE_RECEIPT");
     await assertSucceeds(alice.collection("messages").doc("message_123").update({
       readByIds: ["alice_123", "bob_456"],
       updatedAt: later,
@@ -172,23 +173,27 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     // Sender may edit their own message content, but a recipient may only
     // update delivery/read receipts and must not edit someone else's text.
     const editedAt = new Date(Date.now() - 400);
+    console.log("MESSENGER_UPDATE_2_ALICE_EDIT");
     await assertSucceeds(alice.collection("messages").doc("message_123").update({
       text: "Hello, edited",
       edited: true,
       deleted: false,
       updatedAt: editedAt,
     }));
+    console.log("MESSENGER_UPDATE_3_BOB_RECEIPT");
     await assertSucceeds(bob.collection("messages").doc("message_123").update({
       deliveredToIds: ["alice_123", "bob_456"],
       readByIds: ["alice_123", "bob_456"],
       updatedAt: new Date(Date.now() - 300),
     }));
+    console.log("MESSENGER_UPDATE_4_BOB_UNAUTHORIZED_EDIT");
     await assertFails(bob.collection("messages").doc("message_123").update({
       text: "Unauthorized edit",
       edited: true,
       deleted: false,
       updatedAt: new Date(Date.now() - 200),
     }));
+    console.log("MESSENGER_UPDATE_5_CHARLIE_DENIED");
     await assertFails(charlie.collection("messages").doc("message_123").update({
       readByIds: ["alice_123", "bob_456", "charlie_789"],
       updatedAt: new Date(Date.now() - 100),
