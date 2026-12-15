@@ -6,6 +6,7 @@ const {
 const { test } = require("node:test");
 const fs = require("node:fs");
 const { ref, uploadBytes } = require("firebase/storage");
+const { serverTimestamp } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-no-project";
 const FIRESTORE_HOST = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":")[0];
@@ -33,6 +34,32 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const bob = env.authenticatedContext("bob_456").firestore();
     const charlie = env.authenticatedContext("charlie_789").firestore();
     const now = new Date(Date.now() - 1000);
+    const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
+
+    // Badge metadata is public to signed-in readers, but can only be changed by the Owner.
+    await owner.collection("verified_badges").doc("bob_456").set({
+      userId: "bob_456",
+      badgeType: "SUBSCRIBER",
+      active: true,
+      expiresAt: new Date(Date.now() + 86400000),
+      updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(alice.collection("verified_badges").doc("bob_456").get());
+    await assertFails(alice.collection("verified_badges").doc("bob_456").set({
+      userId: "bob_456",
+      badgeType: "ADMIN",
+      role: "ADMIN",
+      active: true,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(alice.collection("verified_badges").get());
+    await assertFails(alice.collection("verified_badges").doc("charlie_789").set({
+      userId: "charlie_789",
+      badgeType: "SUBSCRIBER",
+      active: true,
+      updatedAt: serverTimestamp(),
+      privateEmail: "not-public@example.invalid",
+    }));
 
     // Friend-request UI checks the outgoing, reverse, and friendship IDs before creating.
     await assertSucceeds(alice.collection("friendships").doc("alice_123_bob_456").get());
