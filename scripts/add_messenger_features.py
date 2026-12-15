@@ -71,14 +71,13 @@ elif _new_state not in _vm:
 _viewmodel.write_text(_vm)
 
 _repo = _repository.read_text()
-_old_group = '''                    }.groupBy({ it.first }, { it.second })
-                        .mapValues { (_, list) -> list.lastOrNull() ?: "LIKE" }'''
-_new_group = '''                    }.groupBy({ it.first }, { it.second })'''
-if _old_group in _repo:
-    _repo = _repo.replace(_old_group, _new_group, 1)
+_old_collapse = '.mapValues { (_, list) -> list.lastOrNull() ?: "LIKE" }'
+if _old_collapse in _repo:
+    _repo = _repo.replace(_old_collapse, "", 1)
 elif '}.groupBy({ it.first }, { it.second })' not in _repo:
     raise SystemExit("Messenger reaction aggregation anchor not found")
 _repository.write_text(_repo)
+
 
 _old_ui = 'val reaction = reactionsMap[msg.id]?.let { ReactionType.fromRaw(it) }'
 _new_ui = '''val reactionSummary = reactionsMap[msg.id].orEmpty()
