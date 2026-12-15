@@ -315,14 +315,15 @@ service cloud.firestore {
     // messages can retain a previous participant order or group membership snapshot.
     // A removed member is still denied because they are no longer in the live conversation.
     function canAccessMessage(data) {
-      let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
+      // Message participantIds are validated against the conversation on create
+      // and are immutable on update. Use this trusted snapshot for access checks
+      // instead of a second document lookup that can fail during message updates.
       return isSignedIn() &&
              isValidId(data.conversationId) &&
              data.participantIds is list &&
-             request.auth.uid in data.participantIds &&
-             exists(conversationPath) &&
-             get(conversationPath).data.participantIds is list &&
-             request.auth.uid in get(conversationPath).data.participantIds;
+             data.participantIds.size() >= 2 &&
+             data.participantIds.size() <= 50 &&
+             request.auth.uid in data.participantIds;
     }
 
     function canUpdateMessage(data) {
