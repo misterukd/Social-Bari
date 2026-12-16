@@ -36,6 +36,15 @@ service cloud.firestore {
       );
     }
 
+    // Subscription payments may be reviewed by Owner or an active ADMIN only.
+    function isSubscriptionAdmin() {
+      return isOwner() ||
+        (isSignedIn() &&
+         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'ADMIN');
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -564,7 +573,7 @@ service cloud.firestore {
     // Owner-only, append-only audit trail for the Spark Admin Panel.
     match /admin_audit_logs/{logId} {
       allow get, list: if isOwner();
-      allow create: if isOwner() && isValidId(logId) &&
+      allow create: if isAdmin() && isValidId(logId) &&
         incoming().actorUid == request.auth.uid &&
         incoming().action is string && incoming().action.size() <= 80 &&
         incoming().targetUid is string && incoming().targetUid.size() <= 128 &&
@@ -1323,6 +1332,71 @@ service cloud.firestore {
                        );
 
       allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
+    }
+
+    // bKash/Nagad manual subscription payment requests.
+    match /subscription_payment_requests/{requestId} {
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().paymentMethod in ['BKASH', 'NAGAD'] &&
+        incoming().amount is int && incoming().amount > 0 && incoming().amount <= 100000 &&
+        incoming().senderNumber is string && incoming().senderNumber.matches('^01[3-9][0-9]{8}    // only the fixed Owner may grant or revoke it from Admin Control.
+    match /subscriptions/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isSubscriptionAdmin() && isValidId(userId) &&
+        incoming().userId == userId && incoming().active is bool &&
+        incoming().updatedAt == request.time &&
+        incoming().keys().hasOnly(['userId', 'active', 'plan', 'expiresAt', 'grantedBy', 'revokedBy', 'updatedAt']) &&
+        ((incoming().active == true && incoming().plan is string && incoming().plan.size() <= 40 &&
+          incoming().expiresAt is timestamp && incoming().expiresAt > request.time &&
+          incoming().grantedBy == request.auth.uid) ||
+         (incoming().active == false && incoming().revokedBy == request.auth.uid));
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+    // Minimal public badge metadata; never expose subscription grantor or billing details.
+    // Clients may read a single user's badge, but only the Owner may change it.
+    match /verified_badges/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+      allow create, update: if isValidId(userId) &&
+        request.resource.data.keys().hasOnly(['userId', 'badgeType', 'role', 'active', 'expiresAt', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.badgeType in ['ADMIN', 'MODERATOR', 'SUBSCRIBER'] &&
+        request.resource.data.active is bool &&
+        request.resource.data.updatedAt is timestamp &&
+        (!('role' in request.resource.data) || request.resource.data.role in ['ADMIN', 'MODERATOR']) &&
+        (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt is timestamp) &&
+        (isOwner() ||
+          (isSubscriptionAdmin() && request.resource.data.badgeType == 'SUBSCRIBER' &&
+           (resource == null || resource.data.badgeType == 'SUBSCRIBER')));
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+  }
+}
+) &&
+        incoming().transactionId is string && incoming().transactionId.size() >= 6 &&
+        incoming().transactionId.size() <= 40 &&
+        incoming().status == 'PENDING' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        incoming().keys().hasAll(['userId', 'paymentMethod', 'amount', 'senderNumber', 'transactionId', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'paymentMethod', 'amount', 'senderNumber', 'transactionId', 'status', 'createdAt', 'updatedAt']);
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isSubscriptionAdmin());
+      allow list: if isSubscriptionAdmin();
+      allow update: if isSubscriptionAdmin() && existing().status == 'PENDING' &&
+        incoming().userId == existing().userId &&
+        incoming().paymentMethod == existing().paymentMethod &&
+        incoming().amount == existing().amount &&
+        incoming().senderNumber == existing().senderNumber &&
+        incoming().transactionId == existing().transactionId &&
+        incoming().status in ['APPROVED', 'REJECTED'] &&
+        incoming().reviewedBy == request.auth.uid &&
+        incoming().reviewedAt == request.time && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt', 'adminNote']) &&
+        (!('adminNote' in incoming()) || (incoming().adminNote is string && incoming().adminNote.size() <= 300));
+      allow delete: if false;
     }
 
     // Verified subscriptions: users may read only their own entitlement;

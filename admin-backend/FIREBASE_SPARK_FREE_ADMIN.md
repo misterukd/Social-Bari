@@ -76,3 +76,14 @@ Admin Control writes this public metadata together with the private `subscriptio
 ## Safe deployment
 
 Review the merged rules in Firebase Console before publishing. Do not paste this patch as a replacement ruleset. Existing Messenger rules must remain intact.
+
+
+## Manual bKash/Nagad subscription payment review
+
+The Android Admin Control screen reads pending requests from `subscription_payment_requests`.
+
+Required request fields: `userId`, `paymentMethod` (BKASH/NAGAD), integer `amount` (BDT), `senderNumber`, `transactionId` (6–40 chars), `status` (PENDING), `createdAt`, and `updatedAt` (server timestamps).
+
+Only the Owner or an active ADMIN can list and review requests. A request can move only once from PENDING to APPROVED or REJECTED. Approval atomically grants a 30-day subscription, activates the SUBSCRIBER badge, and appends an audit record. MODERATOR cannot approve payments. Publish the incremental root `firestore.rules` changes before enabling this UI; do not deploy Cloud Functions on Firebase Spark.
+
+This is manual transaction review, not automatic bKash/Nagad gateway verification. The Admin must independently verify the transaction in the relevant bKash/Nagad account before approving.

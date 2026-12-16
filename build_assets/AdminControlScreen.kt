@@ -35,6 +35,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
     var reports by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var staff by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var subscriptions by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var paymentRequests by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var logs by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var targetUid by remember { mutableStateOf("") }
     var staffRole by remember { mutableStateOf("MODERATOR") }
@@ -51,11 +52,18 @@ fun AdminControlScreen(onBack: () -> Unit) {
             problem = null
             try {
                 check(uid.isNotBlank()) { "Please sign in first." }
-                role = if (owner) "OWNER" else {
+                val activeRole = if (owner) "OWNER" else {
                     val grant = db.collection("admins").document(uid).get().await()
                     if (grant.getBoolean("active") == true) grant.getString("role") ?: "NONE" else "NONE"
                 }
-                check(role != "NONE") { "Admin permission is not assigned to this account." }
+                role = activeRole
+                check(activeRole != "NONE") { "Admin permission is not assigned to this account." }
+                paymentRequests = if (activeRole == "OWNER" || activeRole == "ADMIN") {
+                    db.collection("subscription_payment_requests").whereEqualTo("status", "PENDING")
+                        .limit(100).get().await().documents.map { d ->
+                            d.data.orEmpty().toMutableMap().apply { put("id", d.id) }
+                        }
+                } else emptyList()
                 users = db.collection("users").limit(100).get().await().documents.map { d ->
                     d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
                 }
@@ -119,6 +127,58 @@ fun AdminControlScreen(onBack: () -> Unit) {
         }
     }
 
+    fun reviewPayment(payment: Map<String, Any?>, approve: Boolean) {
+        val requestId = payment["id"]?.toString().orEmpty()
+        val target = payment["userId"]?.toString().orEmpty()
+        if (requestId.isBlank() || target.isBlank()) {
+            problem = "Payment request is missing its ID or user ID."
+            return
+        }
+        scope.launch {
+            busy = true
+            problem = null
+            try {
+                check(role == "OWNER" || role == "ADMIN") { "Only Owner/Admin can review payments." }
+                check(target != OWNER_UID) { "Owner accounts do not need a subscriber payment." }
+                db.runTransaction { transaction ->
+                    val requestRef = db.collection("subscription_payment_requests").document(requestId)
+                    val current = transaction.get(requestRef)
+                    check(current.exists() && current.getString("status") == "PENDING") {
+                        "This payment request has already been reviewed."
+                    }
+                    val now = FieldValue.serverTimestamp()
+                    val updates = mutableMapOf<String, Any>(
+                        "status" to if (approve) "APPROVED" else "REJECTED",
+                        "reviewedBy" to uid, "reviewedAt" to now, "updatedAt" to now
+                    )
+                    if (!approve) updates["adminNote"] = "Payment could not be verified."
+                    transaction.update(requestRef, updates)
+                    if (approve) {
+                        val expiresAt = com.google.firebase.Timestamp(
+                            java.util.Date(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L)
+                        )
+                        transaction.set(db.collection("subscriptions").document(target),
+                            mapOf("userId" to target, "active" to true, "plan" to "SUBSCRIPTION_30_DAY",
+                                "expiresAt" to expiresAt, "grantedBy" to uid,
+                                "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                        transaction.set(db.collection("verified_badges").document(target),
+                            mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to true,
+                                "expiresAt" to expiresAt, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                    }
+                    transaction.set(db.collection("admin_audit_logs").document(),
+                        audit(if (approve) "SUBSCRIPTION_PAYMENT_APPROVED" else "SUBSCRIPTION_PAYMENT_REJECTED", target, requestId))
+                    true
+                }.await()
+                notice = if (approve) "Payment approved; 30-day subscription and badge activated." else "Payment rejected."
+                refresh()
+            } catch (t: Throwable) {
+                problem = t.message ?: "Unable to review payment."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     LaunchedEffect(uid) { refresh() }
 
     Scaffold(topBar = {
@@ -136,7 +196,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             if (role != "NONE" && role != "CHECKING") {
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
-                    listOf("Overview", "Users", "Reports", "Staff", "Subscriptions", "Audit").forEachIndexed { i, title ->
+                    listOf("Overview", "Users", "Reports", "Staff", "Payment Review", "Subscriptions", "Audit").forEachIndexed { i, title ->
                         Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title, maxLines = 1) })
                     }
                 }
@@ -228,7 +288,37 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         } }) { Text("Remove role") }
                         staff.forEach { Text("${it["role"] ?: "STAFF"} • ${it["uid"]}") }
                     } else Text("Only the Owner can manage staff.")
-                    4 -> if (owner) {
+                    4 -> if (owner || role == "ADMIN") {
+                        Text("Subscription Payment Review", style = MaterialTheme.typography.titleMedium)
+                        Text("Only PENDING requests are shown. Approval activates a 30-day subscription and subscriber badge; rejection does not grant access.", style = MaterialTheme.typography.bodySmall)
+                        if (paymentRequests.isEmpty()) {
+                            Text("No pending bKash/Nagad payment requests.", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(paymentRequests, key = { it["id"].toString() }) { payment ->
+                                    val requestId = payment["id"]?.toString().orEmpty()
+                                    val method = payment["paymentMethod"]?.toString()?.uppercase() ?: "UNKNOWN"
+                                    val submitted = payment["createdAt"] as? com.google.firebase.Timestamp
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(if (method == "BKASH") "bKash payment" else if (method == "NAGAD") "Nagad payment" else "$method payment", style = MaterialTheme.typography.titleSmall)
+                                            Text("User UID: ${payment["userId"] ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
+                                            Text("Amount: ৳${payment["amount"] ?: "—"}")
+                                            Text("Sender: ${payment["senderNumber"] ?: "—"}")
+                                            Text("Transaction ID: ${payment["transactionId"] ?: "—"}")
+                                            Text("Submitted: ${submitted?.toDate()?.toString() ?: "Time unavailable"}", style = MaterialTheme.typography.bodySmall)
+                                            Text("Status: PENDING", color = MaterialTheme.colorScheme.tertiary)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(enabled = !busy && requestId.isNotBlank(), onClick = { reviewPayment(payment, true) }) { Text("Approve") }
+                                                OutlinedButton(enabled = !busy && requestId.isNotBlank(), onClick = { reviewPayment(payment, false) }) { Text("Reject") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else Text("Only the Owner or an active Admin can review subscription payments.")
+                    5 -> if (owner) {
                         Text("Subscription control • Owner only", style = MaterialTheme.typography.titleMedium)
                         Text("Active and expired subscription records (up to 100). Manual 30-day activation grants the subscriber blue badge; this is not automatic Play Store billing.", style = MaterialTheme.typography.bodySmall)
                         if (subscriptions.isEmpty()) {
@@ -277,7 +367,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
                             finally { busy = false }
                         } }) { Text("Revoke subscription") }
                     } else Text("Only the Owner can manage subscriptions.")
-                    else -> if (owner) LazyColumn {
+                    6 -> if (owner) LazyColumn {
                         items(logs, key = { it["id"].toString() }) { item ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp)) {
