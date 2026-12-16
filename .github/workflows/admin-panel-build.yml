@@ -7,6 +7,7 @@ on:
       - "Social-Bari-Premium-Completee.zip"
       - "google-services.json"
       - "build_assets/AdminControlScreen.kt"
+      - "build_assets/VerifiedBadge.kt"
       - "build_assets/integrate_admin.py"
       - ".github/workflows/admin-panel-build.yml"
   push:
@@ -62,13 +63,15 @@ jobs:
         run: |
           PROJECT_DIR="source/socialbari_work"
           APP="$PROJECT_DIR/app"
-          mkdir -p "$APP/src/main/java/com/example/ui/admin"
+          mkdir -p "$APP/src/main/java/com/example/ui/admin" "$APP/src/main/java/com/example/ui/components"
           cp build_assets/AdminControlScreen.kt "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
+          cp build_assets/VerifiedBadge.kt "$APP/src/main/java/com/example/ui/components/VerifiedBadge.kt"
           python3 build_assets/integrate_admin.py "$PROJECT_DIR"
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
           grep -Fq 'FirebaseFirestore.getInstance()' "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
           ! grep -Fq 'FirebaseFunctions' "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
           test -s "$APP/src/main/java/com/example/ui/admin/AdminControlScreen.kt"
+          test -s "$APP/src/main/java/com/example/ui/components/VerifiedBadge.kt"
 
       - name: Restore permanent Debug Keystore
         env:
