@@ -578,6 +578,9 @@ jobs:
           grep -Fq 'composable(SocialBariRoutes.ADMIN_CONTROL)' "$APP/src/main/java/com/example/MainActivity.kt"
           # Admin Control uses Firestore directly; no Cloud Functions dependency is needed on Firebase Spark.
 
+      - name: Integrate subscription and monetization screens
+        run: python3 scripts/integrate_revenue.py source/socialbari_work
+
       - name: Integrate native WebRTC audio and video calling
         run: |
           python3 scripts/integrate_webrtc_calls.py source/socialbari_work
