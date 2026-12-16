@@ -39,11 +39,7 @@ fun AdminRevenueScreen(onBack: () -> Unit) {
             loading = true; error = null
             try {
                 allowed = uid == REVENUE_OWNER_UID
-                if (!allowed) {
-                    val grant = db.collection("admins").document(uid).get().await()
-                    allowed = grant.getBoolean("active") == true && grant.getString("role") == "ADMIN"
-                }
-                check(allowed) { "Only the Owner or an active Admin can access this dashboard." }
+                check(allowed) { "Only the Owner can access this dashboard." }
                 val settings = db.collection("monetization_settings").document("public").get().await()
                 price = (settings.getLong("subscriptionPrice") ?: 100L).toString()
                 days = (settings.getLong("durationDays") ?: 30L).toString()
@@ -139,7 +135,7 @@ fun AdminRevenueScreen(onBack: () -> Unit) {
                     OutlinedTextField(nagad, { nagad = it.filter { c -> c.isDigit() || c == '+' }.take(16) }, Modifier.fillMaxWidth(), label = { Text("Nagad merchant/personal number") })
                     Button(
                         enabled = !loading && (price.toLongOrNull() ?: 0L) in 1..100000 &&
-                            (days.toLongOrNull() ?: 0L) in 1..365,
+                            (days.toLongOrNull() ?: 0L) in listOf(30L, 90L, 365L),
                         onClick = {
                             scope.launch {
                                 loading = true
