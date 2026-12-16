@@ -72,6 +72,47 @@ fun AdminControlScreen(onBack: () -> Unit) {
                     subscriptions = db.collection("subscriptions").limit(100).get().await().documents.map { d ->
                         d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
                     }
+
+                    // Reconcile private subscription entitlements with the minimal public
+                    // badge metadata read by profile, feed, comments and Messenger.
+                    // This repairs older/purchase-created subscription records that predate
+                    // verified_badges without exposing private billing fields to other users.
+                    val badgeBatch = db.batch()
+                    var badgeWrites = 0
+                    val now = System.currentTimeMillis()
+                    for (sub in subscriptions) {
+                        val target = sub["uid"]?.toString().orEmpty()
+                        if (target.isBlank() || target == OWNER_UID || !target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) continue
+                        val existingBadge = db.collection("verified_badges").document(target).get().await()
+                        val existingType = existingBadge.getString("badgeType")
+                        // Never replace an Owner-managed staff badge with a subscriber badge.
+                        if (existingType == "ADMIN" || existingType == "MODERATOR") continue
+                        val active = sub["active"] == true
+                        val expires = sub["expiresAt"] as? com.google.firebase.Timestamp
+                        val entitled = active && expires != null && expires.toDate().time > now
+                        if (entitled) {
+                            badgeBatch.set(
+                                db.collection("verified_badges").document(target),
+                                mapOf(
+                                    "userId" to target,
+                                    "badgeType" to "SUBSCRIBER",
+                                    "active" to true,
+                                    "expiresAt" to expires!!,
+                                    "updatedAt" to FieldValue.serverTimestamp()
+                                ),
+                                SetOptions.merge()
+                            )
+                            badgeWrites++
+                        } else if (existingType == "SUBSCRIBER" && existingBadge.getBoolean("active") == true) {
+                            badgeBatch.set(
+                                db.collection("verified_badges").document(target),
+                                mapOf("active" to false, "updatedAt" to FieldValue.serverTimestamp()),
+                                SetOptions.merge()
+                            )
+                            badgeWrites++
+                        }
+                    }
+                    if (badgeWrites > 0) badgeBatch.commit().await()
                 }
             } catch (t: Throwable) { problem = t.message ?: "Unable to load Admin Control." }
             finally { busy = false }
