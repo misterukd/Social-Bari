@@ -41,6 +41,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
 
+    console.log("RULE_TEST_STAGE: badges");
     // Badge metadata is public to signed-in readers, but can only be changed by the Owner.
     await owner.collection("verified_badges").doc("bob_456").set({
       userId: "bob_456",
@@ -68,6 +69,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       privateEmail: "not-public@example.invalid",
     }));
 
+    console.log("RULE_TEST_STAGE: friend_requests");
     // Friend-request UI checks the outgoing, reverse, and friendship IDs before creating.
     await assertSucceeds(alice.collection("friendships").doc("alice_123_bob_456").get());
     await assertSucceeds(alice.collection("friend_requests").doc("alice_123_bob_456").get());
@@ -86,6 +88,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     }));
     await assertFails(charlie.collection("friend_requests").doc("alice_123_bob_456").get());
 
+    console.log("RULE_TEST_STAGE: follows");
     // Follow UI checks a deterministic absent ID before creating the follow.
     await assertSucceeds(alice.collection("follows").doc("alice_123_bob_456").get());
     await assertSucceeds(alice.collection("follows").doc("alice_123_bob_456").set({
@@ -96,6 +99,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       createdAt: now,
     }));
 
+    console.log("RULE_TEST_STAGE: messenger_start");
     // Direct Messenger chat creation and message send use the exact app document shape.
     const conversationId = "direct_alice_123_bob_456";
     await assertSucceeds(alice.collection("conversations").doc(conversationId).get());
@@ -125,6 +129,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bob.collection("messages").doc("message_123").get());
     await assertFails(charlie.collection("messages").doc("message_123").get());
 
+    console.log("RULE_TEST_STAGE: messenger_first_message_created");
     // Existing messages remain readable by current members when the participant
     // snapshot has a different order; removed/non-members remain denied.
     await labeled("LEGACY_ORDER_MESSAGE_CREATE", () => assertSucceeds(bob.collection("messages").doc("legacy_order_message").set({
@@ -145,6 +150,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bob.collection("messages").doc("legacy_order_message").get());
     await assertFails(charlie.collection("messages").doc("legacy_order_message").get());
 
+    console.log("RULE_TEST_STAGE: messenger_legacy_message_created");
     // Image-message documents and the conversation summary update must also succeed.
     await labeled("IMAGE_MESSAGE_CREATE", () => assertSucceeds(alice.collection("messages").doc("image_message_123").set({
       conversationId,
@@ -184,6 +190,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     console.log("MESSENGER_UPDATE_5_CHARLIE_DENIED");
     await labeled("CHARLIE_DENIED_UPDATE", () => assertFails(charlie.collection("messages").doc("message_123").update({ readByIds: ["alice_123", "bob_456", "charlie_789"], updatedAt: new Date(Date.now() - 100) })));
 
+    console.log("RULE_TEST_STAGE: messenger_receipts_passed");
     // WebRTC signaling is limited to the two members of the existing conversation.
     const callId = "call_alice_bob_123";
     await assertSucceeds(alice.collection("calls").doc(callId).set({
@@ -230,6 +237,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: now,
     }));
 
+    console.log("RULE_TEST_STAGE: webrtc_passed");
     // Image posts use the same document schema as FeedRepository.createPost.
     await assertSucceeds(alice.collection("posts").doc("photo_post_1").set({
       authorId: "alice_123",
@@ -246,6 +254,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: now,
     }));
 
+    console.log("RULE_TEST_STAGE: posts_passed");
     // Storage uploads must work only in the signed-in user's own media directory.
     const aliceStorage = env.authenticatedContext("alice_123").storage();
     const imageBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
