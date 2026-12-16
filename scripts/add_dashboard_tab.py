@@ -100,10 +100,12 @@ if 'import androidx.compose.material.icons.outlined.Dashboard' not in m:
     m = m.replace('import androidx.compose.material.icons.outlined.Home\n',
                   'import androidx.compose.material.icons.outlined.Home\nimport androidx.compose.material.icons.outlined.Dashboard\n', 1)
 if 'import com.example.ui.dashboard.DashboardScreen' not in m:
-    package_line = 'package com.example\\n'
-    if package_line not in m:
-        raise SystemExit("MainActivity package declaration missing")
-    m = m.replace(package_line, package_line + '\\nimport com.example.ui.dashboard.DashboardScreen\\n', 1)
+    import re
+    m, count = re.subn(r'^(package\\s+[^\\n]+\\n)',
+                       r'\\1\\nimport com.example.ui.dashboard.DashboardScreen\\n',
+                       m, count=1, flags=re.M)
+    if count != 1:
+        raise SystemExit("Could not insert DashboardScreen import after Kotlin package declaration")
 
 if 'MainNavTab(SocialBariRoutes.DASHBOARD' not in m:
     anchor = '        MainNavTab(SocialBariRoutes.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),'
