@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,13 +18,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.tasks.await
 
 private const val SOCIAL_BARI_OWNER_UID = "gQ2eobETkpPdnNtP0UU18XBMag43"
 
 /**
- * Public verified marker. The public collection contains only badge metadata;
- * private subscription and account data remain in their own protected documents.
+ * Displays public verified badge metadata. A realtime listener keeps every
+ * profile/feed/comment/Messenger placement in sync when Admin Control repairs
+ * or revokes a subscriber entitlement.
  */
 @Composable
 fun VerifiedBadge(
@@ -34,24 +34,28 @@ fun VerifiedBadge(
 ) {
     var verified by remember(userId) { mutableStateOf(userId == SOCIAL_BARI_OWNER_UID) }
 
-    LaunchedEffect(userId) {
+    DisposableEffect(userId, db) {
         if (userId.isBlank() || userId == SOCIAL_BARI_OWNER_UID) {
             verified = userId == SOCIAL_BARI_OWNER_UID
+            onDispose { }
         } else {
-            verified = try {
-                val badge = db.collection("verified_badges").document(userId).get().await()
-                val active = badge.getBoolean("active") == true
-                val role = badge.getString("role")
-                val badgeType = badge.getString("badgeType")
-                val staffBadge = active && role in listOf("ADMIN", "MODERATOR") &&
-                    badgeType == role
-                val expiresAt = badge.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
-                val subscriptionBadge = active && badgeType == "SUBSCRIBER" &&
-                    expiresAt > System.currentTimeMillis()
-                staffBadge || subscriptionBadge
-            } catch (_: Exception) {
-                false
-            }
+            val registration = db.collection("verified_badges").document(userId)
+                .addSnapshotListener { snapshot, error ->
+                    verified = if (error != null || snapshot == null || !snapshot.exists()) {
+                        false
+                    } else {
+                        val active = snapshot.getBoolean("active") == true
+                        val role = snapshot.getString("role")
+                        val badgeType = snapshot.getString("badgeType")
+                        val staffBadge = active && role in listOf("ADMIN", "MODERATOR") &&
+                            badgeType == role
+                        val expiresAt = snapshot.getTimestamp("expiresAt")?.toDate()?.time ?: 0L
+                        val subscriptionBadge = active && badgeType == "SUBSCRIBER" &&
+                            expiresAt > System.currentTimeMillis()
+                        staffBadge || subscriptionBadge
+                    }
+                }
+            onDispose { registration.remove() }
         }
     }
 
