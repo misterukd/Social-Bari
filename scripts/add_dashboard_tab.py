@@ -100,8 +100,11 @@ if 'import androidx.compose.material.icons.outlined.Dashboard' not in m:
     m = m.replace('import androidx.compose.material.icons.outlined.Home\n',
                   'import androidx.compose.material.icons.outlined.Home\nimport androidx.compose.material.icons.outlined.Dashboard\n', 1)
 if 'import com.example.ui.dashboard.DashboardScreen' not in m:
-    m = m.replace('import com.example.ui.admin.AdminControlScreen\n',
-                  'import com.example.ui.admin.AdminControlScreen\nimport com.example.ui.dashboard.DashboardScreen\n', 1)
+    package_line = 'package com.example\\n'
+    if package_line not in m:
+        raise SystemExit("MainActivity package declaration missing")
+    m = m.replace(package_line, package_line + '\\nimport com.example.ui.dashboard.DashboardScreen\\n', 1)
+
 if 'MainNavTab(SocialBariRoutes.DASHBOARD' not in m:
     anchor = '        MainNavTab(SocialBariRoutes.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),'
     if anchor not in m: raise SystemExit("Home navigation tab anchor not found")
