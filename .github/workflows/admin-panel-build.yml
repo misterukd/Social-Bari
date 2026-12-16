@@ -17,6 +17,7 @@ on:
       - "Social-Bari-Premium-Completee.zip"
       - "google-services.json"
       - "build_assets/AdminControlScreen.kt"
+      - "build_assets/VerifiedBadge.kt"
       - "build_assets/integrate_admin.py"
       - ".github/workflows/admin-panel-build.yml"
 
