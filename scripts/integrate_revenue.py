@@ -53,8 +53,6 @@ if 'composable(SocialBariRoutes.SUBSCRIPTION)' not in s:
     if anchor not in s:
         raise SystemExit("MainActivity admin route insertion point missing")
     s = s.replace(anchor, replacement, 1)
-    # Route existing Admin Control menu destination to the focused Subscription/Monetization dashboard.
-    s = s.replace("AdminControlScreen(onBack = { navController.popBackStack() })", "AdminRevenueScreen(onBack = { navController.popBackStack() })", 1)
 main.write_text(s)
 
 print("Subscription and Admin Revenue screens integrated into Menu and Navigation.")
