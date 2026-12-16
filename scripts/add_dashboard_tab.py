@@ -103,7 +103,7 @@ if 'import com.example.ui.dashboard.DashboardScreen' not in m:
     anchor_import = 'import android.os.Bundle'
     if anchor_import not in m:
         raise SystemExit("MainActivity import anchor missing")
-    m = m.replace(anchor_import, anchor_import + '\\nimport com.example.ui.dashboard.DashboardScreen', 1)
+    m = m.replace(anchor_import, anchor_import + '\nimport com.example.ui.dashboard.DashboardScreen', 1)
 
 if 'MainNavTab(SocialBariRoutes.DASHBOARD' not in m:
     anchor = '        MainNavTab(SocialBariRoutes.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),'
