@@ -1325,6 +1325,51 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
     }
 
+    // User-submitted manual payment requests. Users can create/read only their own;
+    // only the Owner reviews and changes status.
+    match /payment_requests/{requestId} {
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.method in ['bKash', 'Nagad'] &&
+        request.resource.data.senderPhone is string &&
+        request.resource.data.senderPhone.size() >= 10 &&
+        request.resource.data.senderPhone.size() <= 16 &&
+        request.resource.data.transactionId is string &&
+        request.resource.data.transactionId.size() >= 5 &&
+        request.resource.data.transactionId.size() <= 100 &&
+        request.resource.data.amount is int && request.resource.data.amount > 0 &&
+        request.resource.data.durationDays is int && request.resource.data.durationDays in [30, 90, 365] &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.keys().hasOnly(['userId', 'method', 'senderPhone', 'transactionId', 'amount', 'durationDays', 'status', 'createdAt']);
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner());
+      allow update: if isOwner() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']) &&
+        request.resource.data.status in ['APPROVED', 'REJECTED'] &&
+        request.resource.data.reviewedBy == request.auth.uid &&
+        request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Public subscription settings contain only the configured payment destinations and price.
+    match /monetization_settings/{settingsId} {
+      allow get: if isSignedIn() && settingsId == 'public';
+      allow list: if false;
+      allow create, update: if isOwner() && settingsId == 'public' &&
+        request.resource.data.subscriptionPrice is int &&
+        request.resource.data.subscriptionPrice > 0 &&
+        request.resource.data.subscriptionPrice <= 100000 &&
+        request.resource.data.durationDays is int &&
+        request.resource.data.durationDays in [30, 90, 365] &&
+        request.resource.data.bkashNumber is string &&
+        request.resource.data.bkashNumber.size() <= 16 &&
+        request.resource.data.nagadNumber is string &&
+        request.resource.data.nagadNumber.size() <= 16 &&
+        request.resource.data.updatedBy == request.auth.uid &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // Verified subscriptions: users may read only their own entitlement;
     // only the fixed Owner may grant or revoke it from Admin Control.
     match /subscriptions/{userId} {
