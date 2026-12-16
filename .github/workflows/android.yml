@@ -91,6 +91,9 @@ jobs:
           # Always install the current Firebase OAuth configuration.
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
 
+          # Add the public Dashboard destination and bottom-navigation tab.
+          python3 scripts/add_dashboard_tab.py "$PROJECT_DIR"
+
           # Fix Messenger send reliability: persist the message first, then update the conversation preview separately.
           # This prevents a denied preview update from rolling back an otherwise valid message write.
           python3 - "$PROJECT_DIR/app/src/main/java/com/example/data/repository/MessengerRepository.kt" <<'PY'
