@@ -24,7 +24,7 @@ if "route = SocialBariRoutes.SUBSCRIPTION" not in s:
             route = SocialBariRoutes.SUBSCRIPTION,
             title = "Subscribe",
             subtitle = "Get the verified blue badge",
-            icon = Icons.Rounded.VerifiedUser,
+            icon = Icons.Rounded.Shield,
             tint = MaterialTheme.colorScheme.primary
         ),
         AdminControlMenuShortcut(),'''
