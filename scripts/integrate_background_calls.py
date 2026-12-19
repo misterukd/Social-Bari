@@ -15,10 +15,12 @@ for item in imports:
     if item not in s:
         s = s[:pos] + item + "\n" + s[pos:]
         pos += len(item) + 1
-anchor = "                                callDocumentReady = true\n"
+needle = "callDocumentReady = true"
 if "sendIncomingCallPush(peerId, callId!!, video)" not in s:
-    if anchor not in s: raise SystemExit("Outgoing-call success anchor missing")
-    s = s.replace(anchor, anchor + "                                sendIncomingCallPush(peerId, callId!!, video)\n", 1)
+    if needle not in s: raise SystemExit("Outgoing-call success anchor missing")
+    line_end = s.find("\n", s.index(needle))
+    if line_end < 0: raise SystemExit("Outgoing-call success line is incomplete")
+    s = s[:line_end + 1] + "                                sendIncomingCallPush(peerId, callId!!, video)\n" + s[line_end + 1:]
 method = """    private fun sendIncomingCallPush(peerId: String, id: String, video: Boolean) {
         val caller = FirebaseAuth.getInstance().currentUser ?: return
         caller.getIdToken(false).addOnSuccessListener { tokenResult ->
