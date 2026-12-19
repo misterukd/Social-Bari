@@ -207,6 +207,8 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     }));
     await assertSucceeds(bob.collection("calls").doc(callId).get());
     await assertFails(charlie.collection("calls").doc(callId).get());
+    await assertSucceeds(bob.collection("calls").where("calleeId", "==", "bob_456").get());
+    await assertFails(alice.collection("calls").where("calleeId", "==", "bob_456").get());
     await assertSucceeds(bob.collection("calls").doc(callId).update({
       status: "ACCEPTED",
       answerSdp: "v=0\\r\\no=- answer",
