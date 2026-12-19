@@ -1,8 +1,5 @@
 // Social-Bari Firestore Rules — Part 4 of 5
-// Use all five parts in order. Do not publish an incomplete set.
-      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
-
-      allow create: if isSignedIn() && isValidId(notificationId) &&
+// Join all five parts in order; publish only the complete combined rules.
                        incoming().actorId == request.auth.uid &&
                        incoming().read == false &&
                        incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'message', 'read', 'createdAt']) &&
@@ -115,7 +112,10 @@
         return resource.data.participantIds is list &&
                request.auth.uid in resource.data.participantIds;
       }
-      allow get, list: if isSignedIn() && callParticipants();
+      // A receiver may query only calls addressed to their own authenticated UID.
+      // Call documents themselves remain readable only by the two participants.
+      allow get: if isSignedIn() && callParticipants();
+      allow list: if isSignedIn() && resource.data.calleeId == request.auth.uid;
       allow create: if isSignedIn() && isValidId(callId) &&
                        incoming().keys().hasOnly([
                          'conversationId', 'callerId', 'calleeId', 'participantIds',
@@ -285,3 +285,4 @@
         resource.data.userId == request.auth.uid ||
         resource.data.groupPrivacy == 'PUBLIC' ||
         request.auth.uid in resource.data.groupAdminIds ||
+        isAdmin()
