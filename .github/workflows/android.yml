@@ -62,11 +62,15 @@ jobs:
               source = path.read_text(encoding="utf-8")
               original = source
               source = source.lstrip("\ufeff")
-              match = declaration.search(source)
-              if match:
-                  header_end = match.start()
-                  header = source[:header_end].replace("\\n", "\n")
-                  source = header + source[header_end:]
+              if source.count("\n") < 3 and "\\n" in source:
+                  # Some ZIP entries contain the entire Kotlin source as one escaped line.
+                  source = source.replace("\\n", "\n")
+              else:
+                  match = declaration.search(source)
+                  if match:
+                      header_end = match.start()
+                      header = source[:header_end].replace("\\n", "\n")
+                      source = header + source[header_end:]
               if source != original:
                   path.write_text(source, encoding="utf-8")
                   changed.append(path.name)
