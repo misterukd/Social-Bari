@@ -41,6 +41,12 @@ else:
     package_pos = s.find("package ")
     if package_pos < 0:
         raise SystemExit("Messenger package declaration not found")
+    # Repair escaped line separators before the package declaration too.
+    # A file-level @file:OptIn annotation may precede package and was
+    # previously left as a literal "\\n", making the package invisible to Kotlin.
+    prefix = s[:package_pos].replace(chr(92) + "n", chr(10))
+    s = prefix + s[package_pos:]
+    package_pos = s.find("package ")
     first_decl = s.find("@Composable", package_pos)
     if first_decl < 0:
         first_decl = s.find("fun ", package_pos)
