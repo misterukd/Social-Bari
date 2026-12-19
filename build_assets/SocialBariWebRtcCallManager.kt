@@ -1,5 +1,7 @@
 package com.example.ui.messenger
 
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +97,8 @@ class SocialBariWebRtcCallManager(
     private var callListener: ListenerRegistration? = null
     private var incomingListener: ListenerRegistration? = null
     private var candidateListener: ListenerRegistration? = null
+    private val timeoutHandler = Handler(Looper.getMainLooper())
+    private var outgoingTimeout: Runnable? = null
 
     fun listenForIncomingCalls() {
         if (incomingListener != null) return
@@ -150,6 +154,7 @@ class SocialBariWebRtcCallManager(
                             .addOnSuccessListener {
                                 callDocumentReady = true
                                 _state.value = SocialBariCallState.Outgoing(callId!!, video)
+                                scheduleNoAnswerTimeout(callId!!)
                                 flushCandidates()
                                 flushLocalCandidates()
                                 listenForCallDocument()
@@ -332,13 +337,24 @@ class SocialBariWebRtcCallManager(
         val id = callId ?: return
         callListener?.remove()
         callListener = db.collection("calls").document(id).addSnapshotListener { doc, error ->
-            if (error != null || doc == null || !doc.exists()) return@addSnapshotListener
+            if (error != null) {
+                fail(if (error.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)
+                    "কলের Firebase অনুমতি নেই (PERMISSION_DENIED)। Firestore Rules পরীক্ষা প্রয়োজন।"
+                else error.localizedMessage ?: "কলের অবস্থা পড়া যায়নি")
+                return@addSnapshotListener
+            }
+            if (doc == null || !doc.exists()) {
+                fail("কলের তথ্য পাওয়া যায়নি")
+                return@addSnapshotListener
+            }
             when (doc.getString("status")) {
                 "REJECTED", "ENDED" -> {
+                    cancelNoAnswerTimeout()
                     cleanup()
                     _state.value = SocialBariCallState.Idle
                 }
                 "ACCEPTED" -> {
+                    cancelNoAnswerTimeout()
                     val answer = doc.getString("answerSdp").orEmpty()
                     if (answer.isNotBlank() && !remoteDescriptionSet) {
                         setRemoteDescription(SessionDescription(SessionDescription.Type.ANSWER, answer)) {
@@ -405,13 +421,34 @@ class SocialBariWebRtcCallManager(
         queued.forEach { db.collection("calls").document(id).collection("candidates").add(it) }
     }
 
+    private fun scheduleNoAnswerTimeout(id: String) {
+        cancelNoAnswerTimeout()
+        val task = Runnable {
+            if (callId == id && _state.value is SocialBariCallState.Outgoing) {
+                db.collection("calls").document(id).update(
+                    mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
+                )
+                fail("বন্ধু উত্তর দেননি। কলটি শেষ হয়েছে।")
+            }
+        }
+        outgoingTimeout = task
+        timeoutHandler.postDelayed(task, 30_000L)
+    }
+
+    private fun cancelNoAnswerTimeout() {
+        outgoingTimeout?.let(timeoutHandler::removeCallbacks)
+        outgoingTimeout = null
+    }
+
     private fun fail(message: String) {
+        cancelNoAnswerTimeout()
         Log.w(TAG, message)
         cleanup()
         _state.value = SocialBariCallState.Failed(message)
     }
 
     private fun cleanup() {
+        cancelNoAnswerTimeout()
         callListener?.remove(); callListener = null
         candidateListener?.remove(); candidateListener = null
         runCatching { videoCapturer?.stopCapture() }
