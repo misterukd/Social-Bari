@@ -7,22 +7,22 @@ model = java / "data/model/SocialBariModels.kt"
 activity = java / "MainActivity.kt"
 messenger = java / "ui/messenger/MessengerScreens.kt"
 
-# Keep privacy preference separate from actual foreground presence.
-s = model.read_text()
-if "val isOnline: Boolean = false" not in s:
+# Presence is separate from the user's privacy preference.
+m = model.read_text()
+if "val isOnline: Boolean = false" not in m:
     anchor = "    val onlineVisible: Boolean = true,\n"
-    if anchor not in s:
+    if anchor not in m:
         raise SystemExit("UserProfile onlineVisible anchor missing")
-    s = s.replace(anchor, anchor + "    val isOnline: Boolean = false,\n    val lastSeenAt: Timestamp? = null,\n", 1)
-model.write_text(s)
+    m = m.replace(anchor, anchor + "    val isOnline: Boolean = false,\n    val lastSeenAt: Timestamp? = null,\n", 1)
+model.write_text(m)
 
-# Mark the account online while foregrounded, with a heartbeat to expire stale sessions.
-s = activity.read_text()
-if "private fun updateMyPresence(isOnline: Boolean)" not in s:
-    for item in ["import android.os.Handler", "import android.os.Looper", "import com.google.firebase.firestore.FieldValue"]:
-        if item not in s:
-            pos = s.find("\n") + 1
-            s = s[:pos] + item + "\n" + s[pos:]
+# Heartbeat while the app is foregrounded; stale sessions expire in the UI.
+a = activity.read_text()
+if "private fun updateMyPresence(isOnline: Boolean)" not in a:
+    for item in ["import android.os.Handler", "import android.os.Looper"]:
+        if item not in a:
+            pos = a.find("\n") + 1
+            a = a[:pos] + item + "\n" + a[pos:]
     anchor = "class MainActivity : ComponentActivity() {\n    override fun onCreate(savedInstanceState: Bundle?) {"
     replacement = """class MainActivity : ComponentActivity() {
     private val presenceHandler = Handler(Looper.getMainLooper())
@@ -39,8 +39,8 @@ if "private fun updateMyPresence(isOnline: Boolean)" not in s:
             .collection("users").document(uid).update(
                 mapOf(
                     "isOnline" to isOnline,
-                    "lastSeenAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "lastSeenAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                 )
             ).addOnFailureListener {
                 android.util.Log.w("SocialBariPresence", "Presence update failed", it)
@@ -61,14 +61,15 @@ if "private fun updateMyPresence(isOnline: Boolean)" not in s:
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {"""
-    if anchor not in s:
+    if anchor not in a:
         raise SystemExit("MainActivity lifecycle anchor missing")
-    s = s.replace(anchor, replacement, 1)
-    activity.write_text(s)
+    a = a.replace(anchor, replacement, 1)
+    activity.write_text(a)
 
 s = messenger.read_text()
 if "import android.text.format.DateUtils" not in s:
     s = s.replace("package com.example.ui.messenger\n", "package com.example.ui.messenger\n\nimport android.text.format.DateUtils\n", 1)
+
 helper = """private fun isMessengerUserOnline(profile: UserProfile?): Boolean {
     if (profile == null || !profile.onlineVisible || !profile.isOnline) return false
     val lastSeen = profile.lastSeenAt?.toDate()?.time ?: return false
@@ -88,11 +89,12 @@ private fun messengerPresenceLabel(profile: UserProfile?): String? {
 }
 
 """
-if "private fun messengerPresenceLabel(" not in s:
+if "private fun isMessengerUserOnline(" not in s:
     anchor = "@Composable\nfun MessengerInboxScreen("
     if anchor not in s:
         raise SystemExit("MessengerInboxScreen anchor missing")
     s = s.replace(anchor, helper + anchor, 1)
+
 s = s.replace(
     "knownUsers.filter { it.userId != currentProfile.userId && it.onlineVisible }",
     "knownUsers.filter { it.userId != currentProfile.userId && isMessengerUserOnline(it) }"
@@ -118,9 +120,10 @@ s = s.replace(
                             style = MaterialTheme.typography.labelMedium)
                     }'''
 )
+
 if "private fun isMessengerUserOnline(" not in s or "Last seen $relative" not in s:
     raise SystemExit("Presence helper verification failed")
-if "peer?.onlineVisible == true" in s:
+if "peer?.onlineVisible == true" in s or "peer.onlineVisible) Box" in s:
     raise SystemExit("Old privacy-flag-as-online logic remains")
 messenger.write_text(s)
-print("Verified real presence heartbeat, stale-session expiry, and last-seen labels.")
+print("Verified foreground presence heartbeat, offline expiry, and relative last-seen labels.")
