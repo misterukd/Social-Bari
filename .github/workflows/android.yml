@@ -681,6 +681,14 @@ jobs:
           python3 scripts/integrate_background_calls.py source/socialbari_work
           echo 'Verified FCM background call notification integration.'
 
+      - name: Integrate real Messenger presence and last-seen status
+        run: |
+          python3 scripts/integrate_presence.py source/socialbari_work
+          grep -Fq 'val isOnline: Boolean = false' source/socialbari_work/app/src/main/java/com/example/data/model/SocialBariModels.kt
+          grep -Fq 'updateMyPresence(true)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'Last seen $relative' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          echo 'Verified foreground presence heartbeat and relative last-seen labels.'
+
       - name: Add Messenger emoji picker and selectable reactions
         run: python3 scripts/add_messenger_features.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
