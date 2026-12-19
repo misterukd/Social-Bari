@@ -1,7 +1,5 @@
 // Social-Bari Firestore Rules — Part 3 of 5
-// Use all five parts in order. Do not publish an incomplete set.
-      // Only the fixed Owner UID may grant or revoke staff roles.
-      allow create, update: if isOwner() && isValidId(userId) &&
+// Join all five parts in order; publish only the complete combined rules.
         incoming().userId == userId &&
         incoming().role in ['ADMIN', 'MODERATOR'] &&
         incoming().active is bool &&
@@ -285,3 +283,6 @@
 
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(notificationId) &&
