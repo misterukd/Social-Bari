@@ -34,19 +34,6 @@ async function getDoc(path, token, project, database) {
   const j=await r.json(); if(!r.ok) throw new Error("Firestore read failed ("+r.status+")");
   return j;
 }
-async function patchDoc(path, token, project, database, fields) {
-  const base="https://firestore.googleapis.com/v1/projects/"+project+"/databases/"+database+"/documents/"+path;
-  const params=new URLSearchParams();
-  for(const key of Object.keys(fields)) params.append("updateMask.fieldPaths",key);
-  const r=await fetch(base+"?"+params.toString(),{
-    method:"PATCH",
-    headers:{authorization:"Bearer "+token,"content-type":"application/json"},
-    body:JSON.stringify({fields})
-  });
-  const j=await r.json();
-  if(!r.ok) throw new Error("Firestore update failed ("+r.status+"): "+(j.error?.message||"unknown"));
-  return j;
-}
 const str=(doc,key)=>doc?.fields?.[key]?.stringValue||"";
 const cors={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS",
   "access-control-allow-headers":"authorization, content-type","content-type":"application/json; charset=utf-8"};
@@ -83,10 +70,8 @@ export default { async fetch(request,env) {
         android:{priority:"HIGH",ttl:"45s"}}})});
     const result=await sent.json();
     if(!sent.ok) return Response.json({error:"FCM delivery failed",details:result.error?.message||"unknown"},{status:502,headers:cors});
-    await patchDoc("calls/"+encodeURIComponent(callId),token,env.FIREBASE_PROJECT_ID,database,{
-      status:{stringValue:"RINGING"},
-      updatedAt:{timestampValue:new Date().toISOString()}
-    });
+    // Keep CALLING until the recipient app actually opens the incoming-call UI
+    // and acknowledges RINGING. FCM accepting a message is not proof the phone rang.
     return Response.json({ok:true,delivery:"push",messageName:result.name||"sent"},{headers:cors});
   } catch(e) { return Response.json({error:e?.message||"internal error"},{status:500,headers:cors}); }
 }};
