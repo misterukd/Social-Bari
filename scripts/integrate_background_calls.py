@@ -172,7 +172,11 @@ class IncomingCallActivity : ComponentActivity() {
                 if (audio && camera) manager.acceptIncoming(callId)
             }
             DisposableEffect(manager) {
-                manager.listenForIncomingCalls()
+                manager.openIncomingCall(
+                    callId,
+                    intent.getStringExtra(EXTRA_CALLER_NAME) ?: "Social-Bari user",
+                    intent.getBooleanExtra(EXTRA_VIDEO, false)
+                )
                 onDispose { manager.close() }
             }
             SocialBariTheme {
