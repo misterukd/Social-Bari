@@ -13,6 +13,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
@@ -65,7 +66,7 @@ class FirebaseStorageRepository(private val context: Context) {
             close()
             return@callbackFlow
         }
-        val job = kotlinx.coroutines.launch(Dispatchers.IO) {
+        val job = launch(Dispatchers.IO) {
             try {
                 val afd = context.contentResolver.openAssetFileDescriptor(uri, "r")
                 val total = afd?.length?.takeIf { it > 0L } ?: -1L
