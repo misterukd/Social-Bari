@@ -164,6 +164,34 @@ class SocialBariWebRtcCallManager(
             }
     }
 
+    fun openIncomingCall(id: String, callerName: String, video: Boolean) {
+        if (_state.value !is SocialBariCallState.Idle) return
+        db.collection("calls").document(id).get()
+            .addOnSuccessListener { doc ->
+                val caller = doc.getString("callerId").orEmpty()
+                val status = doc.getString("status").orEmpty()
+                if (!doc.exists() || doc.getString("calleeId") != uid ||
+                    doc.getString("conversationId") != conversationId ||
+                    status !in listOf("CALLING", "RINGING") || caller.isBlank()
+                ) {
+                    fail("কলটি আর চালু নেই")
+                    return@addOnSuccessListener
+                }
+                callId = id
+                remoteUid = caller
+                isVideoCall = video
+                _state.value = SocialBariCallState.Incoming(id, callerName, video)
+                startIncomingRingtone()
+                if (status == "CALLING") {
+                    doc.reference.update(
+                        "status", "RINGING",
+                        "updatedAt", FieldValue.serverTimestamp()
+                    ).addOnFailureListener { failFirebase("কলের রিংিং অবস্থা আপডেট", it) }
+                }
+            }
+            .addOnFailureListener { failFirebase("ইনকামিং কল যাচাই", it) }
+    }
+
     fun startOutgoing(peerId: String, video: Boolean) {
         if (peerId.isBlank() || peerId == uid || _state.value !is SocialBariCallState.Idle) return
         callId = db.collection("calls").document().id
