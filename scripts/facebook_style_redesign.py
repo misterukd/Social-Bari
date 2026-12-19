@@ -307,7 +307,7 @@ messenger.write_text(ms)
 # A file-level @file:OptIn annotation may legitimately precede the package declaration.
 # Validate the package declaration itself instead of requiring it to be the first line.
 written = messenger.read_text()
-if not re.search(r"(?m)^package com\\.example\\.ui\\.messenger\\s*$", written[:800]):
+if not re.search(r"(?m)^package com\.example\.ui\.messenger\s*$", written[:800]):
     raise SystemExit("Messenger package declaration is missing or malformed")
 checks = {
     "messenger_title": 'Text("messenger"' in written,
