@@ -126,6 +126,8 @@ service cloud.firestore {
              data.profileVisibility in ['PUBLIC', 'FRIENDS', 'PRIVATE'] &&
              (!('friendRequestPrivacy' in data) || data.friendRequestPrivacy in ['EVERYONE', 'FRIENDS_OF_FRIENDS', 'NO_ONE']) &&
              (!('onlineVisible' in data) || data.onlineVisible is bool) &&
+             (!('isOnline' in data) || data.isOnline is bool) &&
+             (!('lastSeenAt' in data) || isValidTimestamp(data.lastSeenAt)) &&
              (!('accountStatus' in data) || data.accountStatus in ['ACTIVE', 'SUSPENDED']) &&
              data.friendsCount is int && data.friendsCount >= 0 &&
              data.followersCount is int && data.followersCount >= 0 &&
@@ -491,7 +493,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'fullName', 'username', 'bio', 'city',
                          'photoUrl', 'coverUrl', 'profileVisibility',
-                         'friendRequestPrivacy', 'onlineVisible', 'accountStatus',
+                         'friendRequestPrivacy', 'onlineVisible', 'isOnline', 'lastSeenAt', 'accountStatus',
                          'friendsCount', 'followersCount', 'followingCount',
                          'onboardingComplete', 'createdAt', 'updatedAt'
                        ]) &&
@@ -510,7 +512,7 @@ service cloud.firestore {
                           incoming().diff(existing()).affectedKeys().hasOnly([
                             'fullName', 'username', 'bio', 'city', 'photoUrl', 'coverUrl',
                             'profileVisibility', 'friendRequestPrivacy', 'onlineVisible',
-                            'onboardingComplete', 'updatedAt'
+                            'isOnline', 'lastSeenAt', 'onboardingComplete', 'updatedAt'
                           ]) &&
                           (incoming().username == existing().username || (
                             existsAfter(/databases/$(database)/documents/usernames/$(incoming().username)) &&
@@ -977,7 +979,7 @@ service cloud.firestore {
                        incoming().participantIds is list && incoming().participantIds.size() == 2 &&
                        incoming().participantIds.hasAll([incoming().callerId, incoming().calleeId]) &&
                        incoming().callType in ['AUDIO', 'VIDEO'] &&
-                       incoming().status == 'RINGING' &&
+                       incoming().status == 'CALLING' &&
                        incoming().offerSdp is string && incoming().offerSdp.size() <= 20000 &&
                        (!('answerSdp' in incoming()) || incoming().answerSdp == '') &&
                        isValidTimestamp(incoming().createdAt) &&
@@ -988,13 +990,13 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'status', 'answerSdp', 'updatedAt'
                        ]) &&
-                       incoming().status in ['ACCEPTED', 'REJECTED', 'ENDED'] &&
+                       incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED'] &&
                        (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
                          (request.auth.uid == existing().calleeId &&
                           incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
                        (
                          (request.auth.uid == existing().calleeId &&
-                          incoming().status in ['ACCEPTED', 'REJECTED']) ||
+                          incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED']) ||
                          (request.auth.uid in [existing().callerId, existing().calleeId] &&
                           incoming().status == 'ENDED')
                        ) &&
