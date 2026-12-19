@@ -195,8 +195,12 @@ screen.write_text(s)
 fixed = screen.read_text()
 fixed = fixed.lstrip("\ufeff")
 screen.write_text(fixed)
-if not fixed.splitlines() or fixed.splitlines()[0].strip() != "package com.example.ui.messenger":
-    raise SystemExit("Messenger package declaration remains malformed after header normalization")
+import re
+# Kotlin permits comments/blank lines before the package declaration.
+# Validate the declaration itself, not that it must be physical line 1.
+if not re.search(r"(?m)^\\s*package\\s+com\\.example\\.ui\\.messenger\\s*$", fixed):
+    preview = repr(fixed[:240])
+    raise SystemExit("Messenger package declaration missing or malformed after header normalization: " + preview)
 if "fun MessengerInboxScreen(" not in fixed or "fun ChatThreadScreen(" not in fixed:
     raise SystemExit("Messenger screen declarations missing after newline repair")
 
