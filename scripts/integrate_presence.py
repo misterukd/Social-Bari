@@ -156,6 +156,12 @@ s = s.replace(
                     }'''
 )
 
+s = s.replace("if (peer.onlineVisible) {", "if (messengerPresenceLabel(peer) != null) {")
+s = s.replace(
+    'Text("Active now", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)',
+    'Text(messengerPresenceLabel(peer) ?: "", color = if (isMessengerUserOnline(peer)) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)'
+)
+
 if "private fun isMessengerUserOnline(" not in s or "Last seen $relative" not in s:
     raise SystemExit("Presence helper verification failed")
 if "peer?.onlineVisible == true" in s or "peer.onlineVisible) Box" in s or "if (peer.onlineVisible)" in s:
