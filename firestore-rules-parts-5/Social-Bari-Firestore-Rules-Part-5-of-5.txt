@@ -1,6 +1,5 @@
 // Social-Bari Firestore Rules — Part 5 of 5
-// Use all five parts in order. Do not publish an incomplete set.
-        isAdmin()
+// Join all five parts in order; publish only the complete combined rules.
       );
 
       allow create: if isSignedIn() && isValidId(membershipId) &&
