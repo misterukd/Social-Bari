@@ -53,7 +53,7 @@ jobs:
           changed = []
           errors = []
           declaration = re.compile(
-              r"\\n(?=(?:(?:public|private|internal)\s+)?
+              r"\\n(?=(?:(?:public|private|internal)\s+)?"
               r"(?:class\s|data\s+class\s|sealed\s+class\s|"
               r"interface\s|object\s|enum\s+class\s|fun\s|@Composable))"
           )
