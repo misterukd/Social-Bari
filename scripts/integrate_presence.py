@@ -103,6 +103,41 @@ s = s.replace(
     'val isOnline = conv.type == "DIRECT" && (peer?.onlineVisible == true)',
     'val isOnline = conv.type == "DIRECT" && isMessengerUserOnline(peer)'
 )
+
+# Keep the open chat's peer presence live even when the initial friend list is stale.
+chat_anchor = """    val peer = peerId?.let { usersById[it] }
+    val threadTitle = when {"""
+chat_replacement = """    val peer = peerId?.let { usersById[it] }
+    var livePeerPresence by remember(peerId) {
+        mutableStateOf<Pair<Boolean, com.google.firebase.Timestamp?>?>(null)
+    }
+    DisposableEffect(peerId) {
+        val registration = peerId?.let { id ->
+            FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
+                .collection("users").document(id).addSnapshotListener { snapshot, error ->
+                    if (error == null && snapshot != null) {
+                        livePeerPresence = (snapshot.getBoolean("isOnline") ?: false) to
+                            snapshot.getTimestamp("lastSeenAt")
+                    }
+                }
+        }
+        onDispose { registration?.remove() }
+    }
+    val presencePeer = peer?.let { profile ->
+        livePeerPresence?.let { live ->
+            profile.copy(isOnline = live.first, lastSeenAt = live.second)
+        } ?: profile
+    }
+    val threadTitle = when {"""
+if chat_anchor not in s:
+    raise SystemExit("ChatThread peer anchor missing")
+s = s.replace(chat_anchor, chat_replacement, 1)
+# Restrict the following substitutions to the ChatThread portion.
+thread_index = s.index("fun ChatThreadScreen(")
+head, tail = s[:thread_index], s[thread_index:]
+tail = tail.replace("isMessengerUserOnline(peer)", "isMessengerUserOnline(presencePeer)")
+tail = tail.replace("messengerPresenceLabel(peer)", "messengerPresenceLabel(presencePeer)")
+s = head + tail
 s = s.replace(
     "if (peer.onlineVisible) Box(Modifier.align(Alignment.BottomEnd)",
     "if (isMessengerUserOnline(peer)) Box(Modifier.align(Alignment.BottomEnd)"
