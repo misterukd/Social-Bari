@@ -108,15 +108,30 @@ class SocialBariWebRtcCallManager(
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var outgoingTimeout: Runnable? = null
     private var ringTone: ToneGenerator? = null
+    private var ringToneTask: Runnable? = null
 
-    private fun startRingbackTone() {
+    private fun startRingbackTone() = startLoopingTone(AudioManager.STREAM_VOICE_CALL)
+    private fun startIncomingRingtone() = startLoopingTone(AudioManager.STREAM_RING)
+
+    private fun startLoopingTone(stream: Int) {
+        stopRingbackTone()
         runCatching {
-            if (ringTone == null) ringTone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 75)
-            ringTone?.startTone(ToneGenerator.TONE_SUP_RINGTONE)
-        }.onFailure { Log.w(TAG, "Could not start ringback tone", it) }
+            ringTone = ToneGenerator(stream, 85)
+            val task = object : Runnable {
+                override fun run() {
+                    val generator = ringTone ?: return
+                    generator.startTone(ToneGenerator.TONE_SUP_RINGTONE, 1800)
+                    timeoutHandler.postDelayed(this, 3000)
+                }
+            }
+            ringToneTask = task
+            task.run()
+        }.onFailure { Log.w(TAG, "Could not start call ringtone", it) }
     }
 
     private fun stopRingbackTone() {
+        ringToneTask?.let(timeoutHandler::removeCallbacks)
+        ringToneTask = null
         runCatching { ringTone?.stopTone(); ringTone?.release() }
         ringTone = null
     }
@@ -142,6 +157,7 @@ class SocialBariWebRtcCallManager(
                         invite.getString("callerName") ?: "Social-Bari user",
                         invite.getString("callType") == "VIDEO"
                     )
+                    startIncomingRingtone()
                     invite.reference.update("status", "RINGING", "updatedAt", FieldValue.serverTimestamp())
                         .addOnFailureListener { Log.w(TAG, "Could not acknowledge incoming call", it) }
                 }
@@ -178,7 +194,6 @@ class SocialBariWebRtcCallManager(
                             .addOnSuccessListener {
                                 callDocumentReady = true
                                 _state.value = SocialBariCallState.Outgoing(callId!!, video)
-                                startRingbackTone()
                                 scheduleNoAnswerTimeout(callId!!)
                                 flushCandidates()
                                 flushLocalCandidates()
@@ -383,6 +398,7 @@ class SocialBariWebRtcCallManager(
                 "RINGING" -> {
                     if (_state.value is SocialBariCallState.Outgoing || _state.value is SocialBariCallState.Connecting) {
                         _state.value = SocialBariCallState.Ringing(id, isVideoCall)
+                        startRingbackTone()
                     }
                 }
                 "ACCEPTED" -> {
@@ -619,20 +635,24 @@ fun SocialBariWebRtcCallDialog(
                 val dialogWindow = (callView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
                 dialogWindow?.statusBarColor = android.graphics.Color.rgb(7, 27, 67)
                 dialogWindow?.navigationBarColor = android.graphics.Color.rgb(7, 27, 67)
-                dialogWindow?.decorView?.systemUiVisibility = 0
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    dialogWindow?.isNavigationBarContrastEnforced = false
+                    dialogWindow?.isStatusBarContrastEnforced = false
+                }
+                dialogWindow?.decorView?.systemUiVisibility =
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             }
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                    Text(
-                        "Social-Bari",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = androidx.compose.ui.graphics.Color.White
-                    )
-                }
+                Spacer(Modifier.height(1.dp))
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
