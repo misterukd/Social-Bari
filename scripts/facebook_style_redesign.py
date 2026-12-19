@@ -304,10 +304,11 @@ if "Add story" not in ms:
     ms = ms.replace(marker, stories + marker, 1)
 messenger.write_text(ms)
 
-# Fail early if any accidental literal escape appears before the Kotlin package declaration.
+# A file-level @file:OptIn annotation may legitimately precede the package declaration.
+# Validate the package declaration itself instead of requiring it to be the first line.
 written = messenger.read_text()
-if written.startswith("\\\\n") or not written.startswith("package com.example.ui.messenger"):
-    raise SystemExit("Messenger source header is malformed")
+if not re.search(r"(?m)^package com\\.example\\.ui\\.messenger\\s*$", written[:800]):
+    raise SystemExit("Messenger package declaration is missing or malformed")
 checks = {
     "messenger_title": 'Text("messenger"' in written,
     "search_placeholder": 'Text("Search"' in written,
