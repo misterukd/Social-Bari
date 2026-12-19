@@ -532,6 +532,7 @@ class SocialBariWebRtcCallManager(
 @Composable
 fun SocialBariWebRtcCallDialog(
     manager: SocialBariWebRtcCallManager,
+    otherPartyName: String = "Social-Bari user",
     onAccept: (String) -> Unit,
     onReject: (String) -> Unit,
     onHangUp: () -> Unit
@@ -548,86 +549,213 @@ fun SocialBariWebRtcCallDialog(
         is SocialBariCallState.Active -> current.video
         else -> false
     }
-    val title = when (val current = state) {
-        is SocialBariCallState.Incoming -> if (current.video) "Incoming video call" else "Incoming audio call"
-        is SocialBariCallState.Outgoing -> if (current.video) "Calling…" else "Audio call"
-        is SocialBariCallState.Connecting -> "Connecting…"
-        is SocialBariCallState.Active -> "Connected"
-        is SocialBariCallState.Failed -> current.message
-        else -> "Call"
+    val displayName = when (val current = state) {
+        is SocialBariCallState.Incoming -> current.callerName
+        else -> otherPartyName
     }
-    AlertDialog(
+    val status = when (state) {
+        is SocialBariCallState.Incoming -> if (video) "Incoming video call" else "Incoming audio call"
+        is SocialBariCallState.Outgoing -> "Calling…"
+        is SocialBariCallState.Connecting -> "Connecting securely…"
+        is SocialBariCallState.Active -> "Connected"
+        is SocialBariCallState.Failed -> (state as SocialBariCallState.Failed).message
+        else -> "Social-Bari call"
+    }
+    val isIncoming = state is SocialBariCallState.Incoming
+    val isActive = state is SocialBariCallState.Active
+    val isFailed = state is SocialBariCallState.Failed
+
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = { },
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (video) {
-                    remoteTrack?.let { track ->
-                        AndroidView(
-                            factory = { view ->
-                                SurfaceViewRenderer(view).apply {
-                                    init(manager.eglContext ?: throw IllegalStateException("WebRTC renderer is not initialized"), null)
-                                    setEnableHardwareScaler(true)
-                                    track.addSink(this)
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = androidx.compose.ui.graphics.Color(0xFF071B43)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Text(
+                        "Social-Bari",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = androidx.compose.ui.graphics.Color.White
+                    )
+                    Text(
+                        if (video) "VIDEO CALL" else "AUDIO CALL",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = androidx.compose.ui.graphics.Color(0xFFB9C9E8),
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    if (video && (localTrack != null || remoteTrack != null)) {
+                        remoteTrack?.let { track ->
+                            AndroidView(
+                                factory = { view ->
+                                    SurfaceViewRenderer(view).apply {
+                                        init(manager.eglContext ?: throw IllegalStateException("WebRTC renderer is not initialized"), null)
+                                        setEnableHardwareScaler(true)
+                                        track.addSink(this)
+                                    }
+                                },
+                                update = { renderer -> track.addSink(renderer) },
+                                modifier = Modifier.fillMaxWidth().height(280.dp)
+                            )
+                        }
+                        localTrack?.let { track ->
+                            AndroidView(
+                                factory = { view ->
+                                    SurfaceViewRenderer(view).apply {
+                                        init(manager.eglContext, null)
+                                        setMirror(true)
+                                        setEnableHardwareScaler(true)
+                                        track.addSink(this)
+                                    }
+                                },
+                                update = { renderer -> track.addSink(renderer) },
+                                modifier = Modifier.fillMaxWidth(0.38f).height(120.dp)
+                            )
+                        }
+                    } else {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.size(132.dp),
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = androidx.compose.ui.graphics.Color(0xFF174A91)
+                        ) {
+                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(
+                                    displayName.trim().firstOrNull()?.uppercase() ?: "S",
+                                    style = MaterialTheme.typography.displayLarge,
+                                    color = androidx.compose.ui.graphics.Color.White
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        displayName,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = androidx.compose.ui.graphics.Color.White
+                    )
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isFailed) androidx.compose.ui.graphics.Color(0xFFFFB4AB)
+                            else androidx.compose.ui.graphics.Color(0xFFB9C9E8)
+                    )
+                }
+
+                if (isIncoming) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = { (state as? SocialBariCallState.Incoming)?.let { onReject(it.callId) } },
+                                modifier = Modifier.size(68.dp).background(
+                                    androidx.compose.ui.graphics.Color(0xFFB3261E),
+                                    androidx.compose.foundation.shape.CircleShape
+                                )
+                            ) {
+                                Icon(Icons.Rounded.CallEnd, contentDescription = "Decline call",
+                                    tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
+                            }
+                            Text("Decline", color = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.padding(top = 8.dp))
+                        }
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = { (state as? SocialBariCallState.Incoming)?.let { onAccept(it.callId) } },
+                                modifier = Modifier.size(68.dp).background(
+                                    androidx.compose.ui.graphics.Color(0xFF1B9B62),
+                                    androidx.compose.foundation.shape.CircleShape
+                                )
+                            ) {
+                                Icon(Icons.Rounded.Call, contentDescription = "Accept call",
+                                    tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
+                            }
+                            Text("Accept", color = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        if (isActive || state is SocialBariCallState.Connecting) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = manager::toggleMicrophone,
+                                    modifier = Modifier.size(58.dp).background(
+                                        androidx.compose.ui.graphics.Color(0xFF24436F),
+                                        androidx.compose.foundation.shape.CircleShape
+                                    )
+                                ) {
+                                    Icon(Icons.Rounded.Mic, contentDescription = "Toggle microphone",
+                                        tint = androidx.compose.ui.graphics.Color.White)
                                 }
-                            },
-                            update = { renderer -> track.addSink(renderer) },
-                            modifier = Modifier.fillMaxWidth().height(220.dp)
+                                if (video) {
+                                    Spacer(Modifier.width(28.dp))
+                                    IconButton(
+                                        onClick = manager::toggleCamera,
+                                        modifier = Modifier.size(58.dp).background(
+                                            androidx.compose.ui.graphics.Color(0xFF24436F),
+                                            androidx.compose.foundation.shape.CircleShape
+                                        )
+                                    ) {
+                                        Icon(Icons.Rounded.Videocam, contentDescription = "Toggle camera",
+                                            tint = androidx.compose.ui.graphics.Color.White)
+                                    }
+                                    Spacer(Modifier.width(28.dp))
+                                    IconButton(
+                                        onClick = manager::switchCamera,
+                                        modifier = Modifier.size(58.dp).background(
+                                            androidx.compose.ui.graphics.Color(0xFF24436F),
+                                            androidx.compose.foundation.shape.CircleShape
+                                        )
+                                    ) {
+                                        Text("↻", color = androidx.compose.ui.graphics.Color.White,
+                                            style = MaterialTheme.typography.titleLarge)
+                                    }
+                                }
+                            }
+                        }
+                        IconButton(
+                            onClick = { if (isFailed) onHangUp() else onHangUp() },
+                            modifier = Modifier.size(72.dp).background(
+                                androidx.compose.ui.graphics.Color(0xFFB3261E),
+                                androidx.compose.foundation.shape.CircleShape
+                            )
+                        ) {
+                            Icon(Icons.Rounded.CallEnd, contentDescription = "End call",
+                                tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(34.dp))
+                        }
+                        Text(
+                            if (isFailed) "Close" else "End call",
+                            color = androidx.compose.ui.graphics.Color.White
                         )
                     }
-                    localTrack?.let { track ->
-                        AndroidView(
-                            factory = { view ->
-                                SurfaceViewRenderer(view).apply {
-                                    init(manager.eglContext, null)
-                                    setMirror(true)
-                                    setEnableHardwareScaler(true)
-                                    track.addSink(this)
-                                }
-                            },
-                            update = { renderer -> track.addSink(renderer) },
-                            modifier = Modifier.fillMaxWidth().height(110.dp)
-                        )
-                    }
                 }
-                Text(
-                    when (state) {
-                        is SocialBariCallState.Incoming -> (state as SocialBariCallState.Incoming).callerName
-                        is SocialBariCallState.Failed -> (state as SocialBariCallState.Failed).message
-                        else -> "Social-Bari"
-                    }
-                )
-                if (state is SocialBariCallState.Active || state is SocialBariCallState.Connecting) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        IconButton(onClick = manager::toggleMicrophone) {
-                            Icon(Icons.Rounded.Mic, contentDescription = "Toggle microphone")
-                        }
-                        if (video) {
-                            IconButton(onClick = manager::toggleCamera) {
-                                Icon(Icons.Rounded.Videocam, contentDescription = "Toggle camera")
-                            }
-                            IconButton(onClick = manager::switchCamera) {
-                                Text("↻")
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            when (val current = state) {
-                is SocialBariCallState.Incoming -> Button(onClick = { onAccept(current.callId) }) { Text("Accept") }
-                is SocialBariCallState.Failed -> TextButton(onClick = onHangUp) { Text("Close") }
-                else -> TextButton(onClick = onHangUp) {
-                    Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(" End call")
-                }
-            }
-        },
-        dismissButton = {
-            (state as? SocialBariCallState.Incoming)?.let { current ->
-                TextButton(onClick = { onReject(current.callId) }) { Text("Decline") }
             }
         }
-    )
+    }
 }
