@@ -163,6 +163,87 @@ jobs:
           p.write_text(s)
           print("Messenger patch verified: message write is independent; summary errors identify conversations path.")
           PY
+          # Add authenticated FCM push delivery after the Firestore message is committed.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/data/repository/MessengerRepository.kt" <<'PY'
+          from pathlib import Path
+          import sys
+
+          p = Path(sys.argv[1])
+          source = p.read_text()
+          imports = [
+              "import kotlinx.coroutines.Dispatchers",
+              "import kotlinx.coroutines.withContext",
+              "import org.json.JSONObject",
+              "import java.net.HttpURLConnection",
+              "import java.net.URL",
+          ]
+          package_end = source.find("\\n")
+          if package_end < 0:
+              raise SystemExit("MessengerRepository package declaration missing")
+          for item in imports:
+              if item not in source:
+                  source = source[:package_end + 1] + item + "\\n" + source[package_end + 1:]
+                  package_end += len(item) + 1
+
+          method = '''
+              private suspend fun sendMessagePush(conversationId: String, messageId: String) {
+                  val user = auth.currentUser ?: return
+                  val idToken = try {
+                      user.getIdToken(false).await().token
+                  } catch (_: Exception) {
+                      null
+                  } ?: return
+
+                  withContext(Dispatchers.IO) {
+                      var connection: HttpURLConnection? = null
+                      try {
+                          connection = (URL("https://social-bari-notification.mister-ukd.workers.dev/send-message").openConnection() as HttpURLConnection).apply {
+                              requestMethod = "POST"
+                              connectTimeout = 10000
+                              readTimeout = 15000
+                              doOutput = true
+                              setRequestProperty("Authorization", "Bearer $idToken")
+                              setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                          }
+                          val body = JSONObject()
+                              .put("conversationId", conversationId)
+                              .put("messageId", messageId)
+                              .toString()
+                          connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                          val code = connection.responseCode
+                          val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                          stream?.use { it.readBytes() }
+                      } catch (_: Exception) {
+                          // Push is best-effort; never fail an already committed chat message.
+                      } finally {
+                          connection?.disconnect()
+                      }
+                  }
+              }
+
+          '''
+          class_anchor = ") {\\n    fun observeConversations"
+          if "private suspend fun sendMessagePush(" not in source:
+              if class_anchor not in source:
+                  raise SystemExit("MessengerRepository class insertion anchor missing")
+              source = source.replace(class_anchor, ") {\\n" + method + "    fun observeConversations", 1)
+
+          send_start = source.index("suspend fun sendMessage(")
+          message_write = "msgRef.set(msgPayload).await()"
+          pos = source.find(message_write, send_start)
+          if pos < 0:
+              raise SystemExit("Committed message write anchor missing")
+          call = message_write + "\\n            // Best-effort push; message remains sent if notification delivery fails.\\n            sendMessagePush(conversation.id, msgRef.id)"
+          if "sendMessagePush(conversation.id, msgRef.id)" not in source:
+              source = source[:pos] + source[pos:].replace(message_write, call, 1)
+
+          if source.count("sendMessagePush(conversation.id, msgRef.id)") != 1:
+              raise SystemExit("Push invocation verification failed")
+          if "social-bari-notification.mister-ukd.workers.dev/send-message" not in source:
+              raise SystemExit("Notification Worker endpoint verification failed")
+          p.write_text(source)
+          print("Verified: authenticated push request runs after message commit and cannot block message delivery.")
+          PY
 
           # Java 17 is installed above; this optional plugin is not needed for this project.
           # Remove it because its plugin marker cannot be resolved in this build environment.
