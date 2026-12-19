@@ -53,28 +53,28 @@ jobs:
           changed = []
           errors = []
           declaration = re.compile(
-              r"\\\\n(?=(?:(?:public|private|internal)\\s+)?"
-              r"(?:class\\s|data\\s+class\\s|sealed\\s+class\\s|"
-              r"interface\\s|object\\s|enum\\s+class\\s|fun\\s|@Composable))"
+              r"\\n(?=(?:(?:public|private|internal)\s+)?
+              r"(?:class\s|data\s+class\s|sealed\s+class\s|"
+              r"interface\s|object\s|enum\s+class\s|fun\s|@Composable))"
           )
 
           for path in sorted(root.rglob("*.kt")):
               source = path.read_text(encoding="utf-8")
               original = source
-              source = source.lstrip("\\ufeff")
+              source = source.lstrip("\ufeff")
               match = declaration.search(source)
               if match:
                   header_end = match.start()
-                  header = source[:header_end].replace("\\\\n", "\\n")
+                  header = source[:header_end].replace("\\n", "\n")
                   source = header + source[header_end:]
               if source != original:
                   path.write_text(source, encoding="utf-8")
                   changed.append(path.name)
 
               lines = source.splitlines()
-              if not lines or not re.fullmatch(r"package\\s+[A-Za-z_][A-Za-z0-9_.]*", lines[0].strip()):
+              if not lines or not re.fullmatch(r"package\s+[A-Za-z_][A-Za-z0-9_.]*", lines[0].strip()):
                   errors.append(f"{path.name}: malformed package header")
-              elif any("\\\\nimport " in line for line in lines[:80]):
+              elif any("\\nimport " in line for line in lines[:80]):
                   errors.append(f"{path.name}: escaped import newline remains")
 
           if errors:
