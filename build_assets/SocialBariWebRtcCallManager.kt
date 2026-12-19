@@ -106,7 +106,8 @@ class SocialBariWebRtcCallManager(
             .whereArrayContains("participantIds", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.w(TAG, "Incoming call listener failed", error)
+                    Log.w(TAG, "Incoming-call query failed", error)
+                    if (_state.value is SocialBariCallState.Idle) failFirebase("ইনকামিং কল খোঁজা", error)
                     return@addSnapshotListener
                 }
                 val invite = snapshot?.documents?.firstOrNull {
@@ -160,7 +161,7 @@ class SocialBariWebRtcCallManager(
                                 listenForCallDocument()
                                 listenForRemoteCandidates()
                             }
-                            .addOnFailureListener { fail(it.localizedMessage ?: "Could not create call invitation") }
+                            .addOnFailureListener { failFirebase("কলের আমন্ত্রণ তৈরি", it) }
                     },
                     onFailure = { fail(it) }
                 ), description) ?: fail("Peer connection is unavailable")
@@ -207,9 +208,7 @@ class SocialBariWebRtcCallManager(
                                         flushLocalCandidates()
                                         listenForCallDocument()
                                         listenForRemoteCandidates()
-                                    }.addOnFailureListener {
-                                        fail(it.localizedMessage ?: "Could not accept call")
-                                    }
+                                    }.addOnFailureListener { failFirebase("কল গ্রহণের উত্তর পাঠানো", it) }
                                 },
                                 onFailure = { fail(it) }
                             ), answer)
@@ -219,7 +218,7 @@ class SocialBariWebRtcCallManager(
                     fail(error.localizedMessage ?: "Could not prepare call")
                 }
             }
-            .addOnFailureListener { fail(it.localizedMessage ?: "Could not load call invitation") }
+            .addOnFailureListener { failFirebase("কলের আমন্ত্রণ পড়া", it) }
     }
 
     fun rejectIncoming(id: String) {
@@ -339,8 +338,8 @@ class SocialBariWebRtcCallManager(
         callListener = db.collection("calls").document(id).addSnapshotListener { doc, error ->
             if (error != null) {
                 fail(if (error.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)
-                    "কলের Firebase অনুমতি নেই (PERMISSION_DENIED)। Firestore Rules পরীক্ষা প্রয়োজন।"
-                else error.localizedMessage ?: "কলের অবস্থা পড়া যায়নি")
+                    "কলের অবস্থা পড়া: PERMISSION_DENIED (Firestore Rules / participant UID মিলছে না)।"
+                else "কলের অবস্থা পড়া ব্যর্থ: ${error.localizedMessage ?: error.code.name}")
                 return@addSnapshotListener
             }
             if (doc == null || !doc.exists()) {
@@ -374,7 +373,8 @@ class SocialBariWebRtcCallManager(
             .whereEqualTo("senderId", other)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.w(TAG, "ICE candidate listener failed", error)
+                    Log.w(TAG, "Remote ICE candidate query failed", error)
+                    failFirebase("অন্য ফোনের ICE Candidate পড়া", error)
                     return@addSnapshotListener
                 }
                 snapshot?.documentChanges?.forEach { change ->
@@ -409,7 +409,7 @@ class SocialBariWebRtcCallManager(
             return
         }
         db.collection("calls").document(id).collection("candidates").add(payload)
-            .addOnFailureListener { Log.w(TAG, "Could not publish ICE candidate", it) }
+            .addOnFailureListener { failFirebase("নিজের ICE Candidate পাঠানো", it) }
     }
 
     private val pendingLocalCandidates = mutableListOf<HashMap<String, Any>>()
@@ -418,7 +418,10 @@ class SocialBariWebRtcCallManager(
         val id = callId ?: return
         val queued = pendingLocalCandidates.toList()
         pendingLocalCandidates.clear()
-        queued.forEach { db.collection("calls").document(id).collection("candidates").add(it) }
+        queued.forEach { payload ->
+            db.collection("calls").document(id).collection("candidates").add(payload)
+                .addOnFailureListener { failFirebase("অপেক্ষমাণ ICE Candidate পাঠানো", it) }
+        }
     }
 
     private fun scheduleNoAnswerTimeout(id: String) {
@@ -438,6 +441,12 @@ class SocialBariWebRtcCallManager(
     private fun cancelNoAnswerTimeout() {
         outgoingTimeout?.let(timeoutHandler::removeCallbacks)
         outgoingTimeout = null
+    }
+
+    private fun failFirebase(stage: String, error: Exception) {
+        Log.e(TAG, "$stage failed", error)
+        val detail = error.localizedMessage?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+        fail("$stage ব্যর্থ: $detail")
     }
 
     private fun fail(message: String) {
