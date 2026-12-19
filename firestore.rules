@@ -326,6 +326,18 @@ service cloud.firestore {
              request.auth.uid in data.participantIds;
     }
 
+    // Message listeners may query by conversationId rather than participantIds.
+    // Authorize each result against the live conversation membership so the
+    // query does not need to expose or filter on the message's participant snapshot.
+    function canListConversationMessage(data) {
+      let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             exists(conversationPath) &&
+             get(conversationPath).data.participantIds is list &&
+             request.auth.uid in get(conversationPath).data.participantIds;
+    }
+
     function isValidMessage(data) {
       // Keep message checks compact; the 50-slot validator expanded beyond Firestore's
       // 1,000-expression budget when create/update also checked conversation membership.
@@ -1010,7 +1022,7 @@ service cloud.firestore {
 
     match /messages/{messageId} {
       allow get: if isValidId(messageId) && canAccessMessage(existing());
-      allow list: if canAccessMessage(resource.data);
+      allow list: if canListConversationMessage(resource.data);
 
       allow create: if isSignedIn() && isValidId(messageId) &&
                        incoming().senderId == request.auth.uid &&
