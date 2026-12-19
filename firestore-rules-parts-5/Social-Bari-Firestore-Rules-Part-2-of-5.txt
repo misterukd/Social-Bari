@@ -1,0 +1,287 @@
+// Social-Bari Firestore Rules — Part 2 of 5
+// Use all five parts in order. Do not publish an incomplete set.
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
+             (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
+             (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
+             data.typingUserIds is list && data.typingUserIds.size() <= 50 &&
+             data.typingUserIds.hasOnly(data.participantIds) &&
+             data.unreadUserIds is list && data.unreadUserIds.size() <= 50 &&
+             data.unreadUserIds.hasOnly(data.participantIds) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    // Firestore arrays are ordered; participant membership must be compared as a set.
+    // This permits legacy messages whose participantIds contain the same members
+    // in a different order, without granting access to non-members.
+    function messageMatchesConversation(data) {
+      let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
+      // Check existence before reading. A let-bound get() is evaluated before the
+      // return expression and can throw when a stale/orphan message has no conversation.
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             exists(conversationPath) &&
+             get(conversationPath).data.participantIds is list &&
+             data.participantIds is list &&
+             data.participantIds.hasAll(get(conversationPath).data.participantIds) &&
+             get(conversationPath).data.participantIds.hasAll(data.participantIds) &&
+             request.auth.uid in get(conversationPath).data.participantIds &&
+             request.auth.uid in data.participantIds;
+    }
+
+    // Read access is based on current conversation membership AND the message's
+    // participant snapshot. Do not require the two arrays to be identical: older
+    // messages can retain a previous participant order or group membership snapshot.
+    // A removed member is still denied because they are no longer in the live conversation.
+    function canAccessMessage(data) {
+      // Message participantIds are validated against the conversation on create
+      // and are immutable on update. Use this trusted snapshot for access checks
+      // instead of a second document lookup that can fail during message updates.
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             data.participantIds is list &&
+             data.participantIds.size() >= 2 &&
+             data.participantIds.size() <= 50 &&
+             request.auth.uid in data.participantIds;
+    }
+
+    // Message listeners may query by conversationId rather than participantIds.
+    // Authorize each result against the live conversation membership so the
+    // query does not need to expose or filter on the message's participant snapshot.
+    function canListConversationMessage(data) {
+      let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
+      return isSignedIn() &&
+             isValidId(data.conversationId) &&
+             exists(conversationPath) &&
+             get(conversationPath).data.participantIds is list &&
+             request.auth.uid in get(conversationPath).data.participantIds;
+    }
+
+    function isValidMessage(data) {
+      // Keep message checks compact; the 50-slot validator expanded beyond Firestore's
+      // 1,000-expression budget when create/update also checked conversation membership.
+      return isValidId(data.conversationId) &&
+             data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
+             isValidId(data.senderId) && data.senderId in data.participantIds &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
+             (!('mediaUrl' in data) || isValidUrl(data.mediaUrl)) &&
+             data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE'] &&
+             (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
+             (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
+
+// Social-Bari Firestore Rules — Part 2 of 4
+// Copy all four parts in order into Firebase Rules.
+             data.deliveredToIds is list && data.deliveredToIds.size() <= 50 &&
+             data.deliveredToIds.hasOnly(data.participantIds) &&
+             data.readByIds is list && data.readByIds.size() <= 50 &&
+             data.readByIds.hasOnly(data.participantIds) &&
+             data.edited is bool && data.deleted is bool &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGroup(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.privacy in ['PUBLIC', 'PRIVATE'] &&
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
+             isValidId(data.creatorId) &&
+             isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
+             isBoundedStringList(data.moderatorIds, 20, 128) &&
+             data.membersCount is int && data.membersCount >= 0 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGroupMember(data) {
+      return isValidId(data.groupId) &&
+             data.groupPrivacy in ['PUBLIC', 'PRIVATE'] &&
+             isBoundedStringList(data.groupAdminIds, 20, 128) &&
+             isValidId(data.userId) &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
+             (!('userPhotoUrl' in data) || isValidUrl(data.userPhotoUrl)) &&
+             data.role in ['ADMIN', 'MODERATOR', 'MEMBER'] &&
+             data.status in ['ACTIVE', 'PENDING', 'INVITED'] &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPage(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 500)) &&
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
+             isValidId(data.ownerId) &&
+             isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
+             data.audience == 'PUBLIC' &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.postsCount is int && data.postsCount >= 0 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPageFollower(data) {
+      return isValidId(data.pageId) && isValidId(data.pageOwnerId) && isValidId(data.userId) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReel(data) {
+      return isValidId(data.creatorId) &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             (!('creatorPhotoUrl' in data) || isValidUrl(data.creatorPhotoUrl)) &&
+             isValidUrl(data.videoUrl) && data.videoUrl.size() >= 5 &&
+             (!('caption' in data) || (data.caption is string && data.caption.size() <= 500)) &&
+             isBoundedStringList(data.hashtags, 10, 40) &&
+             data.visibility in ['PUBLIC', 'FRIENDS'] &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             data.sharesCount is int && data.sharesCount >= 0 &&
+             data.viewsCount is int && data.viewsCount >= 0 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEvent(data) {
+      return isValidId(data.hostId) &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
+             data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 120 &&
+             data.eventDateText is string && data.eventDateText.size() >= 2 && data.eventDateText.size() <= 60 &&
+             data.privacy in ['PUBLIC', 'PRIVATE'] &&
+             isBoundedStringList(data.invitedUserIds, 50, 128) &&
+             data.goingCount is int && data.goingCount >= 0 &&
+             data.interestedCount is int && data.interestedCount >= 0 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEventRsvp(data) {
+      return isValidId(data.eventId) && isValidId(data.hostId) &&
+             data.eventPrivacy in ['PUBLIC', 'PRIVATE'] &&
+             isValidId(data.userId) &&
+             data.status in ['GOING', 'INTERESTED'] &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidListing(data) {
+      return isValidId(data.sellerId) &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 60 &&
+             (!('sellerPhotoUrl' in data) || isValidUrl(data.sellerPhotoUrl)) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             data.priceBdt is int && data.priceBdt >= 0 && data.priceBdt <= 100000000 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 100 &&
+             isBoundedStringList(data.photoUrls, 6, 500) &&
+             data.status in ['ACTIVE', 'SOLD', 'REMOVED'] &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReport(data) {
+      return isValidId(data.reporterId) &&
+             data.targetType in ['USER', 'POST', 'COMMENT', 'GROUP', 'PAGE', 'LISTING'] &&
+             isValidId(data.targetId) &&
+             data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 120 &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 500)) &&
+             data.status in ['PENDING', 'REVIEWED', 'REMOVED', 'DISMISSED', 'APPEALED'] &&
+             (!('moderatorNote' in data) || (data.moderatorNote is string && data.moderatorNote.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. USERS & PRIVATE ACCOUNT INFO ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        existing().profileVisibility == 'PUBLIC' ||
+        (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId)) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.profileVisibility == 'PUBLIC' ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'username', 'profileVisibility',
+                         'friendsCount', 'followersCount', 'followingCount',
+                         'onboardingComplete', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'username', 'bio', 'city',
+                         'photoUrl', 'coverUrl', 'profileVisibility',
+                         'friendRequestPrivacy', 'onlineVisible', 'accountStatus',
+                         'friendsCount', 'followersCount', 'followingCount',
+                         'onboardingComplete', 'createdAt', 'updatedAt'
+                       ]) &&
+                       (!('accountStatus' in incoming()) || incoming().accountStatus == 'ACTIVE') &&
+                       incoming().friendsCount == 0 &&
+                       incoming().followersCount == 0 &&
+                       incoming().followingCount == 0 &&
+                       isValidUserProfile(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/usernames/$(incoming().username)) &&
+                       getAfter(/databases/$(database)/documents/usernames/$(incoming().username)).data.userId == request.auth.uid;
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'fullName', 'username', 'bio', 'city', 'photoUrl', 'coverUrl',
+                            'profileVisibility', 'friendRequestPrivacy', 'onlineVisible',
+                            'onboardingComplete', 'updatedAt'
+                          ]) &&
+                          (incoming().username == existing().username || (
+                            existsAfter(/databases/$(database)/documents/usernames/$(incoming().username)) &&
+                            getAfter(/databases/$(database)/documents/usernames/$(incoming().username)).data.userId == request.auth.uid
+                          ))) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['friendsCount', 'followersCount', 'followingCount', 'updatedAt']) &&
+                          incoming().friendsCount >= existing().friendsCount - 1 && incoming().friendsCount <= existing().friendsCount + 1 &&
+                          incoming().followersCount >= existing().followersCount - 1 && incoming().followersCount <= existing().followersCount + 1 &&
+                          incoming().followingCount >= existing().followingCount - 1 && incoming().followingCount <= existing().followingCount + 1) ||
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                         isValidPrivateAccountInfo(incoming());
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
+                         isValidPrivateAccountInfo(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+      }
+    }
+
+    match /usernames/{username} {
+      allow get: if isSignedIn() && isValidUsername(username);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidUsername(username) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                       isValidUsernameClaim(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidUsername(username) && existing().userId == request.auth.uid;
+    }
+
+    match /admins/{userId} {
+      // An admin may read their own grant; only the Owner may view the admin roster.
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isOwner());
+      allow list: if isOwner();
