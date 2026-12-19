@@ -88,6 +88,24 @@ jobs:
               raise SystemExit("Old Firebase Auth references remain: " + ", ".join(leftovers))
           PY
 
+          # Pin all media uploads to the Firebase project's declared default bucket.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/data/firebase/FirebaseStorageRepository.kt" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = "FirebaseStorage.getInstance().reference"
+          new = 'FirebaseStorage.getInstance("gs://social-bari.firebasestorage.app").reference'
+          count = s.count(old)
+          if count != 3:
+              raise SystemExit(f"Expected 3 Storage references, found {count}; refusing unsafe patch")
+          s = s.replace(old, new)
+          if s.count(new) != 3 or old in s:
+              raise SystemExit("Explicit Firebase Storage bucket verification failed")
+          p.write_text(s)
+          print("Verified: image, video and audio uploads use gs://social-bari.firebasestorage.app.")
+          PY
+
           # Always install the current Firebase OAuth configuration.
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
 
