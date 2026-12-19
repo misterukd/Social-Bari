@@ -175,4 +175,17 @@ call_ui = """
 s = s[:last_close] + "\n" + call_ui + s[last_close:]
 screen.write_text(s)
 
-print("Native WebRTC call integration complete.")
+# Repair an escaped newline sequence that may exist at the start of the
+# imported Messenger source. Kotlin requires a real line break after package.
+fixed = screen.read_text()
+fixed_lines = fixed.splitlines()
+if fixed_lines:
+    fixed_lines[0] = fixed_lines[0].replace(chr(92) + "n", chr(10))
+    fixed = chr(10).join(fixed_lines) + chr(10)
+screen.write_text(fixed)
+if not fixed.splitlines() or fixed.splitlines()[0].strip() != "package com.example.ui.messenger":
+    raise SystemExit("Messenger package declaration remains malformed after newline repair")
+if "fun MessengerInboxScreen(" not in fixed or "fun ChatThreadScreen(" not in fixed:
+    raise SystemExit("Messenger screen declarations missing after newline repair")
+
+print("Native WebRTC call integration complete; Messenger Kotlin header verified.")
