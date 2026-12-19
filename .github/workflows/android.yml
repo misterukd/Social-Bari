@@ -39,6 +39,48 @@ jobs:
           unzip -q "$ZIP_FILE" -d source
 
           PROJECT_DIR="source/socialbari_work"
+          # Repair escaped newlines in every Messenger Kotlin package/import header
+          # before any feature script reads or rewrites those files.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          root = Path(sys.argv[1])
+          if not root.is_dir():
+              raise SystemExit(f"Messenger source directory missing: {root}")
+
+          changed = []
+          errors = []
+          declaration = re.compile(
+              r"\\\\n(?=(?:(?:public|private|internal)\\s+)?"
+              r"(?:class\\s|data\\s+class\\s|sealed\\s+class\\s|"
+              r"interface\\s|object\\s|enum\\s+class\\s|fun\\s|@Composable))"
+          )
+
+          for path in sorted(root.rglob("*.kt")):
+              source = path.read_text(encoding="utf-8")
+              original = source
+              source = source.lstrip("\\ufeff")
+              match = declaration.search(source)
+              if match:
+                  header_end = match.start()
+                  header = source[:header_end].replace("\\\\n", "\\n")
+                  source = header + source[header_end:]
+              if source != original:
+                  path.write_text(source, encoding="utf-8")
+                  changed.append(path.name)
+
+              lines = source.splitlines()
+              if not lines or not re.fullmatch(r"package\\s+[A-Za-z_][A-Za-z0-9_.]*", lines[0].strip()):
+                  errors.append(f"{path.name}: malformed package header")
+              elif any("\\\\nimport " in line for line in lines[:80]):
+                  errors.append(f"{path.name}: escaped import newline remains")
+
+          if errors:
+              raise SystemExit("Messenger Kotlin header validation failed: " + "; ".join(errors))
+          print(f"Messenger Kotlin headers verified; normalized {len(changed)} file(s): {', '.join(changed) if changed else 'none'}")
+          PY
           # Keep Kotlin aligned with Firebase Auth's Kotlin 2.4 metadata.
           sed -i -E 's/^kotlin = "[^"]+"/kotlin = "2.4.20"/' "$PROJECT_DIR/gradle/libs.versions.toml"
           grep -Fqx 'kotlin = "2.4.20"' "$PROJECT_DIR/gradle/libs.versions.toml" || { echo "Kotlin version alignment failed"; exit 1; }
