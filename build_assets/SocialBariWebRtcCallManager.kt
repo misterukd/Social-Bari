@@ -103,7 +103,7 @@ class SocialBariWebRtcCallManager(
     fun listenForIncomingCalls() {
         if (incomingListener != null) return
         incomingListener = db.collection("calls")
-            .whereArrayContains("participantIds", uid)
+            .whereEqualTo("calleeId", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     Log.w(TAG, "Incoming-call query failed", error)
