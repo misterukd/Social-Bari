@@ -34,6 +34,19 @@ async function getDoc(path, token, project, database) {
   const j=await r.json(); if(!r.ok) throw new Error("Firestore read failed ("+r.status+")");
   return j;
 }
+async function patchDoc(path, token, project, database, fields) {
+  const base="https://firestore.googleapis.com/v1/projects/"+project+"/databases/"+database+"/documents/"+path;
+  const params=new URLSearchParams();
+  for(const key of Object.keys(fields)) params.append("updateMask.fieldPaths",key);
+  const r=await fetch(base+"?"+params.toString(),{
+    method:"PATCH",
+    headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+    body:JSON.stringify({fields})
+  });
+  const j=await r.json();
+  if(!r.ok) throw new Error("Firestore update failed ("+r.status+"): "+(j.error?.message||"unknown"));
+  return j;
+}
 const str=(doc,key)=>doc?.fields?.[key]?.stringValue||"";
 const cors={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS",
   "access-control-allow-headers":"authorization, content-type","content-type":"application/json; charset=utf-8"};
@@ -51,10 +64,15 @@ export default { async fetch(request,env) {
     if(sa.project_id!==env.FIREBASE_PROJECT_ID) throw new Error("Service-account project mismatch");
     const token=await accessToken(sa), database=env.FIRESTORE_DATABASE_ID||"(default)";
     const call=await getDoc("calls/"+encodeURIComponent(callId),token,env.FIREBASE_PROJECT_ID,database);
-    if(str(call,"callerId")!==callerId||str(call,"calleeId")!==calleeId||str(call,"status")!=="RINGING")
-      return Response.json({error:"call is not authorized or no longer ringing"},{status:403,headers:cors});
+    if(str(call,"callerId")!==callerId||str(call,"calleeId")!==calleeId||str(call,"status")!=="CALLING")
+      return Response.json({error:"call is not authorized or no longer calling"},{status:403,headers:cors});
     const conversationId=str(call,"conversationId"), callType=str(call,"callType");
     if(!conversationId||!["AUDIO","VIDEO"].includes(callType)) return Response.json({error:"invalid call document"},{status:400,headers:cors});
+    const profile=await getDoc("users/"+encodeURIComponent(calleeId),token,env.FIREBASE_PROJECT_ID,database);
+    const lastSeen=Date.parse(profile?.fields?.lastSeenAt?.timestampValue||"");
+    const foreground=profile?.fields?.isOnline?.booleanValue===true &&
+      Number.isFinite(lastSeen) && Date.now()-lastSeen<=90_000;
+    if(foreground) return Response.json({ok:true,delivery:"foreground"}, {headers:cors});
     const privateDoc=await getDoc("users/"+encodeURIComponent(calleeId)+"/private/account",token,env.FIREBASE_PROJECT_ID,database);
     const fcmToken=str(privateDoc,"fcmToken");
     if(!fcmToken) return Response.json({error:"callee has no registered FCM token"},{status:409,headers:cors});
@@ -65,6 +83,10 @@ export default { async fetch(request,env) {
         android:{priority:"HIGH",ttl:"45s"}}})});
     const result=await sent.json();
     if(!sent.ok) return Response.json({error:"FCM delivery failed",details:result.error?.message||"unknown"},{status:502,headers:cors});
-    return Response.json({ok:true,messageName:result.name||"sent"},{headers:cors});
+    await patchDoc("calls/"+encodeURIComponent(callId),token,env.FIREBASE_PROJECT_ID,database,{
+      status:{stringValue:"RINGING"},
+      updatedAt:{timestampValue:new Date().toISOString()}
+    });
+    return Response.json({ok:true,delivery:"push",messageName:result.name||"sent"},{headers:cors});
   } catch(e) { return Response.json({error:e?.message||"internal error"},{status:500,headers:cors}); }
 }};
