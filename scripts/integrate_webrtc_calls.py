@@ -32,6 +32,18 @@ controller_dst.parent.mkdir(parents=True, exist_ok=True)
 controller_dst.write_text(controller_src.read_text())
 
 s = screen.read_text()
+# Normalize escaped line breaks in the generated Kotlin header before locating package/import anchors.
+# Only the header is touched; Kotlin string literals in the implementation remain unchanged.
+package_pos = s.find("package ")
+if package_pos < 0:
+    raise SystemExit("Messenger package declaration not found")
+first_import = s.find("import ", package_pos)
+if first_import < 0:
+    raise SystemExit("Messenger imports not found")
+header = s[package_pos:first_import]
+header = header.replace(chr(92) + "n", chr(10))
+s = s[:package_pos] + header + s[first_import:]
+s = s.replace(chr(92) + "nimport ", chr(10) + "import ")
 def add_import(line):
     global s
     if line not in s:
@@ -175,16 +187,11 @@ call_ui = """
 s = s[:last_close] + "\n" + call_ui + s[last_close:]
 screen.write_text(s)
 
-# Repair an escaped newline sequence that may exist at the start of the
-# imported Messenger source. Kotlin requires a real line break after package.
 fixed = screen.read_text()
-fixed_lines = fixed.splitlines()
-if fixed_lines:
-    fixed_lines[0] = fixed_lines[0].replace(chr(92) + "n", chr(10))
-    fixed = chr(10).join(fixed_lines) + chr(10)
+fixed = fixed.lstrip("\\ufeff")
 screen.write_text(fixed)
 if not fixed.splitlines() or fixed.splitlines()[0].strip() != "package com.example.ui.messenger":
-    raise SystemExit("Messenger package declaration remains malformed after newline repair")
+    raise SystemExit("Messenger package declaration remains malformed after header normalization")
 if "fun MessengerInboxScreen(" not in fixed or "fun ChatThreadScreen(" not in fixed:
     raise SystemExit("Messenger screen declarations missing after newline repair")
 
