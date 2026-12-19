@@ -10,15 +10,15 @@ service = java / "data/firebase/SocialBariMessagingService.kt"
 # Send an authenticated push after the Firestore invitation is created.
 s = manager.read_text()
 imports = ["import com.google.firebase.auth.FirebaseAuth", "import org.json.JSONObject", "import java.net.HttpURLConnection", "import java.net.URL"]
-pos = s.find("\\n") + 1
+pos = s.find("\n") + 1
 for item in imports:
     if item not in s:
-        s = s[:pos] + item + "\\n" + s[pos:]
+        s = s[:pos] + item + "\n" + s[pos:]
         pos += len(item) + 1
-anchor = "                                callDocumentReady = true\\n"
+anchor = "                                callDocumentReady = true\n"
 if "sendIncomingCallPush(peerId, callId!!, video)" not in s:
     if anchor not in s: raise SystemExit("Outgoing-call success anchor missing")
-    s = s.replace(anchor, anchor + "                                sendIncomingCallPush(peerId, callId!!, video)\\n", 1)
+    s = s.replace(anchor, anchor + "                                sendIncomingCallPush(peerId, callId!!, video)\n", 1)
 method = """    private fun sendIncomingCallPush(peerId: String, id: String, video: Boolean) {
         val caller = FirebaseAuth.getInstance().currentUser ?: return
         caller.getIdToken(false).addOnSuccessListener { tokenResult ->
@@ -57,7 +57,7 @@ manager.write_text(s)
 # Turn FCM data messages into full-screen incoming-call notifications.
 s = service.read_text()
 if "private fun showIncomingCallNotification" not in s:
-    s = s.replace("import com.example.MainActivity\\n", "import com.example.MainActivity\\nimport com.example.ui.messenger.IncomingCallActivity\\n")
+    s = s.replace("import com.example.MainActivity\n", "import com.example.MainActivity\nimport com.example.ui.messenger.IncomingCallActivity\n")
     old = """    override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val title = message.notification?.title
@@ -113,7 +113,7 @@ if "private fun showIncomingCallNotification" not in s:
 """
     if old not in s: raise SystemExit("Expected FCM handler not found")
     s = s.replace(old, new, 1)
-    s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts"\\n        private const val CALL_CHANNEL_ID = "socialbari_incoming_calls"')
+    s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts"\n        private const val CALL_CHANNEL_ID = "socialbari_incoming_calls"')
     service.write_text(s)
 
 # Dedicated activity lets a user answer when the Messenger UI is not open.
@@ -203,9 +203,9 @@ class IncomingCallActivity : ComponentActivity() {
 m = manifest.read_text()
 if "android.permission.USE_FULL_SCREEN_INTENT" not in m:
     m = m.replace('    <uses-permission android:name="android.permission.CAMERA" />',
-                  '    <uses-permission android:name="android.permission.CAMERA" />\\n    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />')
+                  '    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />')
 if "IncomingCallActivity" not in m:
-    marker = '        <service\\n            android:name=".data.firebase.SocialBariMessagingService"'
+    marker = '        <service\n            android:name=".data.firebase.SocialBariMessagingService"'
     entry = '''        <activity
             android:name=".ui.messenger.IncomingCallActivity"
             android:excludeFromRecents="true"
