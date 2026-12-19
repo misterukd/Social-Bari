@@ -177,12 +177,12 @@ jobs:
               "import java.net.HttpURLConnection",
               "import java.net.URL",
           ]
-          package_end = source.find("\\n")
+          package_end = source.find("\n")
           if package_end < 0:
               raise SystemExit("MessengerRepository package declaration missing")
           for item in imports:
               if item not in source:
-                  source = source[:package_end + 1] + item + "\\n" + source[package_end + 1:]
+                  source = source[:package_end + 1] + item + "\n" + source[package_end + 1:]
                   package_end += len(item) + 1
 
           method = '''
@@ -222,18 +222,18 @@ jobs:
               }
 
           '''
-          class_anchor = ") {\\n    fun observeConversations"
+          class_anchor = ") {\n    fun observeConversations"
           if "private suspend fun sendMessagePush(" not in source:
               if class_anchor not in source:
                   raise SystemExit("MessengerRepository class insertion anchor missing")
-              source = source.replace(class_anchor, ") {\\n" + method + "    fun observeConversations", 1)
+              source = source.replace(class_anchor, ") {\n" + method + "    fun observeConversations", 1)
 
           send_start = source.index("suspend fun sendMessage(")
           message_write = "msgRef.set(msgPayload).await()"
           pos = source.find(message_write, send_start)
           if pos < 0:
               raise SystemExit("Committed message write anchor missing")
-          call = message_write + "\\n            // Best-effort push; message remains sent if notification delivery fails.\\n            sendMessagePush(conversation.id, msgRef.id)"
+          call = message_write + "\n            // Best-effort push; message remains sent if notification delivery fails.\n            sendMessagePush(conversation.id, msgRef.id)"
           if "sendMessagePush(conversation.id, msgRef.id)" not in source:
               source = source[:pos] + source[pos:].replace(message_write, call, 1)
 
