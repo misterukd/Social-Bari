@@ -31,19 +31,24 @@ controller_dst = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
 controller_dst.parent.mkdir(parents=True, exist_ok=True)
 controller_dst.write_text(controller_src.read_text())
 
-s = screen.read_text()
-# Normalize escaped line breaks in the generated Kotlin header before locating package/import anchors.
-# Only the header is touched; Kotlin string literals in the implementation remain unchanged.
-package_pos = s.find("package ")
-if package_pos < 0:
-    raise SystemExit("Messenger package declaration not found")
-first_import = s.find("import ", package_pos)
-if first_import < 0:
-    raise SystemExit("Messenger imports not found")
-header = s[package_pos:first_import]
-header = header.replace(chr(92) + "n", chr(10))
-s = s[:package_pos] + header + s[first_import:]
-s = s.replace(chr(92) + "nimport ", chr(10) + "import ")
+s = screen.read_text(encoding="utf-8-sig")
+# Earlier build steps can rewrite the complete Messenger file as escaped text.
+# Repair the whole file only when it has no real line breaks; otherwise repair
+# escaped separators in the package/import header without touching Kotlin strings.
+if "\n" not in s and chr(92) + "n" in s:
+    s = s.replace(chr(92) + "n", chr(10))
+else:
+    package_pos = s.find("package ")
+    if package_pos < 0:
+        raise SystemExit("Messenger package declaration not found")
+    first_decl = s.find("@Composable", package_pos)
+    if first_decl < 0:
+        first_decl = s.find("fun ", package_pos)
+    if first_decl < 0:
+        raise SystemExit("Messenger declarations not found")
+    header = s[package_pos:first_decl].replace(chr(92) + "n", chr(10))
+    s = s[:package_pos] + header + s[first_decl:]
+
 def add_import(line):
     global s
     if line not in s:
@@ -188,7 +193,7 @@ s = s[:last_close] + "\n" + call_ui + s[last_close:]
 screen.write_text(s)
 
 fixed = screen.read_text()
-fixed = fixed.lstrip("\\ufeff")
+fixed = fixed.lstrip("\ufeff")
 screen.write_text(fixed)
 if not fixed.splitlines() or fixed.splitlines()[0].strip() != "package com.example.ui.messenger":
     raise SystemExit("Messenger package declaration remains malformed after header normalization")
