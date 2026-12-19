@@ -1,5 +1,5 @@
 // Social-Bari Firestore Rules — Part 1 of 5
-// Use all five parts in order. Do not publish an incomplete set.
+// Join all five parts in order; publish only the complete combined rules.
 // Social-Bari Firestore Rules — Part 1 of 4
 // Copy all four parts in order into Firebase Rules.
 rules_version = '2';
@@ -285,3 +285,4 @@ service cloud.firestore {
              data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
              data.adminIds is list && data.adminIds.size() <= 20 && data.adminIds.hasOnly(data.participantIds) &&
              (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
