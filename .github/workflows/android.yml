@@ -536,6 +536,25 @@ jobs:
 
       - name: Apply final Messenger and approved screen corrections
         run: python3 scripts/finalize_social_bari.py source/socialbari_work/app/src/main/java/com/example
+
+      - name: Opt in to Material 3 experimental APIs used by Messenger UI
+        run: |
+          FILE="source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          test -s "$FILE"
+          python3 - "$FILE" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          annotation = "@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)"
+          if annotation not in s:
+              # Kotlin file annotations must precede the package declaration.
+              s = annotation + "\\n" + s
+              p.write_text(s)
+          if not p.read_text().startswith(annotation):
+              raise SystemExit("Material 3 opt-in annotation verification failed")
+          print("Messenger Material 3 experimental API opt-in verified.")
+          PY
       - name: Install high-resolution responsive native login screen
         run: |
           PROJECT_DIR="source/socialbari_work"
