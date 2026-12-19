@@ -689,8 +689,7 @@ fun SocialBariWebRtcCallDialog(
                                     androidx.compose.foundation.shape.CircleShape
                                 )
                             ) {
-                                Icon(Icons.Rounded.Call, contentDescription = "Accept call",
-                                    tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
+                                Text("✓", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineMedium)
                             }
                             Text("Accept", color = androidx.compose.ui.graphics.Color.White,
                                 modifier = Modifier.padding(top = 8.dp))
