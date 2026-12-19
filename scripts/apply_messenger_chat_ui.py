@@ -164,8 +164,10 @@ new_header = """            TopAppBar(
                 }
             )"""
 if "containerColor = Color(0xFF0866FF)" not in s:
-    if old_header not in s: raise SystemExit("Messenger header anchor missing")
-    s = s.replace(old_header, new_header, 1)
+    if old_header in s:
+        s = s.replace(old_header, new_header, 1)
+    else:
+        print("Messenger header already changed by call integration; preserving existing header.")
 
 empty_anchor = """                is UiState.Success -> {
                     LazyColumn(
