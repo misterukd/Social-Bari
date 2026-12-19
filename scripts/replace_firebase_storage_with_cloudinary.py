@@ -108,7 +108,7 @@ class FirebaseStorageRepository(private val context: Context) {
         input: InputStream, totalBytes: Long, folder: String, uid: String,
         filename: String, contentType: String, onProgress: (Float) -> Unit
     ): String {
-        val boundary = "----SocialBari${UUID.randomUUID().toString().replace("-", "")}"
+        val boundary = "----SocialBari" + UUID.randomUUID().toString().replace("-", "")
         val connection = (URL("https://api.cloudinary.com/v1_1/$cloudName/auto/upload")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
