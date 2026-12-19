@@ -1,0 +1,126 @@
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+java = root / "app/src/main/java/com/example"
+model = java / "data/model/SocialBariModels.kt"
+activity = java / "MainActivity.kt"
+messenger = java / "ui/messenger/MessengerScreens.kt"
+
+# Keep privacy preference separate from actual foreground presence.
+s = model.read_text()
+if "val isOnline: Boolean = false" not in s:
+    anchor = "    val onlineVisible: Boolean = true,\n"
+    if anchor not in s:
+        raise SystemExit("UserProfile onlineVisible anchor missing")
+    s = s.replace(anchor, anchor + "    val isOnline: Boolean = false,\n    val lastSeenAt: Timestamp? = null,\n", 1)
+model.write_text(s)
+
+# Mark the account online while foregrounded, with a heartbeat to expire stale sessions.
+s = activity.read_text()
+if "private fun updateMyPresence(isOnline: Boolean)" not in s:
+    for item in ["import android.os.Handler", "import android.os.Looper", "import com.google.firebase.firestore.FieldValue"]:
+        if item not in s:
+            pos = s.find("\n") + 1
+            s = s[:pos] + item + "\n" + s[pos:]
+    anchor = "class MainActivity : ComponentActivity() {\n    override fun onCreate(savedInstanceState: Bundle?) {"
+    replacement = """class MainActivity : ComponentActivity() {
+    private val presenceHandler = Handler(Looper.getMainLooper())
+    private val presenceHeartbeat = object : Runnable {
+        override fun run() {
+            updateMyPresence(true)
+            presenceHandler.postDelayed(this, 45_000L)
+        }
+    }
+
+    private fun updateMyPresence(isOnline: Boolean) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        FirebaseFirestore.getInstance(getString(R.string.firestore_database_id))
+            .collection("users").document(uid).update(
+                mapOf(
+                    "isOnline" to isOnline,
+                    "lastSeenAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).addOnFailureListener {
+                android.util.Log.w("SocialBariPresence", "Presence update failed", it)
+            }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        presenceHandler.removeCallbacks(presenceHeartbeat)
+        updateMyPresence(true)
+        presenceHandler.postDelayed(presenceHeartbeat, 45_000L)
+    }
+
+    override fun onStop() {
+        presenceHandler.removeCallbacks(presenceHeartbeat)
+        updateMyPresence(false)
+        super.onStop()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {"""
+    if anchor not in s:
+        raise SystemExit("MainActivity lifecycle anchor missing")
+    s = s.replace(anchor, replacement, 1)
+    activity.write_text(s)
+
+s = messenger.read_text()
+if "import android.text.format.DateUtils" not in s:
+    s = s.replace("package com.example.ui.messenger\n", "package com.example.ui.messenger\n\nimport android.text.format.DateUtils\n", 1)
+helper = """private fun isMessengerUserOnline(profile: UserProfile?): Boolean {
+    if (profile == null || !profile.onlineVisible || !profile.isOnline) return false
+    val lastSeen = profile.lastSeenAt?.toDate()?.time ?: return false
+    return System.currentTimeMillis() - lastSeen <= 90_000L
+}
+
+private fun messengerPresenceLabel(profile: UserProfile?): String? {
+    if (profile == null || !profile.onlineVisible) return null
+    if (isMessengerUserOnline(profile)) return "Active now"
+    val lastSeen = profile.lastSeenAt ?: return "Offline"
+    val relative = DateUtils.getRelativeTimeSpanString(
+        lastSeen.toDate().time,
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS
+    ).toString()
+    return "Last seen $relative"
+}
+
+"""
+if "private fun messengerPresenceLabel(" not in s:
+    anchor = "@Composable\nfun MessengerInboxScreen("
+    if anchor not in s:
+        raise SystemExit("MessengerInboxScreen anchor missing")
+    s = s.replace(anchor, helper + anchor, 1)
+s = s.replace(
+    "knownUsers.filter { it.userId != currentProfile.userId && it.onlineVisible }",
+    "knownUsers.filter { it.userId != currentProfile.userId && isMessengerUserOnline(it) }"
+)
+s = s.replace(
+    'val isOnline = conv.type == "DIRECT" && (peer?.onlineVisible == true)',
+    'val isOnline = conv.type == "DIRECT" && isMessengerUserOnline(peer)'
+)
+s = s.replace(
+    "if (peer.onlineVisible) Box(Modifier.align(Alignment.BottomEnd)",
+    "if (isMessengerUserOnline(peer)) Box(Modifier.align(Alignment.BottomEnd)"
+)
+s = s.replace(
+    'conv?.type == "DIRECT" && peer?.onlineVisible == true -> "Active now"',
+    'conv?.type == "DIRECT" -> messengerPresenceLabel(peer) ?: " "'
+)
+s = s.replace(
+    '''                    if (peer.onlineVisible) {
+                        Text("Active now", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
+                    }''',
+    '''                    messengerPresenceLabel(peer)?.let { presence ->
+                        Text(presence, color = if (isMessengerUserOnline(peer)) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium)
+                    }'''
+)
+if "private fun isMessengerUserOnline(" not in s or "Last seen $relative" not in s:
+    raise SystemExit("Presence helper verification failed")
+if "peer?.onlineVisible == true" in s:
+    raise SystemExit("Old privacy-flag-as-online logic remains")
+messenger.write_text(s)
+print("Verified real presence heartbeat, stale-session expiry, and last-seen labels.")
