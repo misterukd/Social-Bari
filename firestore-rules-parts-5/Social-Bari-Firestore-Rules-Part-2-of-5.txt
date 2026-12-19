@@ -1,6 +1,5 @@
 // Social-Bari Firestore Rules — Part 2 of 5
-// Use all five parts in order. Do not publish an incomplete set.
-             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+// Join all five parts in order; publish only the complete combined rules.
              (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
              (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
              (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
@@ -285,3 +284,5 @@
       // An admin may read their own grant; only the Owner may view the admin roster.
       allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isOwner());
       allow list: if isOwner();
+      // Only the fixed Owner UID may grant or revoke staff roles.
+      allow create, update: if isOwner() && isValidId(userId) &&
