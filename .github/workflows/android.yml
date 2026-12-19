@@ -226,7 +226,7 @@ jobs:
           if "private suspend fun sendMessagePush(" not in source:
               if class_anchor not in source:
                   raise SystemExit("MessengerRepository class insertion anchor missing")
-              source = source.replace(class_anchor, ") {\n" + method + "    fun observeConversations", 1)
+              source = source.replace(class_anchor, ") {\n" + method + "    private fun requireUserId", 1)
 
           send_start = source.index("suspend fun sendMessage(")
           message_write = "msgRef.set(msgPayload).await()"
