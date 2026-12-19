@@ -676,6 +676,13 @@ jobs:
           grep -Fq 'android.permission.CAMERA' source/socialbari_work/app/src/main/AndroidManifest.xml
           echo "Verified native WebRTC call manager, Messenger controls and runtime permissions."
 
+      - name: Integrate background incoming call notifications
+        run: |
+          python3 scripts/integrate_background_calls.py source/socialbari_work
+          grep -Fq 'socialbari-calls.mister-ukd.workers.dev/send-call' source/socialbari_work/app/src/main/java/com/example/ui/messenger/SocialBariWebRtcCallManager.kt
+          grep -Fq 'android.permission.USE_FULL_SCREEN_INTENT' source/socialbari_work/app/src/main/AndroidManifest.xml
+          echo 'Verified FCM background call notification integration.'
+
       - name: Add Messenger emoji picker and selectable reactions
         run: python3 scripts/add_messenger_features.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
