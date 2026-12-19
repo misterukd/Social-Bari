@@ -199,7 +199,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       calleeId: "bob_456",
       participantIds: ["alice_123", "bob_456"],
       callType: "VIDEO",
-      status: "RINGING",
+      status: "CALLING",
       offerSdp: "v=0\\r\\no=- offer",
       answerSdp: "",
       createdAt: now,
@@ -209,6 +209,10 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertFails(charlie.collection("calls").doc(callId).get());
     await assertSucceeds(bob.collection("calls").where("calleeId", "==", "bob_456").get());
     await assertFails(alice.collection("calls").where("calleeId", "==", "bob_456").get());
+    await assertSucceeds(bob.collection("calls").doc(callId).update({
+      status: "RINGING",
+      updatedAt: later,
+    }));
     await assertSucceeds(bob.collection("calls").doc(callId).update({
       status: "ACCEPTED",
       answerSdp: "v=0\\r\\no=- answer",
