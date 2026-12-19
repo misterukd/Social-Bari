@@ -49,7 +49,7 @@ class FirebaseStorageRepository(private val context: Context) {
                 val bytes = compressImageUri(uri)
                     ?: return@withContext Result.failure(IllegalArgumentException("Unable to read selected image."))
                 val url = uploadBytes(ByteArrayInputStream(bytes), bytes.size.toLong(),
-                    folder, uid, "\${UUID.randomUUID()}.jpg", "image/jpeg") { }
+                    folder, uid, "${UUID.randomUUID()}.jpg", "image/jpeg") { }
                 Result.success(url)
             } catch (e: CancellationException) {
                 throw e
@@ -72,7 +72,7 @@ class FirebaseStorageRepository(private val context: Context) {
                 val total = afd?.length?.takeIf { it > 0L } ?: -1L
                 afd?.close()
                 val url = context.contentResolver.openInputStream(uri)?.use { input ->
-                    uploadBytes(input, total, folder, uid, "\${UUID.randomUUID()}.$extension", contentType) {
+                    uploadBytes(input, total, folder, uid, "${UUID.randomUUID()}.$extension", contentType) {
                         trySend(MediaUploadState.Progress(it))
                     }
                 } ?: throw IllegalArgumentException("Unable to read selected media.")
@@ -94,7 +94,7 @@ class FirebaseStorageRepository(private val context: Context) {
                 val uid = requireUserId()
                 val url = file.inputStream().use { input ->
                     uploadBytes(input, file.length(), folder, uid,
-                        "\${UUID.randomUUID()}.m4a", "audio/mp4") { }
+                        "${UUID.randomUUID()}.m4a", "audio/mp4") { }
                 }
                 Result.success(url)
             } catch (e: CancellationException) {
@@ -108,7 +108,7 @@ class FirebaseStorageRepository(private val context: Context) {
         input: InputStream, totalBytes: Long, folder: String, uid: String,
         filename: String, contentType: String, onProgress: (Float) -> Unit
     ): String {
-        val boundary = "----SocialBari\${UUID.randomUUID().toString().replace("-", "")}"
+        val boundary = "----SocialBari${UUID.randomUUID().toString().replace("-", "")}"
         val connection = (URL("https://api.cloudinary.com/v1_1/$cloudName/auto/upload")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -128,7 +128,7 @@ class FirebaseStorageRepository(private val context: Context) {
                     out.writeBytes("\r\n")
                 }
                 field("upload_preset", uploadPreset)
-                field("folder", "social-bari/\${folder.trim('/')}/$uid")
+                field("folder", "social-bari/${folder.trim('/')}/$uid")
                 out.writeBytes("--$boundary\r\n")
                 out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"$filename\"\r\n")
                 out.writeBytes("Content-Type: $contentType\r\n\r\n")
@@ -150,7 +150,7 @@ class FirebaseStorageRepository(private val context: Context) {
             if (code !in 200..299) {
                 val message = try { JSONObject(response).optJSONObject("error")?.optString("message").orEmpty().ifBlank { response } }
                     catch (_: Exception) { response }
-                throw IllegalStateException("Cloudinary upload failed ($code): \${message.take(300)}")
+                throw IllegalStateException("Cloudinary upload failed ($code): ${message.take(300)}")
             }
             val secureUrl = JSONObject(response).optString("secure_url")
             if (secureUrl.isBlank() || !secureUrl.startsWith("https://"))
