@@ -4,6 +4,8 @@ import android.os.Handler
 import android.os.Looper
 import android.content.Context
 import android.util.Log
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +65,7 @@ sealed interface SocialBariCallState {
     data object Idle : SocialBariCallState
     data class Incoming(val callId: String, val callerName: String, val video: Boolean) : SocialBariCallState
     data class Outgoing(val callId: String, val video: Boolean) : SocialBariCallState
+    data class Ringing(val callId: String, val video: Boolean) : SocialBariCallState
     data class Connecting(val callId: String, val video: Boolean) : SocialBariCallState
     data class Active(val callId: String, val video: Boolean) : SocialBariCallState
     data class Failed(val message: String) : SocialBariCallState
@@ -104,6 +107,19 @@ class SocialBariWebRtcCallManager(
     private var candidateListener: ListenerRegistration? = null
     private val timeoutHandler = Handler(Looper.getMainLooper())
     private var outgoingTimeout: Runnable? = null
+    private var ringTone: ToneGenerator? = null
+
+    private fun startRingbackTone() {
+        runCatching {
+            if (ringTone == null) ringTone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 75)
+            ringTone?.startTone(ToneGenerator.TONE_SUP_RINGTONE)
+        }.onFailure { Log.w(TAG, "Could not start ringback tone", it) }
+    }
+
+    private fun stopRingbackTone() {
+        runCatching { ringTone?.stopTone(); ringTone?.release() }
+        ringTone = null
+    }
 
     fun listenForIncomingCalls() {
         if (incomingListener != null) return
@@ -118,7 +134,7 @@ class SocialBariWebRtcCallManager(
                 val invite = snapshot?.documents?.firstOrNull {
                     it.getString("conversationId") == conversationId &&
                         it.getString("calleeId") == uid &&
-                        it.getString("status") == "RINGING"
+                        it.getString("status") == "CALLING"
                 } ?: return@addSnapshotListener
                 if (_state.value is SocialBariCallState.Idle) {
                     _state.value = SocialBariCallState.Incoming(
@@ -126,6 +142,8 @@ class SocialBariWebRtcCallManager(
                         invite.getString("callerName") ?: "Social-Bari user",
                         invite.getString("callType") == "VIDEO"
                     )
+                    invite.reference.update("status", "RINGING", "updatedAt", FieldValue.serverTimestamp())
+                        .addOnFailureListener { Log.w(TAG, "Could not acknowledge incoming call", it) }
                 }
             }
     }
@@ -150,7 +168,7 @@ class SocialBariWebRtcCallManager(
                             "calleeId" to peerId,
                             "participantIds" to participants,
                             "callType" to if (video) "VIDEO" else "AUDIO",
-                            "status" to "RINGING",
+                            "status" to "CALLING",
                             "offerSdp" to description.description,
                             "answerSdp" to "",
                             "createdAt" to FieldValue.serverTimestamp(),
@@ -160,6 +178,7 @@ class SocialBariWebRtcCallManager(
                             .addOnSuccessListener {
                                 callDocumentReady = true
                                 _state.value = SocialBariCallState.Outgoing(callId!!, video)
+                                startRingbackTone()
                                 scheduleNoAnswerTimeout(callId!!)
                                 flushCandidates()
                                 flushLocalCandidates()
@@ -178,6 +197,7 @@ class SocialBariWebRtcCallManager(
 
     fun acceptIncoming(id: String) {
         if (_state.value !is SocialBariCallState.Incoming) return
+        stopRingbackTone()
         callId = id
         db.collection("calls").document(id).get()
             .addOnSuccessListener { doc ->
@@ -227,6 +247,7 @@ class SocialBariWebRtcCallManager(
     }
 
     fun rejectIncoming(id: String) {
+        stopRingbackTone()
         db.collection("calls").document(id).update(
             mapOf("status" to "REJECTED", "updatedAt" to FieldValue.serverTimestamp())
         ).addOnCompleteListener {
@@ -236,6 +257,7 @@ class SocialBariWebRtcCallManager(
     }
 
     fun endCall() {
+        stopRingbackTone()
         val id = callId
         if (id != null) {
             db.collection("calls").document(id).update(
@@ -353,11 +375,18 @@ class SocialBariWebRtcCallManager(
             }
             when (doc.getString("status")) {
                 "REJECTED", "ENDED" -> {
+                    stopRingbackTone()
                     cancelNoAnswerTimeout()
                     cleanup()
                     _state.value = SocialBariCallState.Idle
                 }
+                "RINGING" -> {
+                    if (_state.value is SocialBariCallState.Outgoing || _state.value is SocialBariCallState.Connecting) {
+                        _state.value = SocialBariCallState.Ringing(id, isVideoCall)
+                    }
+                }
                 "ACCEPTED" -> {
+                    stopRingbackTone()
                     cancelNoAnswerTimeout()
                     val answer = doc.getString("answerSdp").orEmpty()
                     if (answer.isNotBlank() && !remoteDescriptionSet) {
@@ -432,7 +461,7 @@ class SocialBariWebRtcCallManager(
     private fun scheduleNoAnswerTimeout(id: String) {
         cancelNoAnswerTimeout()
         val task = Runnable {
-            if (callId == id && _state.value is SocialBariCallState.Outgoing) {
+            if (callId == id && (_state.value is SocialBariCallState.Outgoing || _state.value is SocialBariCallState.Ringing)) {
                 db.collection("calls").document(id).update(
                     mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
                 )
@@ -455,6 +484,7 @@ class SocialBariWebRtcCallManager(
     }
 
     private fun fail(message: String) {
+        stopRingbackTone()
         cancelNoAnswerTimeout()
         Log.w(TAG, message)
         cleanup()
@@ -462,6 +492,7 @@ class SocialBariWebRtcCallManager(
     }
 
     private fun cleanup() {
+        stopRingbackTone()
         cancelNoAnswerTimeout()
         callListener?.remove(); callListener = null
         candidateListener?.remove(); candidateListener = null
@@ -550,6 +581,7 @@ fun SocialBariWebRtcCallDialog(
     val video = when (val current = state) {
         is SocialBariCallState.Incoming -> current.video
         is SocialBariCallState.Outgoing -> current.video
+        is SocialBariCallState.Ringing -> current.video
         is SocialBariCallState.Connecting -> current.video
         is SocialBariCallState.Active -> current.video
         else -> false
@@ -561,6 +593,7 @@ fun SocialBariWebRtcCallDialog(
     val status = when (state) {
         is SocialBariCallState.Incoming -> if (video) "Incoming video call" else "Incoming audio call"
         is SocialBariCallState.Outgoing -> "Calling…"
+        is SocialBariCallState.Ringing -> "Ringing…"
         is SocialBariCallState.Connecting -> "Connecting securely…"
         is SocialBariCallState.Active -> "Connected"
         is SocialBariCallState.Failed -> (state as SocialBariCallState.Failed).message
@@ -577,10 +610,17 @@ fun SocialBariWebRtcCallDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        val callView = androidx.compose.ui.platform.LocalView.current
         androidx.compose.material3.Surface(
             modifier = Modifier.fillMaxSize(),
             color = androidx.compose.ui.graphics.Color(0xFF071B43)
         ) {
+            androidx.compose.runtime.SideEffect {
+                val dialogWindow = (callView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                dialogWindow?.statusBarColor = android.graphics.Color.rgb(7, 27, 67)
+                dialogWindow?.navigationBarColor = android.graphics.Color.rgb(7, 27, 67)
+                dialogWindow?.decorView?.systemUiVisibility = 0
+            }
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
@@ -591,12 +631,6 @@ fun SocialBariWebRtcCallDialog(
                         "Social-Bari",
                         style = MaterialTheme.typography.titleLarge,
                         color = androidx.compose.ui.graphics.Color.White
-                    )
-                    Text(
-                        if (video) "VIDEO CALL" else "AUDIO CALL",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = androidx.compose.ui.graphics.Color(0xFFB9C9E8),
-                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
 
