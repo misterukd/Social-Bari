@@ -163,6 +163,7 @@ if last_close < 0:
 call_ui = """
     SocialBariWebRtcCallDialog(
         manager = callManager,
+        otherPartyName = peer?.fullName ?: "Social-Bari user",
         onAccept = { id ->
             val incoming = callState as? SocialBariCallState.Incoming
             acceptCall(id, incoming?.video == true)
