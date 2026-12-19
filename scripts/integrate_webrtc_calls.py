@@ -41,12 +41,14 @@ else:
     package_pos = s.find("package ")
     if package_pos < 0:
         raise SystemExit("Messenger package declaration not found")
-    # Repair escaped line separators before the package declaration too.
-    # A file-level @file:OptIn annotation may precede package and was
-    # previously left as a literal "\\n", making the package invisible to Kotlin.
+    # Normalize escaped line breaks in the file annotation prefix. Re-find
+    # the package after normalization because replacing \\n changes offsets.
     prefix = s[:package_pos].replace(chr(92) + "n", chr(10))
-    s = prefix + s[package_pos:]
+    suffix = s[package_pos:]
+    s = prefix + suffix
     package_pos = s.find("package ")
+    if package_pos < 0:
+        raise SystemExit("Messenger package declaration lost during header normalization")
     first_decl = s.find("@Composable", package_pos)
     if first_decl < 0:
         first_decl = s.find("fun ", package_pos)
@@ -204,7 +206,8 @@ screen.write_text(fixed)
 import re
 # Kotlin permits comments/blank lines before the package declaration.
 # Validate the declaration itself, not that it must be physical line 1.
-if not re.search(r"(?m)^\\s*package\\s+com\\.example\\.ui\\.messenger\\s*$", fixed):
+# The regex uses real whitespace tokens (single backslashes in a raw string).
+if not re.search(r"(?m)^\s*package\s+com\.example\.ui\.messenger\s*$", fixed):
     preview = repr(fixed[:240])
     raise SystemExit("Messenger package declaration missing or malformed after header normalization: " + preview)
 if "fun MessengerInboxScreen(" not in fixed or "fun ChatThreadScreen(" not in fixed:
