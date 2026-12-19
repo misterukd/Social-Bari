@@ -222,7 +222,7 @@ jobs:
               }
 
           '''
-          class_anchor = ") {\n    fun observeConversations"
+          class_anchor = ") {\n    private fun requireUserId"
           if "private suspend fun sendMessagePush(" not in source:
               if class_anchor not in source:
                   raise SystemExit("MessengerRepository class insertion anchor missing")
