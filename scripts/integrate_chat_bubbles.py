@@ -102,7 +102,18 @@ for file, title, desc in [
 s = service.read_text()
 if "BubbleMetadata" not in s:
     s = s.replace("import android.app.NotificationChannel", "import android.app.NotificationChannel\nimport android.app.Person\nimport android.content.pm.ShortcutInfo\nimport android.graphics.drawable.Icon")
-    s = s.replace("import androidx.core.app.NotificationCompat\nimport androidx.core.graphics.drawable.IconCompat", "import androidx.core.app.NotificationCompat\nimport kotlinx.coroutines.runBlocking\nimport kotlinx.coroutines.flow.first\nimport com.example.data.preferences.UserPreferencesRepository")
+    # Insert coroutine/DataStore imports after package declaration, independently of AndroidX imports.
+    required_imports = [
+        "import kotlinx.coroutines.runBlocking",
+        "import kotlinx.coroutines.flow.first",
+        "import com.example.data.preferences.UserPreferencesRepository",
+    ]
+    for required_import in required_imports:
+        if required_import not in s:
+            package_line = next((line for line in s.splitlines() if line.startswith("package ")), None)
+            if not package_line:
+                raise SystemExit("Messaging service package declaration missing")
+            s = s.replace(package_line, package_line + "\\n" + required_import, 1)
     # A normal alert is always shown. Bubble metadata is attached only when enabled.
     s = s.replace('        showLocalNotification(title = title, body = body)',
                   '        showLocalNotification(title = title, body = body, data = message.data)')
