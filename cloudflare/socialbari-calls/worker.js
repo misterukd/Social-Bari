@@ -47,7 +47,16 @@ export default { async fetch(request,env) {
     const payload=await request.json(), callId=String(payload.callId||""), calleeId=String(payload.calleeId||"");
     if(!callId||!calleeId) return Response.json({error:"missing callId/calleeId"},{status:400,headers:cors});
     const callerId=await verifyCaller(auth.slice(7),env.FIREBASE_WEB_API_KEY);
-    const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    // Accept either one JSON secret or the split Cloudflare secrets used by this project.
+    const sa = env.FIREBASE_SERVICE_ACCOUNT_JSON
+      ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON)
+      : {
+          project_id: env.FIREBASE_PROJECT_ID,
+          client_email: env.FIREBASE_CLIENT_EMAIL,
+          private_key: (env.FIREBASE_PRIVATE_KEY || "").replaceAll("\\n", "\n")
+        };
+    if(!sa.project_id||!sa.client_email||!sa.private_key)
+      throw new Error("Missing Firebase service-account configuration");
     if(sa.project_id!==env.FIREBASE_PROJECT_ID) throw new Error("Service-account project mismatch");
     const token=await accessToken(sa), database=env.FIRESTORE_DATABASE_ID||"(default)";
     const call=await getDoc("calls/"+encodeURIComponent(callId),token,env.FIREBASE_PROJECT_ID,database);
@@ -55,11 +64,8 @@ export default { async fetch(request,env) {
       return Response.json({error:"call is not authorized or no longer calling"},{status:403,headers:cors});
     const conversationId=str(call,"conversationId"), callType=str(call,"callType");
     if(!conversationId||!["AUDIO","VIDEO"].includes(callType)) return Response.json({error:"invalid call document"},{status:400,headers:cors});
-    const profile=await getDoc("users/"+encodeURIComponent(calleeId),token,env.FIREBASE_PROJECT_ID,database);
-    const lastSeen=Date.parse(profile?.fields?.lastSeenAt?.timestampValue||"");
-    const foreground=profile?.fields?.isOnline?.booleanValue===true &&
-      Number.isFinite(lastSeen) && Date.now()-lastSeen<=90_000;
-    if(foreground) return Response.json({ok:true,delivery:"foreground"}, {headers:cors});
+    // Always send the high-priority call push. App presence can remain stale
+    // while the user is on Home or has left Messenger, so it must not suppress ringing.
     const privateDoc=await getDoc("users/"+encodeURIComponent(calleeId)+"/private/account",token,env.FIREBASE_PROJECT_ID,database);
     const fcmToken=str(privateDoc,"fcmToken");
     if(!fcmToken) return Response.json({error:"callee has no registered FCM token"},{status:409,headers:cors});
