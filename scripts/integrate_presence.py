@@ -60,7 +60,7 @@ if "private fun updateMyPresence(isOnline: Boolean)" not in a:
         super.onStop()
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {"""
+"""
     if anchor not in a:
         raise SystemExit("MainActivity class anchor missing")
     a = a.replace(anchor, replacement, 1)
