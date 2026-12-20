@@ -4,12 +4,12 @@ Authenticated AI chat backend for the Social-Bari Android app. The Android APK c
 
 ## Safeguards
 - Verifies each Firebase ID token with Firebase Identity Toolkit.
-- Per-user Cloudflare rate limit: 10 requests per 60 seconds.
+- Approximate per-user Cloudflare rate limit: 10 requests per 60 seconds per Cloudflare location (not a strict global quota).
 - At most 12 recent chat messages, 4,000 characters each.
 - Only user/assistant roles are accepted; the system prompt is server-owned.
 - Fixed OpenAI Chat Completions URL; clients cannot choose a provider URL.
 - Does not read private Firestore data or claim to perform app actions.
-- Does not log chat prompts or return provider diagnostics.
+- The Worker does not log chat prompts or return provider diagnostics. Prompts are forwarded to OpenAI to generate replies; users should not submit passwords, OTPs or sensitive data.
 
 ## Deploy
 From this directory, set secrets and deploy:
