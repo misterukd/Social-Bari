@@ -296,24 +296,25 @@ for imp in ["import androidx.compose.runtime.mutableStateOf", "import android.co
     if imp not in a:
         a = a.replace("import androidx.compose.runtime.remember\n", "import androidx.compose.runtime.remember\n" + imp + "\n", 1)
 if "private val chatOpenRequest" not in a:
-    a = a.replace('''class MainActivity : ComponentActivity() {
-    private val presenceHandler''', '''class MainActivity : ComponentActivity() {
-    private val chatOpenRequest = mutableStateOf<Pair<String, Long>?>(null)
-    private var chatOpenSequence = 0L
-
-    private fun captureChatOpenIntent(source: Intent?) {
+    a = a.replace("class MainActivity : ComponentActivity() {", "class MainActivity : ComponentActivity() {\\n    private val chatOpenRequest = mutableStateOf<Pair<String, Long>?>(null)", 1)
+if "private var chatOpenSequence" not in a:
+    a = a.replace("    private val chatOpenRequest = mutableStateOf<Pair<String, Long>?>(null)", "    private val chatOpenRequest = mutableStateOf<Pair<String, Long>?>(null)\\n    private var chatOpenSequence = 0L", 1)
+if "private fun captureChatOpenIntent" not in a:
+    a = a.replace("    private val presenceHandler", """    private fun captureChatOpenIntent(source: Intent?) {
         val conversationId = source?.getStringExtra("conversationId")?.takeIf { it.isNotBlank() } ?: return
         chatOpenSequence += 1L
         chatOpenRequest.value = conversationId to chatOpenSequence
     }
 
-    override fun onNewIntent(intent: Intent) {
+    private val presenceHandler""", 1)
+if "override fun onNewIntent(intent: Intent)" not in a:
+    a = a.replace("    private val presenceHandler", """    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         captureChatOpenIntent(intent)
     }
 
-    private val presenceHandler''', 1)
+    private val presenceHandler""", 1)
 on_create_anchor = "        super.onCreate(savedInstanceState)\n        window.setSoftInputMode"
 on_create_pos = a.find("override fun onCreate")
 if on_create_pos >= 0 and "captureChatOpenIntent(intent)" not in a[on_create_pos:on_create_pos + 250]:
