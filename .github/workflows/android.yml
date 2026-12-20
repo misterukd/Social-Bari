@@ -762,6 +762,14 @@ jobs:
           grep -Fq 'Last seen $relative' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
           echo 'Verified foreground presence heartbeat and relative last-seen labels.'
 
+      - name: Integrate Social Bari AI for all signed-in users
+        run: |
+          python3 scripts/add_social_bari_ai.py source/socialbari_work
+          grep -Fq 'SocialBariAiScreen()' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'route = SocialBariRoutes.AI' source/socialbari_work/app/src/main/java/com/example/ui/tabs/MainTabScreens.kt
+          grep -Fq 'FirebaseAuth.getInstance().currentUser' source/socialbari_work/app/src/main/java/com/example/ui/ai/SocialBariAiScreen.kt
+          echo 'Social Bari AI chat UI and Firebase-authenticated client integrated.'
+
       - name: Add Messenger emoji picker and selectable reactions
         run: python3 scripts/add_messenger_features.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
