@@ -102,7 +102,7 @@ for file, title, desc in [
 s = service.read_text()
 if "BubbleMetadata" not in s:
     s = s.replace("import android.app.NotificationChannel", "import android.app.NotificationChannel\nimport android.app.Person\nimport android.content.pm.ShortcutInfo\nimport android.graphics.drawable.Icon\nimport android.app.PendingIntent")
-    s = s.replace("import androidx.core.app.NotificationCompat", "import androidx.core.app.NotificationCompat\nimport androidx.core.app.Person as CompatPerson")
+    s = s.replace("import androidx.core.app.NotificationCompat", "import androidx.core.app.NotificationCompat\nimport kotlinx.coroutines.runBlocking\nimport kotlinx.coroutines.flow.first\nimport com.example.data.preferences.UserPreferencesRepository")
     # A normal alert is always shown. Bubble metadata is attached only when enabled.
     s = s.replace('        showLocalNotification(title = title, body = body)',
                   '        showLocalNotification(title = title, body = body, data = message.data)')
