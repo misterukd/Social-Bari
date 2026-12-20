@@ -152,6 +152,7 @@ fun SocialBariAiScreen() {
                 Text("পাঠান")
             }
         }
+        Text("আপনার প্রশ্ন AI প্রদানকারীর কাছে পাঠানো হয়। পাসওয়ার্ড, OTP বা গোপন তথ্য দেবেন না।", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("AI-এর উত্তর ভুল হতে পারে; গুরুত্বপূর্ণ তথ্য যাচাই করুন।", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
