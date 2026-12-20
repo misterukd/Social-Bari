@@ -182,3 +182,211 @@ for path, needle in [(prefs, "chatBubblesEnabled"), (settings, "settings_chat_bu
                      (service, "BubbleMetadata"), (service, "setAllowBubbles(true)")]:
     if needle not in path.read_text(): raise SystemExit(f"Chat bubble integration missing {needle}")
 print("Chat bubble preference and Android native bubble notification integration verified.")
+
+
+# Runtime fixes: profile avatar, Android bubble Activity requirements, and tap-to-chat routing.
+# This block is deliberately idempotent because the build workflow regenerates the app from ZIP.
+service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+activity = root / "app/src/main/java/com/example/MainActivity.kt"
+manifest = root / "app/src/main/AndroidManifest.xml"
+
+s = service.read_text()
+s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts_v2"')
+for imp in [
+    "import android.graphics.BitmapFactory",
+    "import java.net.HttpURLConnection",
+    "import java.net.URL",
+    "import kotlinx.coroutines.Dispatchers",
+]:
+    if imp not in s:
+        s = s.replace("package com.example.data.firebase\n", "package com.example.data.firebase\n" + imp + "\n", 1)
+
+if "private fun loadBubbleAvatarIcon" not in s:
+    anchor = "    private fun showLocalNotification(title: String, body: String, data: Map<String, String>) {"
+    helper = '''    private fun loadBubbleAvatarIcon(url: String): IconCompat? {
+        if (url.isBlank()) return null
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3500
+                readTimeout = 3500
+                instanceFollowRedirects = true
+            }
+            connection.inputStream.use { stream ->
+                val bitmap = BitmapFactory.decodeStream(stream) ?: return null
+                IconCompat.createWithAdaptiveBitmap(bitmap)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not load sender avatar for chat bubble", e)
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+'''
+    if anchor not in s:
+        raise SystemExit("showLocalNotification anchor missing")
+    s = s.replace(anchor, helper + anchor, 1)
+
+# Keep ordinary alerts independent; bubbles are only added when the user enabled them.
+s = s.replace('''                NotificationManager.IMPORTANCE_HIGH
+            ).apply { setAllowBubbles(true) }
+            manager.createNotificationChannel(channel)''', '''                NotificationManager.IMPORTANCE_HIGH
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) channel.setAllowBubbles(true)
+            manager.createNotificationChannel(channel)''', 1)
+
+if 'val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["avatarUrl"].orEmpty()) }' not in s:
+    s = s.replace('''            val person = Person.Builder().setName(title).setImportant(true).build()
+            val shortcut = ShortcutInfo.Builder(this, shortcutId)
+                .setShortLabel(title.take(30))
+                .setLongLabel(title.take(60))
+                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))''', '''            val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["avatarUrl"].orEmpty()) }
+            val person = Person.Builder().setName(title)
+                .setIcon(avatarIcon?.toIcon() ?: Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setImportant(true).build()
+            val shortcut = ShortcutInfo.Builder(this, shortcutId)
+                .setShortLabel(title.take(30))
+                .setLongLabel(title.take(60))
+                .setIcon(avatarIcon?.toIcon() ?: Icon.createWithResource(this, R.mipmap.ic_launcher))''', 1)
+    s = s.replace(
+        'NotificationCompat.BubbleMetadata.Builder(bubblePending, IconCompat.createWithResource(this, R.mipmap.ic_launcher))',
+        'NotificationCompat.BubbleMetadata.Builder(bubblePending, avatarIcon ?: IconCompat.createWithResource(this, R.mipmap.ic_launcher))',
+        1
+    )
+
+old_intent = '''        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )'''
+new_intent = '''        val conversationId = data["conversationId"].orEmpty()
+        val senderId = data["senderId"].orEmpty()
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (conversationId.isNotBlank()) {
+                action = "com.socialbari.OPEN_CHAT"
+                putExtra("conversationId", conversationId)
+                putExtra("senderId", senderId)
+            }
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            if (conversationId.isNotBlank()) conversationId.hashCode() else System.currentTimeMillis().toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )'''
+if old_intent in s:
+    s = s.replace(old_intent, new_intent, 1)
+s = s.replace('''        val conversationId = data["conversationId"].orEmpty()
+        val senderId = data["senderId"].orEmpty()
+        if (Build.VERSION.SDK_INT >= 30''', '''        if (Build.VERSION.SDK_INT >= 30''', 1)
+for needle in ['socialbari_alerts_v2', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
+    if needle not in s:
+        raise SystemExit("Messaging service runtime fix missing: " + needle)
+service.write_text(s)
+
+a = activity.read_text()
+for imp in ["import androidx.compose.runtime.mutableStateOf", "import android.content.Intent"]:
+    if imp not in a:
+        a = a.replace("import androidx.compose.runtime.remember\n", "import androidx.compose.runtime.remember\n" + imp + "\n", 1)
+if "private val chatOpenRequest" not in a:
+    a = a.replace('''class MainActivity : ComponentActivity() {
+    private val presenceHandler''', '''class MainActivity : ComponentActivity() {
+    private val chatOpenRequest = mutableStateOf<Pair<String, Long>?>(null)
+    private var chatOpenSequence = 0L
+
+    private fun captureChatOpenIntent(source: Intent?) {
+        val conversationId = source?.getStringExtra("conversationId")?.takeIf { it.isNotBlank() } ?: return
+        chatOpenSequence += 1L
+        chatOpenRequest.value = conversationId to chatOpenSequence
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureChatOpenIntent(intent)
+    }
+
+    private val presenceHandler''', 1)
+on_create_anchor = "        super.onCreate(savedInstanceState)\n        window.setSoftInputMode"
+on_create_pos = a.find("override fun onCreate")
+if on_create_pos >= 0 and "captureChatOpenIntent(intent)" not in a[on_create_pos:on_create_pos + 250]:
+    if on_create_anchor not in a:
+        raise SystemExit("MainActivity onCreate anchor missing")
+    a = a.replace(on_create_anchor, "        super.onCreate(savedInstanceState)\n        captureChatOpenIntent(intent)\n        window.setSoftInputMode", 1)
+if "chatOpenRequest = chatOpenRequest.value" not in a:
+    a = a.replace('''                    onClearSearchHistory = { scope.launch { prefsRepository.clearSearchHistory() } }
+                )''', '''                    onClearSearchHistory = { scope.launch { prefsRepository.clearSearchHistory() } },
+                    chatOpenRequest = chatOpenRequest.value
+                )''', 1)
+if "chatOpenRequest: Pair<String, Long>? = null" not in a:
+    a = a.replace('''    onClearSearchHistory: () -> Unit,
+    auth: FirebaseAuth = FirebaseAuth.getInstance()''', '''    onClearSearchHistory: () -> Unit,
+    chatOpenRequest: Pair<String, Long>? = null,
+    auth: FirebaseAuth = FirebaseAuth.getInstance()''', 1)
+host_call = a.find("AuthenticatedSessionHost(", a.find("fun SocialBariRoot"))
+host_sig = a.find("private fun AuthenticatedSessionHost(")
+if host_call >= 0 and host_sig >= 0 and "chatOpenRequest = chatOpenRequest" not in a[host_call:host_sig]:
+    a = a.replace('''                onClearSearchHistory = onClearSearchHistory
+            )''', '''                onClearSearchHistory = onClearSearchHistory,
+                chatOpenRequest = chatOpenRequest
+            )''', 1)
+if "chatOpenRequest: Pair<String, Long>?" not in a[host_sig:host_sig + 300]:
+    a = a.replace('''private fun AuthenticatedSessionHost(
+    firebaseUser: FirebaseUser,''', '''private fun AuthenticatedSessionHost(
+    firebaseUser: FirebaseUser,
+    chatOpenRequest: Pair<String, Long>?,''', 1)
+# Forward the request to the composable that owns the NavController.
+if "chatOpenRequest = chatOpenRequest" not in a[a.find("SocialBariAppShell("):a.find("fun SocialBariAppShell(")]:
+    a = a.replace('''                    onSignOut = performSignOut
+                )''', '''                    onSignOut = performSignOut,
+                    chatOpenRequest = chatOpenRequest
+                )''', 1)
+shell_sig = a.find("fun SocialBariAppShell(")
+if shell_sig >= 0 and "chatOpenRequest: Pair<String, Long>?" not in a[shell_sig:shell_sig + 1000]:
+    a = a.replace('''    onSignOut: () -> Unit
+) {
+    val navController = rememberNavController()''', '''    onSignOut: () -> Unit,
+    chatOpenRequest: Pair<String, Long>?
+) {
+    val navController = rememberNavController()''', 1)
+if "LaunchedEffect(chatOpenRequest?.second)" not in a:
+    anchor = '''    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()'''
+    replacement = '''    val navController = rememberNavController()
+    LaunchedEffect(chatOpenRequest?.second) {
+        val conversationId = chatOpenRequest?.first
+        if (!conversationId.isNullOrBlank()) {
+            navController.navigate(SocialBariRoutes.chatThreadRoute(conversationId)) {
+                launchSingleTop = true
+            }
+        }
+    }
+    val backStackEntry by navController.currentBackStackEntryAsState()'''
+    if anchor not in a:
+        raise SystemExit("NavController insertion anchor missing")
+    a = a.replace(anchor, replacement, 1)
+for needle in ['override fun onNewIntent(intent: Intent)', 'captureChatOpenIntent(intent)', 'LaunchedEffect(chatOpenRequest?.second)', 'chatThreadRoute(conversationId)']:
+    if needle not in a:
+        raise SystemExit("MainActivity runtime fix missing: " + needle)
+activity.write_text(a)
+
+m = manifest.read_text()
+m = m.replace('''            android:name=".MainActivity"
+            android:exported="true"''', '''            android:name=".MainActivity"
+            android:allowEmbedded="true"
+            android:resizeableActivity="true"
+            android:documentLaunchMode="always"
+            android:exported="true"''', 1)
+for needle in ['android:allowEmbedded=', 'android:resizeableActivity=']:
+    if needle not in m:
+        raise SystemExit("Bubble Activity manifest requirement missing: " + needle)
+manifest.write_text(m)
+
+print("Verified: profile-avatar bubble, stable notification channel, cold/warm tap-to-chat routing, and resizable bubble Activity.")
