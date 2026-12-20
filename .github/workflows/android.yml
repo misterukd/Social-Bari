@@ -752,6 +752,7 @@ jobs:
       - name: Integrate configurable Messenger chat bubbles
         run: |
           python3 scripts/integrate_chat_bubbles.py source/socialbari_work
+          python3 scripts/fix_message_notification_channel.py source/socialbari_work
           echo 'Verified configurable chat bubble and status notification integration.'
 
       - name: Integrate real Messenger presence and last-seen status
