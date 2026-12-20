@@ -47,10 +47,10 @@ export default {
       if (messages[messages.length - 1].role !== "user") return respond({error: "Last message must be from the user."}, 400);
       const result = await env.AI.run(env.AI_MODEL || "@cf/zai-org/glm-4.7-flash", {
         messages: [{role: "system", content: SYSTEM_PROMPT}].concat(messages),
-        max_tokens: 900,
+        max_completion_tokens: 900,
         temperature: 0.7
       });
-      const answer = result && (result.response || result.output_text);
+      const answer = result && (result.response || result.output_text || (result.choices && result.choices[0] && result.choices[0].message && result.choices[0].message.content));
       if (typeof answer !== "string" || !answer.trim()) return respond({error: "AI returned an empty response."}, 502);
       return respond({reply: answer.trim(), model: env.AI_MODEL || "@cf/zai-org/glm-4.7-flash"});
     } catch (error) {
