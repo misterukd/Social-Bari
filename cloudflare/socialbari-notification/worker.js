@@ -37,7 +37,10 @@ export default {async fetch(request,env) {
     if(!/^[A-Za-z0-9_-]{1,150}$/.test(conversationId)||!/^[A-Za-z0-9_-]{1,150}$/.test(messageId))
       return Response.json({error:"invalid conversationId/messageId"},{status:400,headers:cors});
     const senderId=await verifyCaller(auth.slice(7),env.FIREBASE_WEB_API_KEY);
-    const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    const sa=env.FIREBASE_SERVICE_ACCOUNT_JSON
+      ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON)
+      : {project_id:env.FIREBASE_PROJECT_ID,client_email:env.FIREBASE_CLIENT_EMAIL,private_key:(env.FIREBASE_PRIVATE_KEY||"").replaceAll("\\n","\n")};
+    if(!sa.project_id||!sa.client_email||!sa.private_key) throw new Error("Missing Firebase service-account configuration");
     if(sa.project_id!==env.FIREBASE_PROJECT_ID) throw new Error("Service-account project mismatch");
     const token=await accessToken(sa), db=env.FIRESTORE_DATABASE_ID||"(default)", project=env.FIREBASE_PROJECT_ID;
     const msg=await getDoc("messages/"+messageId,token,project,db);
