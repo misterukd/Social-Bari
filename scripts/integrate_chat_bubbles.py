@@ -161,7 +161,8 @@ if "BubbleMetadata" not in s:
                 .build()
             try {
                 getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
-                builder.setShortcutId(shortcutId)
+                builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setShortcutId(shortcutId)
                     .setBubbleMetadata(NotificationCompat.BubbleMetadata.Builder(bubblePending, IconCompat.createWithResource(this, R.mipmap.ic_launcher))
                         .setDesiredHeight(600).setAutoExpandBubble(false).setSuppressNotification(false).build())
             } catch (e: Exception) {
