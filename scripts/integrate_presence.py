@@ -23,7 +23,7 @@ if "private fun updateMyPresence(isOnline: Boolean)" not in a:
         if item not in a:
             pos = a.find("\n") + 1
             a = a[:pos] + item + "\n" + a[pos:]
-    anchor = "class MainActivity : ComponentActivity() {\n    override fun onCreate(savedInstanceState: Bundle?) {"
+    anchor = "class MainActivity : ComponentActivity() {"
     replacement = """class MainActivity : ComponentActivity() {
     private val presenceHandler = Handler(Looper.getMainLooper())
     private val presenceHeartbeat = object : Runnable {
@@ -62,7 +62,7 @@ if "private fun updateMyPresence(isOnline: Boolean)" not in a:
 
     override fun onCreate(savedInstanceState: Bundle?) {"""
     if anchor not in a:
-        raise SystemExit("MainActivity lifecycle anchor missing")
+        raise SystemExit("MainActivity class anchor missing")
     a = a.replace(anchor, replacement, 1)
     activity.write_text(a)
 
