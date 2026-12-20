@@ -113,7 +113,7 @@ if "BubbleMetadata" not in s:
             package_line = next((line for line in s.splitlines() if line.startswith("package ")), None)
             if not package_line:
                 raise SystemExit("Messaging service package declaration missing")
-            s = s.replace(package_line, package_line + "\\n" + required_import, 1)
+            s = s.replace(package_line, package_line + chr(10) + required_import, 1)
     # A normal alert is always shown. Bubble metadata is attached only when enabled.
     s = s.replace('        showLocalNotification(title = title, body = body)',
                   '        showLocalNotification(title = title, body = body, data = message.data)')
