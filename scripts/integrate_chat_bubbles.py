@@ -120,8 +120,17 @@ if "BubbleMetadata" not in s:
                   '        showLocalNotification(title = title, body = body, data = message.data)')
     s = s.replace('    private fun showLocalNotification(title: String, body: String) {',
                   '    private fun showLocalNotification(title: String, body: String, data: Map<String, String>) {')
-    s = s.replace('''                NotificationManager.IMPORTANCE_DEFAULT
-            )
+    s = s.replace('''                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                setSound(
+                    Settings.System.DEFAULT_NOTIFICATION_URI,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setAllowBubbles(true)
+            }
             manager.createNotificationChannel(channel)''',
                   '''                NotificationManager.IMPORTANCE_HIGH
             ).apply { setAllowBubbles(true) }
@@ -192,9 +201,11 @@ activity = root / "app/src/main/java/com/example/MainActivity.kt"
 manifest = root / "app/src/main/AndroidManifest.xml"
 
 s = service.read_text()
-s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts_v2"')
+s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts_v3"')
 for imp in [
     "import android.graphics.BitmapFactory",
+    "import android.media.AudioAttributes",
+    "import android.provider.Settings",
     "import java.net.HttpURLConnection",
     "import java.net.URL",
     "import kotlinx.coroutines.Dispatchers",
@@ -287,7 +298,7 @@ if old_intent in s:
 s = s.replace('''        val conversationId = data["conversationId"].orEmpty()
         val senderId = data["senderId"].orEmpty()
         if (Build.VERSION.SDK_INT >= 30''', '''        if (Build.VERSION.SDK_INT >= 30''', 1)
-for needle in ['socialbari_alerts_v2', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
+for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
     if needle not in s:
         raise SystemExit("Messaging service runtime fix missing: " + needle)
 service.write_text(s)
