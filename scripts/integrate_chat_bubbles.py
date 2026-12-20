@@ -189,9 +189,9 @@ manifest.write_text(m)
 
 # Guard that all expected source edits landed.
 for path, needle in [(prefs, "chatBubblesEnabled"), (settings, "settings_chat_bubbles_switch"),
-                     (service, "BubbleMetadata"), (service, "setAllowBubbles(true)")]:
+                     (service, "BubbleMetadata")]:
     if needle not in path.read_text(): raise SystemExit(f"Chat bubble integration missing {needle}")
-print("Chat bubble preference and Android native bubble notification integration verified.")
+print("Chat bubble preference and notification integration source checks passed.")
 
 
 # Runtime fixes: profile avatar, Android bubble Activity requirements, and tap-to-chat routing.
@@ -241,21 +241,23 @@ if "private fun loadBubbleAvatarIcon" not in s:
         raise SystemExit("showLocalNotification anchor missing")
     s = s.replace(anchor, helper + anchor, 1)
 
-# Keep ordinary alerts independent; bubbles are only added when the user enabled them.
-s = s.replace('''                NotificationManager.IMPORTANCE_HIGH
-            ).apply { setAllowBubbles(true) }
-            manager.createNotificationChannel(channel)''', '''                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                setSound(
-                    Settings.System.DEFAULT_NOTIFICATION_URI,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)
-            }
-            manager.createNotificationChannel(channel)''', 1)
+# Apply sound and bubble capability directly to the channel object. This is
+# independent of the exact formatting used by the ZIP's NotificationChannel constructor.
+channel_anchor = "        manager.createNotificationChannel(channel)"
+if channel_anchor not in s:
+    raise SystemExit("NotificationChannel registration anchor missing")
+if "setAllowBubbles(true)" not in s:
+    s = s.replace(channel_anchor, """        channel.apply {
+            setSound(
+                Settings.System.DEFAULT_NOTIFICATION_URI,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)
+        }
+        manager.createNotificationChannel(channel)""", 1)
 
 if 'val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["avatarUrl"].orEmpty()) }' not in s:
     s = s.replace('''            val person = Person.Builder().setName(title).setImportant(true).build()
@@ -306,7 +308,7 @@ if old_intent in s:
 s = s.replace('''        val conversationId = data["conversationId"].orEmpty()
         val senderId = data["senderId"].orEmpty()
         if (Build.VERSION.SDK_INT >= 30''', '''        if (Build.VERSION.SDK_INT >= 30''', 1)
-for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
+for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'setAllowBubbles(true)', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
     if needle not in s:
         raise SystemExit("Messaging service runtime fix missing: " + needle)
 service.write_text(s)
