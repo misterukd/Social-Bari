@@ -345,12 +345,26 @@ if "chatOpenRequest: Pair<String, Long>?" not in a[host_sig:host_sig + 300]:
     firebaseUser: FirebaseUser,''', '''private fun AuthenticatedSessionHost(
     firebaseUser: FirebaseUser,
     chatOpenRequest: Pair<String, Long>?,''', 1)
-# Forward the request to the composable that owns the NavController.
-if "chatOpenRequest = chatOpenRequest" not in a[a.find("SocialBariAppShell("):a.find("fun SocialBariAppShell(")]:
-    a = a.replace('''                    onSignOut = performSignOut
-                )''', '''                    onSignOut = performSignOut,
+# Forward the request only to the composable that owns the NavController.
+# ProfileSetupScreen does not accept chat navigation arguments.
+a = a.replace('''                    onSignOut = performSignOut,
                     chatOpenRequest = chatOpenRequest
+                )''', '''                    onSignOut = performSignOut
                 )''', 1)
+shell_call = a.find("SocialBariAppShell(")
+shell_definition = a.find("fun SocialBariAppShell(", shell_call)
+if shell_call < 0 or shell_definition < 0:
+    raise SystemExit("SocialBariAppShell call/definition missing")
+shell_block = a[shell_call:shell_definition]
+if "chatOpenRequest = chatOpenRequest" not in shell_block:
+    if "onSignOut = performSignOut" not in shell_block:
+        raise SystemExit("SocialBariAppShell sign-out argument anchor missing")
+    shell_block = shell_block.replace(
+        "onSignOut = performSignOut",
+        "onSignOut = performSignOut,\n                    chatOpenRequest = chatOpenRequest",
+        1
+    )
+    a = a[:shell_call] + shell_block + a[shell_definition:]
 shell_sig = a.find("fun SocialBariAppShell(")
 if shell_sig >= 0 and "chatOpenRequest: Pair<String, Long>?" not in a[shell_sig:shell_sig + 1000]:
     a = a.replace('''    onSignOut: () -> Unit
