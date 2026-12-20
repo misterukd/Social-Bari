@@ -245,8 +245,16 @@ if "private fun loadBubbleAvatarIcon" not in s:
 s = s.replace('''                NotificationManager.IMPORTANCE_HIGH
             ).apply { setAllowBubbles(true) }
             manager.createNotificationChannel(channel)''', '''                NotificationManager.IMPORTANCE_HIGH
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) channel.setAllowBubbles(true)
+            ).apply {
+                setSound(
+                    Settings.System.DEFAULT_NOTIFICATION_URI,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)
+            }
             manager.createNotificationChannel(channel)''', 1)
 
 if 'val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["avatarUrl"].orEmpty()) }' not in s:
