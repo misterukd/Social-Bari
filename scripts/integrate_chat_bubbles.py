@@ -102,7 +102,7 @@ for file, title, desc in [
 s = service.read_text()
 if "BubbleMetadata" not in s:
     s = s.replace("import android.app.NotificationChannel", "import android.app.NotificationChannel\nimport android.app.Person\nimport android.content.pm.ShortcutInfo\nimport android.graphics.drawable.Icon")
-    s = s.replace("import androidx.core.app.NotificationCompat", "import androidx.core.app.NotificationCompat\nimport kotlinx.coroutines.runBlocking\nimport kotlinx.coroutines.flow.first\nimport com.example.data.preferences.UserPreferencesRepository")
+    s = s.replace("import androidx.core.app.NotificationCompat\nimport androidx.core.graphics.drawable.IconCompat", "import androidx.core.app.NotificationCompat\nimport kotlinx.coroutines.runBlocking\nimport kotlinx.coroutines.flow.first\nimport com.example.data.preferences.UserPreferencesRepository")
     # A normal alert is always shown. Bubble metadata is attached only when enabled.
     s = s.replace('        showLocalNotification(title = title, body = body)',
                   '        showLocalNotification(title = title, body = body, data = message.data)')
@@ -149,7 +149,7 @@ if "BubbleMetadata" not in s:
             try {
                 getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
                 builder.setShortcutId(shortcutId)
-                    .setBubbleMetadata(NotificationCompat.BubbleMetadata.Builder(bubblePending, Icon.createWithResource(this, R.mipmap.ic_launcher))
+                    .setBubbleMetadata(NotificationCompat.BubbleMetadata.Builder(bubblePending, IconCompat.createWithResource(this, R.mipmap.ic_launcher))
                         .setDesiredHeight(600).setAutoExpandBubble(false).setSuppressNotification(false).build())
             } catch (e: Exception) {
                 Log.w(TAG, "Could not create chat bubble; keeping status notification", e)
