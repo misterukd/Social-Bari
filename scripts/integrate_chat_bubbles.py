@@ -123,8 +123,9 @@ if "BubbleMetadata" not in s:
 
         manager.notify(System.currentTimeMillis().toInt(), notification)''',
                   '''            .setContentIntent(pendingIntent)
-        val bubbleEnabled = getSharedPreferences("socialbari_prefs", Context.MODE_PRIVATE)
-            .getBoolean("chat_bubbles_enabled", true)
+        val bubbleEnabled = try {
+            runBlocking { UserPreferencesRepository(applicationContext).preferences.first().chatBubblesEnabled }
+        } catch (_: Exception) { true }
         val conversationId = data["conversationId"].orEmpty()
         val senderId = data["senderId"].orEmpty()
         if (Build.VERSION.SDK_INT >= 30 && bubbleEnabled && conversationId.isNotBlank() && senderId.isNotBlank()) {
