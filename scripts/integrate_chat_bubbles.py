@@ -107,6 +107,7 @@ if "BubbleMetadata" not in s:
         "import kotlinx.coroutines.runBlocking",
         "import kotlinx.coroutines.flow.first",
         "import com.example.data.preferences.UserPreferencesRepository",
+        "import androidx.core.graphics.drawable.IconCompat",
     ]
     for required_import in required_imports:
         if required_import not in s:
