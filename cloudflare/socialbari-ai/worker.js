@@ -30,7 +30,7 @@ export default {
     try {
       const authorization = request.headers.get("authorization") || "";
       if (!authorization.startsWith("Bearer ")) return respond({error: "Please sign in to use Social Bari AI."}, 401);
-      if (!env.AI_API_KEY) return respond({error: "Social Bari AI is not configured yet."}, 503);
+      if (!env.AI || typeof env.AI.run !== "function") return respond({error: "Cloudflare Workers AI binding is not configured."}, 503);
       if (!env.AI_RATE_LIMIT || typeof env.AI_RATE_LIMIT.limit !== "function") return respond({error: "AI rate limit is not configured."}, 503);
       const uid = await verifyFirebaseUser(authorization.slice(7), env.FIREBASE_WEB_API_KEY);
       const quota = await env.AI_RATE_LIMIT.limit({key: uid});
@@ -45,25 +45,18 @@ export default {
         messages.push({role: item.role, content});
       }
       if (messages[messages.length - 1].role !== "user") return respond({error: "Last message must be from the user."}, 400);
-      const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {authorization: "Bearer " + env.AI_API_KEY, "content-type": "application/json"},
-        body: JSON.stringify({
-          model: env.AI_MODEL || "gpt-4o-mini",
-          messages: [{role: "system", content: SYSTEM_PROMPT}].concat(messages),
-          max_tokens: 900,
-          temperature: 0.7
-        })
+      const result = await env.AI.run(env.AI_MODEL || "@cf/zai-org/glm-4.7-flash", {
+        messages: [{role: "system", content: SYSTEM_PROMPT}].concat(messages),
+        max_tokens: 900,
+        temperature: 0.7
       });
-      const result = await upstream.json();
-      if (!upstream.ok) return respond({error: "AI service is temporarily unavailable. Please try again later."}, 502);
-      const answer = result && result.choices && result.choices[0] && result.choices[0].message && result.choices[0].message.content;
+      const answer = result && (result.response || result.output_text);
       if (typeof answer !== "string" || !answer.trim()) return respond({error: "AI returned an empty response."}, 502);
-      return respond({reply: answer.trim(), model: env.AI_MODEL || "gpt-4o-mini"});
+      return respond({reply: answer.trim(), model: env.AI_MODEL || "@cf/zai-org/glm-4.7-flash"});
     } catch (error) {
       const message = error && error.message ? error.message : "Unexpected AI service error.";
-      const status = message.indexOf("Firebase sign-in expired") === 0 ? 401 : 500;
-      return respond({error: status === 401 ? message : "Social Bari AI could not process this request."}, status);
+      const status = message.indexOf("Firebase sign-in expired") === 0 ? 401 : 502;
+      return respond({error: status === 401 ? message : "Social Bari AI is temporarily unavailable. Please try again later."}, status);
     }
   }
 };
