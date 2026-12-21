@@ -29,8 +29,8 @@ if old_builder in s:
     s = s.replace(old_builder, new_builder, 1)
 
 # Android notification-channel settings are immutable after first creation.
-s, channel_replacements = re.subn(r'"socialbari_alerts_v\d+"', '"socialbari_alerts_v6"', s, count=1)
-if channel_replacements == 0 and '"socialbari_alerts_v6"' not in s and '"socialbari_alerts_v5"' not in s:
+s, channel_replacements = re.subn(r'"socialbari_alerts_v\d+"', '"socialbari_alerts_v7"', s, count=1)
+if channel_replacements == 0 and '"socialbari_alerts_v7"' not in s and '"socialbari_alerts_v5"' not in s:
     raise SystemExit("Could not locate the message notification channel ID")
 
 old = """                getString(R.string.notifications_title),
@@ -65,6 +65,32 @@ if "vibrationPattern = longArrayOf(0, 250, 150, 250)" not in s:
             vibrationPattern = longArrayOf(0, 250, 150, 250)
 """ + anchor, 1)
 
+# Use a fresh call channel because Android freezes channel sound after first creation.
+s = s.replace('private const val CALL_CHANNEL_ID = "socialbari_incoming_calls"',
+              'private const val CALL_CHANNEL_ID = "socialbari_incoming_calls_v2"')
+
+# Make outgoing ringback audible on the normal ringtone stream, not the in-call earpiece stream.
+manager = root / "app/src/main/java/com/example/ui/messenger/SocialBariWebRtcCallManager.kt"
+if manager.exists():
+    m = manager.read_text()
+    m = m.replace(
+        'private fun startRingbackTone() = startLoopingTone(AudioManager.STREAM_VOICE_CALL)',
+        'private fun startRingbackTone() = startLoopingTone(AudioManager.STREAM_RING)'
+    )
+    if 'private fun startRingbackTone() = startLoopingTone(AudioManager.STREAM_RING)' not in m:
+        raise SystemExit("Could not configure audible outgoing ringback stream")
+    manager.write_text(m)
+else:
+    raise SystemExit("Could not find SocialBariWebRtcCallManager.kt")
+
+# Associate the dynamic conversation shortcut with MainActivity and expand new-message bubbles.
+s = s.replace(
+    '.setLongLived(true)\n                .build()',
+    '.setLongLived(true)\n                .setActivity(android.content.ComponentName(this, MainActivity::class.java))\n                .build()'
+)
+s = s.replace('.setDesiredHeight(600).setAutoExpandBubble(false).setSuppressNotification(false)',
+              '.setDesiredHeight(600).setAutoExpandBubble(true).setSuppressNotification(false)')
+
 # Incoming call notification uses the device ringtone and distinct vibration.
 if "DEFAULT_RINGTONE_URI" not in s:
     anchor = ".setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)"
@@ -84,7 +110,7 @@ if call_channel_anchor in s and "USAGE_NOTIFICATION_RINGTONE" not in s:
     )
 
 for expected in [
-    '"socialbari_alerts_v6"',
+    '"socialbari_alerts_v7"',
     "NotificationManager.IMPORTANCE_HIGH",
     "setAllowBubbles(true)",
     "DEFAULT_NOTIFICATION_URI",
