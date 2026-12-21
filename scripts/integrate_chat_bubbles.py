@@ -483,9 +483,8 @@ if old_builder in s:
     s = s.replace(old_builder, new_builder, 1)
 if 'val notificationChannelId = if (Build.VERSION.SDK_INT >= 30' not in s:
     raise SystemExit("Could not add per-conversation notification channel selection")
-old_push = '''                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
-                builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)'''
-new_push = '''                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
+push_anchor = '                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)'
+push_channel = '''                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
                 if (Build.VERSION.SDK_INT >= 30) {
                     val conversationChannel = NotificationChannel(
                         notificationChannelId,
@@ -505,10 +504,9 @@ new_push = '''                getSystemService(android.content.pm.ShortcutManage
                         (manager.getNotificationChannel(notificationChannelId)?.canBubble() == true).toString())
                     recordNotificationDiagnostic("bubbles_allowed",
                         manager.areBubblesAllowed().toString())
-                }
-                builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)'''
-if old_push in s:
-    s = s.replace(old_push, new_push, 1)
+                }'''
+if push_anchor in s and 'val conversationChannel = NotificationChannel(' not in s:
+    s = s.replace(push_anchor, push_channel, 1)
 if 'setConversationId(CHANNEL_ID, shortcutId)' not in s:
     raise SystemExit("Could not add conversation-specific bubble channel")
 old_catch = '''            } catch (e: Exception) {
