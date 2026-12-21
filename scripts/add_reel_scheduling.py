@@ -78,7 +78,6 @@ worker.write_text('''package com.example.ui.community
 
 import android.content.Context
 import androidx.work.CoroutineWorker
-import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -109,7 +108,8 @@ class ReelPublishWorker(context: Context, params: WorkerParameters) : CoroutineW
             payload.remove("scheduledAtMillis")
             payload["createdAt"] = FieldValue.serverTimestamp()
             payload["updatedAt"] = FieldValue.serverTimestamp()
-            val publishedRef = db.collection("reels").document()
+            // Deterministic ID prevents duplicate publication if a worker retries after an uncertain commit.
+            val publishedRef = db.collection("reels").document(draftId)
             db.runBatch { batch ->
                 batch.set(publishedRef, payload)
                 batch.delete(draftRef)
@@ -205,10 +205,11 @@ rules = root / "firestore.rules"
 r = rules.read_text()
 r = r.replace("'sourceReelId','likesCount'", "'sourceReelId','scheduledAtMillis','isScheduled','likesCount'")
 r = r.replace("['caption','hashtags','visibility','updatedAt']", "['caption','hashtags','visibility','scheduledAtMillis','isScheduled','updatedAt']", 1)
+# Permit only the owner to set or change scheduling metadata on private drafts.
+r = r.replace("['caption','hashtags','visibility','updatedAt'])", "['caption','hashtags','visibility','scheduledAtMillis','isScheduled','updatedAt'])", 1)
 if "(!('scheduledAtMillis' in data) || data.scheduledAtMillis is int)" not in r:
     marker = "(!('isDraft' in data) || data.isDraft is bool)"
     if marker not in r: raise SystemExit("isValidReel draft validator anchor missing")
-    r = r.replace(marker, marker + " &&\n             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&\n             (!('isScheduled' in data) || data.isScheduled is bool)", 1)
+    r = r.replace(marker, marker + " &&\\n             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&\\n             (!('isScheduled' in data) || data.isScheduled is bool)", 1)
 rules.write_text(r)
-
 print("Reel scheduling integration prepared: WorkManager dependency, persisted schedule, owner draft UI, worker and Firestore validation.")
