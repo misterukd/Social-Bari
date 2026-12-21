@@ -82,7 +82,7 @@ marker = """            Card(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Rounded.Language"""
-if "settings_privacy_profile_visibility" not in s:
+if "Privacy & audience" not in s:
     at = s.find(marker)
     if at < 0:
         raise SystemExit("Settings language card anchor missing")
