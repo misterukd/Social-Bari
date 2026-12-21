@@ -431,6 +431,9 @@ service cloud.firestore {
              data.commentsCount is int && data.commentsCount >= 0 &&
              data.sharesCount is int && data.sharesCount >= 0 &&
              data.viewsCount is int && data.viewsCount >= 0 &&
+             (!('archived' in data) || data.archived is bool) &&
+             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&
+             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS']) &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
 
@@ -1233,13 +1236,13 @@ service cloud.firestore {
     match /reels/{reelId} {
       allow get: if isSignedIn() && isValidId(reelId) && (
         existing().creatorId == request.auth.uid ||
-        existing().visibility == 'PUBLIC' ||
+        ((!('archived' in existing()) || existing().archived != true) && existing().visibility == 'PUBLIC') ||
         (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().creatorId)) ||
         isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.creatorId == request.auth.uid ||
-        resource.data.visibility == 'PUBLIC' ||
+        ((!('archived' in resource.data) || resource.data.archived != true) && resource.data.visibility == 'PUBLIC') ||
         isAdmin()
       );
 
@@ -1255,6 +1258,8 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt && (
                          (existing().creatorId == request.auth.uid &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'hashtags', 'visibility', 'updatedAt'])) ||
+                         (existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'archivedAt', 'archivedOriginalVisibility', 'updatedAt'])) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'updatedAt']) &&
                           incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
                           incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
