@@ -1121,6 +1121,15 @@ jobs:
           grep -Fq 'fun remixReel(' source/socialbari_work/app/src/main/java/com/example/ui/community/CommunityViewModel.kt
           echo "Verified owner Reel editing and public attributed remix."
 
+      - name: Add scheduled automatic Reel publishing
+        run: |
+          python3 scripts/add_reel_scheduling.py source/socialbari_work
+          grep -Fq 'work-runtime-ktx:2.10.1' source/socialbari_work/app/build.gradle.kts
+          grep -Fq 'class ReelPublishWorker' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelPublishWorker.kt
+          grep -Fq 'fun scheduleReelDraft(' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
+          grep -Fq 'Schedule' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelsScreen.kt
+          echo "Verified scheduled Reel UI, persistent WorkManager worker and Firestore schedule metadata."
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
