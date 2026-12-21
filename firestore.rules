@@ -261,8 +261,6 @@ service cloud.firestore {
              (!('backgroundHex' in data) || (data.backgroundHex is string && data.backgroundHex.size() <= 16)) &&
              data.visibility in ['PUBLIC', 'FRIENDS'] &&
              (!('isDraft' in data) || data.isDraft is bool) &&
-             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&
-             (!('isScheduled' in data) || data.isScheduled is bool)
              data.viewsCount is int && data.viewsCount >= 0 &&
              isValidTimestamp(data.createdAt) &&
              data.expiresAt is timestamp && data.expiresAt > data.createdAt;
@@ -408,6 +406,7 @@ service cloud.firestore {
              (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
              isValidId(data.ownerId) &&
              isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
+             (!('moderatorIds' in data) || isBoundedStringList(data.moderatorIds, 50, 128)) &&
              data.audience == 'PUBLIC' &&
              data.followersCount is int && data.followersCount >= 0 &&
              data.likesCount is int && data.likesCount >= 0 &&
@@ -438,6 +437,8 @@ service cloud.firestore {
              isBoundedStringList(data.hashtags, 10, 40) &&
              data.visibility in ['PUBLIC', 'FRIENDS'] &&
              (!('isDraft' in data) || data.isDraft is bool) &&
+             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&
+             (!('isScheduled' in data) || data.isScheduled is bool) &&
              data.likesCount is int && data.likesCount >= 0 &&
              data.commentsCount is int && data.commentsCount >= 0 &&
              data.sharesCount is int && data.sharesCount >= 0 &&
