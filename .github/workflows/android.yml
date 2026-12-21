@@ -399,7 +399,7 @@ jobs:
               nl = chr(10)
               s = s.replace("import androidx.compose.material3.NavigationBarItem" + nl,
                             "import androidx.compose.material3.NavigationBarItem" + nl + "import androidx.compose.material3.NavigationBarItemDefaults" + nl, 1)
-          old = '                                    label = { Text(label) },\n                                    modifier = Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")'
+          old = '                                    label = { Text(label) },\n                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'
           new = '''                                    label = { Text(label) },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1),
