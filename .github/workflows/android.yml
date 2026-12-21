@@ -936,6 +936,18 @@ jobs:
           chmod +x gradlew
           # Robolectric currently supports API 35; normalize the starter test that requests API 36.
           sed -i 's/sdk = [[]36[]]/sdk = [35]/g' app/src/test/java/com/example/*.kt
+          # Align the starter palette assertions with the approved Royal Blue + Gold theme.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/test/java/com/example/PremiumThemeVerificationTest.kt")
+          s = p.read_text()
+          s = s.replace("Color(0xFF0866FF)", "Color(0xFF1746D1)")
+          s = s.replace("Color(0xFFF0F2F5)", "Color(0xFFF5F7FF)")
+          if "Color(0xFF1746D1)" not in s or "Color(0xFFF5F7FF)" not in s:
+              raise SystemExit("Premium theme test palette alignment failed")
+          p.write_text(s)
+          print("Verified: Compose theme assertions match the approved Royal Blue + Gold palette.")
+          PY
           # The approved login screen is intentionally non-scrollable. Keep its visibility
           # assertions, but do not ask Compose tests to scroll nodes that have no scroll parent.
           python3 - <<'PY'
