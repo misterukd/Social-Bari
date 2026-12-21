@@ -647,8 +647,8 @@ jobs:
           # Apply the Facebook-like white/gray/blue interface LAST so earlier
           # premium Blue-Gold scripts cannot overwrite it in the final APK.
           python3 scripts/facebook_style_redesign.py "$PROJECT_DIR/app/src/main/java/com/example"
-          grep -Fq 'val BariBlue = Color(0xFF0866FF)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
-          grep -Fq 'val LightBackground = Color(0xFFF0F2F5)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
+          grep -Fq 'val BariBlue = Color(0xFF1746D1)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
+          grep -Fq 'val LightBackground = Color(0xFFF5F7FF)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
           if grep -Fq 'Your community, closer.' "$PROJECT_DIR/app/src/main/java/com/example/ui/home/HomeScreen.kt"; then
             echo "Unexpected marketing hero remains"; exit 1
           fi
