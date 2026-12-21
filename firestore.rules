@@ -1271,6 +1271,25 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(followId) && existing().userId == request.auth.uid;
     }
 
+    match /reel_drafts/{draftId} {
+      allow get, list: if isSignedIn() && (
+        existing().creatorId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(draftId) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().isDraft == true &&
+        incoming().keys().hasAll(['creatorId','creatorName','videoUrl','hashtags','visibility','isDraft','likesCount','commentsCount','sharesCount','viewsCount','createdAt','updatedAt']) &&
+        incoming().keys().hasOnly(['creatorId','creatorName','creatorPhotoUrl','videoUrl','caption','hashtags','visibility','isDraft','sourceReelId','likesCount','commentsCount','sharesCount','viewsCount','createdAt','updatedAt']) &&
+        incoming().likesCount == 0 && incoming().commentsCount == 0 &&
+        incoming().sharesCount == 0 && incoming().viewsCount == 0 && isValidReel(incoming());
+      allow update: if isSignedIn() && isValidId(draftId) &&
+        existing().creatorId == request.auth.uid && incoming().creatorId == existing().creatorId &&
+        incoming().isDraft == true && incoming().diff(existing()).affectedKeys().hasOnly(['caption','hashtags','visibility','updatedAt']) &&
+        isValidReel(incoming());
+      allow delete: if isSignedIn() && isValidId(draftId) &&
+        (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
     match /reels/{reelId} {
       allow get: if isSignedIn() && isValidId(reelId) && (
         existing().creatorId == request.auth.uid ||
