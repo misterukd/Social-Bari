@@ -11,25 +11,28 @@ def replace_once(old: str, new: str, label: str) -> None:
     s = s.replace(old, new, 1)
 
 if "import androidx.compose.material.icons.rounded.MoreVert" not in s:
-    replace_once(
-        "import androidx.compose.material.icons.rounded.Mic\n",
-        "import androidx.compose.material.icons.rounded.Mic\nimport androidx.compose.material.icons.rounded.MoreVert\n",
-        "MoreVert import"
-    )
+    anchor = "package com.example.ui.messenger\\n"
+    if anchor not in s:
+        raise SystemExit("Messenger inbox package declaration missing")
+    s = s.replace(anchor, anchor + "\\nimport androidx.compose.material.icons.rounded.MoreVert\\n", 1)
 
 state_anchor = "    var showNewGroupDialog by remember { mutableStateOf(false) }"
 if "var showMessengerMenu by remember" not in s:
     replace_once(
         state_anchor,
-        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
+        state_anchor + "\\n    var showMessengerMenu by remember { mutableStateOf(false) }\\n    var showMessengerSettings by remember { mutableStateOf(false) }\\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
         "menu state"
     )
 
-replace_once(
-    '                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))',
-    '''                    Box {
+header_old = """                actions = {
+                    IconButton(onClick = { showNewGroupDialog = true }) {
+                        Icon(Icons.Rounded.GroupAdd, contentDescription = stringResource(R.string.chat_new_group))
+                    }
+                }"""
+header_new = """                actions = {
+                    Box {
                         IconButton(onClick = { showMessengerMenu = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Messenger menu", tint = Color(0xFF0866FF), modifier = Modifier.size(28.dp))
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Messenger menu")
                         }
                         DropdownMenu(expanded = showMessengerMenu, onDismissRequest = { showMessengerMenu = false }) {
                             DropdownMenuItem(text = { Text("New message") }, onClick = {
@@ -45,9 +48,13 @@ replace_once(
                                 showMessengerSettings = true
                             })
                         }
-                    }''',
-    "header brand mark"
-)
+                    }
+                }"""
+if header_new not in s:
+    if header_old in s:
+        s = s.replace(header_old, header_new, 1)
+    elif "Icons.Rounded.MoreVert" not in s:
+        raise SystemExit("Messenger inbox header actions anchor missing")
 
 replace_once(
     '''                    Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -99,14 +106,31 @@ settings_dialog = '''    if (showMessengerSettings) {
 
 '''
 if "if (showMessengerSettings)" not in s:
-    replace_once("    if (showNewChatDialog) {", settings_dialog + "    if (showNewChatDialog) {", "settings dialog")
+    replace_once("    if (showMessengerSettings) {
+        AlertDialog(
+            onDismissRequest = { showMessengerSettings = false },
+            title = { Text("Messenger settings") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Chat heads", modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = chatHeadsEnabled,
+                        onCheckedChange = { chatHeadsEnabled = it }
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMessengerSettings = false }) { Text("Close") } }
+        )
+    }
+
+    if (showNewChatDialog) {", settings_dialog + "    if (showNewChatDialog) {", "settings dialog")
 
 required = [
     "Icons.Rounded.MoreVert",
     'Text("Settings")',
     "if (showMessengerSettings)",
-    "UserAvatar(fullName = person.fullName, photoUrl = person.photoUrl, size = 64.dp)",
-    "fontSize = 12.sp"
+    "UserAvatar(fullName = title, photoUrl = photo, size = 56.dp, showOnlineDot = isOnline)",
+    "UserAvatar(fullName = title, photoUrl = photo, size = 56.dp, showOnlineDot = isOnline)"
 ]
 missing = [item for item in required if item not in s]
 if missing:
