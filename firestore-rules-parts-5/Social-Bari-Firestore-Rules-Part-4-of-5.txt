@@ -1,3 +1,30 @@
+
+    match /conversations/{conversationId} {
+      // A user may check a deterministic direct-chat document before it exists.
+      // Once it exists, only its participants may read it.
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        (resource != null && request.auth.uid in resource.data.participantIds) ||
+        (resource == null && (
+          conversationId.matches('^direct_' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
+          conversationId.matches('^direct_[A-Za-z0-9_-]+_' + request.auth.uid + '$')
+        ))
+      );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+
+      // Direct chats use a strict, deterministic two-person document shape.
+      // This avoids coupling direct-chat creation to the broader group-conversation validator.
+      allow create: if isSignedIn() && isValidId(conversationId) && (
+        (
+          incoming().type == 'DIRECT' &&
+          incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
+          incoming().participantIds is list && incoming().participantIds.size() == 2 &&
+          incoming().participantIds[0] is string && isValidId(incoming().participantIds[0]) &&
+          incoming().participantIds[1] is string && isValidId(incoming().participantIds[1]) &&
+          incoming().participantIds[0] != incoming().participantIds[1] &&
+          incoming().participantIds[0] < incoming().participantIds[1] &&
+          request.auth.uid in incoming().participantIds &&
+          conversationId == 'direct_' + incoming().participantIds[0] + '_' + incoming().participantIds[1] &&
           incoming().adminIds == incoming().participantIds &&
           incoming().typingUserIds is list && incoming().typingUserIds.size() == 0 &&
           incoming().unreadUserIds is list && incoming().unreadUserIds.size() == 0 &&
@@ -275,17 +302,3 @@
 
     match /pages/{pageId} {
       allow get: if isSignedIn() && isValidId(pageId);
-      allow list: if isSignedIn() && (resource.data.audience == 'PUBLIC' || resource.data.ownerId == request.auth.uid || isAdmin());
-
-      allow create: if isSignedIn() && isValidId(pageId) &&
-                       incoming().ownerId == request.auth.uid &&
-                       request.auth.uid in incoming().adminIds &&
-                       incoming().keys().hasAll(['name', 'category', 'ownerId', 'adminIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'moderatorIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().followersCount == 0 && incoming().likesCount == 0 && incoming().postsCount == 0 &&
-                       isValidPage(incoming());
-
-      allow update: if isSignedIn() && isValidId(pageId) && isValidPage(incoming()) &&
-                       incoming().ownerId == existing().ownerId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (request.auth.uid == existing().ownerId &&
