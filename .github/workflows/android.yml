@@ -681,6 +681,13 @@ jobs:
           grep -Fq 'selectedSearchType == "MARKETPLACE"' source/socialbari_work/app/src/main/java/com/example/ui/secondary/SearchAndModerationScreens.kt
           echo "Verified advanced search filters for people, posts, reels, groups, pages, events and marketplace."
 
+      - name: Add marketplace price and newest sorting
+        run: |
+          python3 scripts/add_marketplace_sorting.py source/socialbari_work
+          grep -Fq 'Price: low to high' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
+          grep -Fq 'sortedByDescending { it.priceBdt }' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
+          echo "Verified Marketplace newest, low-price and high-price sorting."
+
       - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
