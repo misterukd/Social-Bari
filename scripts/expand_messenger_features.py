@@ -251,15 +251,11 @@ if new not in s:
     raise SystemExit("Messenger chronological message list anchor missing")
 if "import androidx.compose.foundation.lazy.rememberLazyListState" not in s:
     s = s.replace("import androidx.compose.foundation.lazy.items", "import androidx.compose.foundation.lazy.items\nimport androidx.compose.foundation.lazy.rememberLazyListState", 1)
-if "import androidx.compose.ui.platform.LocalDensity" not in s:
-    s = s.replace("package com.example.ui.messenger\n", "package com.example.ui.messenger\n\nimport androidx.compose.ui.platform.LocalDensity\n", 1)
-if "import androidx.compose.foundation.layout.ime" not in s:
-    s = s.replace("import androidx.compose.ui.platform.LocalDensity", "import androidx.compose.foundation.layout.ime\nimport androidx.compose.ui.platform.LocalDensity", 1)
 if "val chatListState = rememberLazyListState()" not in s:
     s = s.replace("val visibleMessages = remember(ui.data, messageSearchQuery) {", "val chatListState = rememberLazyListState()\n                        val imeBottom = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(LocalDensity.current)\n                        val visibleMessages = remember(ui.data, messageSearchQuery) {", 1)
 if "state = chatListState" not in s:
     s = s.replace("modifier = Modifier.weight(1f).fillMaxWidth(),\n                            contentPadding = PaddingValues(14.dp),", "modifier = Modifier.weight(1f).fillMaxWidth(),\n                            state = chatListState,\n                            contentPadding = PaddingValues(14.dp),", 1)
-if "LaunchedEffect(visibleMessages.size, messageSearchQuery, imeBottom)" not in s:
+if "LaunchedEffect(visibleMessages.size, messageSearchQuery)" not in s:
     s = s.replace("if (visibleMessages.isEmpty()) {", "LaunchedEffect(visibleMessages.size, messageSearchQuery, imeBottom) {\n                            if (messageSearchQuery.isBlank() && visibleMessages.isNotEmpty()) {\n                                chatListState.animateScrollToItem(visibleMessages.lastIndex)\n                            }\n                        }\n                        if (visibleMessages.isEmpty()) {", 1)
 screen.write_text(s)
 
