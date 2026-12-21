@@ -669,9 +669,22 @@ jobs:
           nav_start = source.index("bottomBar = {")
           nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
           nav = source[nav_start:nav_end]
-          nav = re.sub(r"(NavigationBar\(\s*)", r"\1                            modifier = Modifier.height(64.dp),\n", nav, count=1)
+          nav = re.sub(r"(NavigationBar\(\s*)", r"\1                            modifier = Modifier.height(72.dp),\n", nav, count=1)
           nav = re.sub(r"^\s*label = \{ Text\(label\) \},?\s*$", "", nav, flags=re.M)
-          if "modifier = Modifier.height(64.dp)" not in nav:
+          nav = nav.replace(
+              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },",
+              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(28.dp)) },"
+          )
+          if "import androidx.compose.foundation.layout.size" not in source:
+              source = source.replace(
+                  "import androidx.compose.foundation.layout.padding\\n",
+                  "import androidx.compose.foundation.layout.padding\\nimport androidx.compose.foundation.layout.size\\n",
+                  1
+              )
+              nav_start = source.index("bottomBar = {")
+              nav_end = source.index("\\n                }\\n            ) { innerPadding ->", nav_start)
+              nav = source[nav_start:nav_end]
+          if "modifier = Modifier.height(72.dp)" not in nav:
               raise SystemExit("Compact bottom navigation height patch failed")
           if "label = { Text(label) }" in nav:
               raise SystemExit("Bottom navigation text labels remain")
@@ -686,8 +699,41 @@ jobs:
               raise SystemExit("Compact feed padding verification failed")
           if "verticalArrangement = Arrangement.spacedBy(10.dp)" not in feed:
               raise SystemExit("Compact feed spacing verification failed")
+          # The outer app shell already applies status-bar and app-bar insets.
+          # Disable the nested Home Scaffold's duplicate safe-drawing inset to remove the blank top gap.
+          if "import androidx.compose.foundation.layout.WindowInsets" not in feed:
+              feed = feed.replace(
+                  "import androidx.compose.foundation.layout.Row\\n",
+                  "import androidx.compose.foundation.layout.Row\\nimport androidx.compose.foundation.layout.WindowInsets\\n",
+                  1
+              )
+          feed = feed.replace(
+              "modifier = modifier.fillMaxSize(),\\n        snackbarHost",
+              "modifier = modifier.fillMaxSize(),\\n        contentWindowInsets = WindowInsets(0),\\n        snackbarHost",
+              1
+          )
+          if "contentWindowInsets = WindowInsets(0)" not in feed:
+              raise SystemExit("Home duplicate inset correction failed")
           home.write_text(feed)
-          print("Verified: phone bottom navigation is icon-only at 64dp; feed spacing is compact.")
+
+          # Reduce the composer card's internal whitespace while keeping all actions and hit targets.
+          composer = root / "ui/components/SocialBariComponents.kt"
+          cs = composer.read_text()
+          cs = cs.replace("Column(modifier = Modifier.padding(16.dp)) {", "Column(modifier = Modifier.padding(12.dp)) {", 1)
+          composer.write_text(cs)
+
+          # Tighten the Stories panel without changing story loading or tap behavior.
+          stories = root / "ui/stories/StoriesComponents.kt"
+          ss = stories.read_text()
+          ss = ss.replace("Column(modifier = Modifier.padding(vertical = 14.dp)) {", "Column(modifier = Modifier.padding(vertical = 8.dp)) {", 1)
+          ss = ss.replace("Spacer(modifier = Modifier.height(10.dp))", "Spacer(modifier = Modifier.height(6.dp))", 1)
+          stories.write_text(ss)
+
+          if "modifier = Modifier.height(72.dp)" not in nav:
+              raise SystemExit("Bottom navigation height verification failed")
+          if "modifier = Modifier.size(28.dp)" not in nav:
+              raise SystemExit("Bottom navigation icon size verification failed")
+          print("Verified: icon-only bottom navigation uses 28dp icons in a 72dp bar; Home top inset and card spacing are compact.")
           PY
           grep -Fq 'modifier = Modifier.height(64.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
