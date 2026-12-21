@@ -6,6 +6,28 @@ root = Path(sys.argv[1])
 service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
 s = service.read_text()
 
+# Log FCM receipt and contain notification-rendering failures instead of dropping the service.
+old_receive = """        showLocalNotification(title = title, body = body, data = message.data)"""
+new_receive = """        Log.i(TAG, "Received FCM message type=\u0024{message.data["type"]} keys=\u0024{message.data.keys}")
+        try {
+            showLocalNotification(title = title, body = body, data = message.data)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to display incoming message notification", e)
+        }"""
+if old_receive in s:
+    s = s.replace(old_receive, new_receive, 1)
+
+# Explicit sound, vibration and high priority on the notification itself.
+old_builder = """            .setContentText(body)
+            .setAutoCancel(true)"""
+new_builder = """            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(Settings.System.DEFAULT_NOTIFICATION_URI)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
+            .setAutoCancel(true)"""
+if old_builder in s:
+    s = s.replace(old_builder, new_builder, 1)
+
 # Android notification-channel settings are immutable after first creation.
 s, channel_replacements = re.subn(r'"socialbari_alerts_v\d+"', '"socialbari_alerts_v6"', s, count=1)
 if channel_replacements == 0 and '"socialbari_alerts_v6"' not in s and '"socialbari_alerts_v5"' not in s:
