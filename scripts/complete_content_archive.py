@@ -51,6 +51,8 @@ def rules(s):
     needle = "             data.visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&"
     if "(!('archived' in data)" not in s:
         s = s.replace(needle, needle + "\n             (!('archived' in data) || data.archived is bool) &&\n             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&")
+    s = s.replace("existing().visibility == 'PUBLIC' ||", "(existing().visibility == 'PUBLIC' && (!('archived' in existing()) || existing().archived != true)) ||")
+    s = s.replace("resource.data.visibility == 'PUBLIC' ||", "(resource.data.visibility == 'PUBLIC' && (!('archived' in resource.data) || resource.data.archived != true)) ||")
     old = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'\n                          ]))"
     new = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt', 'archived', 'archivedAt'\n                          ]))"
     if old in s: s = s.replace(old, new)
