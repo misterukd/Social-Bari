@@ -764,20 +764,6 @@ jobs:
               1
           )
           cs = cs.replace(".height(48.dp)", ".height(44.dp)", 1)
-          # Remove the faint filled outline around the Home composer prompt so
-          # the prompt text uses the available row width without an inset box.
-          prompt_start = cs.index("fun CreatePostComposerCard(")
-          prompt_end = cs.index("@Composable\\nprivate fun ComposerQuickAction", prompt_start)
-          prompt = cs[prompt_start:prompt_end]
-          prompt = prompt.replace(
-              "color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),",
-              "color = Color.Transparent,",
-              1
-          )
-          prompt = prompt.replace(".padding(horizontal = 16.dp),", ".padding(horizontal = 0.dp),", 1)
-          if "color = Color.Transparent," not in prompt or ".padding(horizontal = 0.dp)," not in prompt:
-              raise SystemExit("Home composer full-width text treatment verification failed")
-          cs = cs[:prompt_start] + prompt + cs[prompt_end:]
           composer.write_text(cs)
 
           stories = root / "ui/stories/StoriesComponents.kt"
