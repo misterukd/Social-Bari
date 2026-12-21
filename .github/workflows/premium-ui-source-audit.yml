@@ -53,6 +53,7 @@ jobs:
             scripts/complete_reel_drafts.py \
             scripts/move_reel_drafts_private.py \
             scripts/complete_reel_edit_remix.py \
+            scripts/fix_reel_edit_remix_compile.py \
             scripts/add_reel_scheduling.py \
             scripts/integrate_webrtc_calls.py
           python3 scripts/add_marketplace_sorting.py source/socialbari_work
@@ -65,10 +66,12 @@ jobs:
           python3 scripts/complete_reel_drafts.py source/socialbari_work
           python3 scripts/move_reel_drafts_private.py source/socialbari_work
           python3 scripts/complete_reel_edit_remix.py source/socialbari_work
+          python3 scripts/fix_reel_edit_remix_compile.py source/socialbari_work
           python3 scripts/add_reel_scheduling.py source/socialbari_work
           python3 scripts/integrate_webrtc_calls.py source/socialbari_work
           cp firestore.rules source/socialbari_work/firestore.rules
           grep -Fq 'class ReelPublishWorker' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelPublishWorker.kt
+          grep -Fq 'fun updateReelCaption(' source/socialbari_work/app/src/main/java/com/example/ui/community/CommunityViewModel.kt
           grep -Fq 'fun scheduleReelDraft(' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
           grep -Fq 'observePageReviews' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
           grep -Fq 'function isGroupModerator(groupId)' source/socialbari_work/firestore.rules
