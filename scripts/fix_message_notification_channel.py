@@ -8,7 +8,7 @@ s = service.read_text()
 
 # Android notification-channel settings are immutable after first creation.
 s, channel_replacements = re.subn(r'"socialbari_alerts_v\d+"', '"socialbari_alerts_v6"', s, count=1)
-if channel_replacements == 0 and '"socialbari_alerts_v5"' not in s:
+if channel_replacements == 0 and '"socialbari_alerts_v6"' not in s and '"socialbari_alerts_v5"' not in s:
     raise SystemExit("Could not locate the message notification channel ID")
 
 old = """                getString(R.string.notifications_title),
@@ -64,6 +64,8 @@ if call_channel_anchor in s and "USAGE_NOTIFICATION_RINGTONE" not in s:
 for expected in [
     '"socialbari_alerts_v5"',
     "NotificationManager.IMPORTANCE_HIGH",
+    "Log.i(TAG, \"Received FCM message type=",
+    "Log.e(TAG, \"Failed to display incoming message notification",
     "setAllowBubbles(true)",
     "DEFAULT_NOTIFICATION_URI",
     "DEFAULT_RINGTONE_URI",
