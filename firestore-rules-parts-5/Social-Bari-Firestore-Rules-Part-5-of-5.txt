@@ -1,3 +1,17 @@
+      allow list: if isSignedIn() && (resource.data.audience == 'PUBLIC' || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(pageId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().adminIds &&
+                       incoming().keys().hasAll(['name', 'category', 'ownerId', 'adminIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'moderatorIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().followersCount == 0 && incoming().likesCount == 0 && incoming().postsCount == 0 &&
+                       isValidPage(incoming());
+
+      allow update: if isSignedIn() && isValidId(pageId) && isValidPage(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (request.auth.uid == existing().ownerId &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['moderatorIds', 'updatedAt'])) ||
                          ((request.auth.uid in existing().adminIds || isAdmin()) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'adminIds', 'postsCount', 'updatedAt'])) ||
