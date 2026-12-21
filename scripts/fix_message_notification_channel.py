@@ -229,6 +229,10 @@ if "Notification diagnostic report" not in t:
                     Text("Notification display: " + (diagnosticPrefs.getString("notification_display", "NOT TESTED") ?: "NOT TESTED"), style = MaterialTheme.typography.bodySmall)
                     Text("Chat bubble preference: " + (diagnosticPrefs.getString("bubble_preference", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
                     Text("Bubble eligible: " + (diagnosticPrefs.getString("bubble_eligible", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Android bubbles allowed: " + (diagnosticPrefs.getString("bubbles_allowed", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Conversation channel can bubble: " + (diagnosticPrefs.getString("bubble_channel_allowed", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Bubble setup: " + (diagnosticPrefs.getString("bubble_setup", "NOT TESTED") ?: "NOT TESTED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Bubble PendingIntent mutable: " + (diagnosticPrefs.getString("bubble_pending_mutable", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
                     Button(onClick = { diagnosticRefresh++ }) { Text("Refresh report") }
                     Text("Send a test message to this account, then refresh this report.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
