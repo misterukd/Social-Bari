@@ -198,6 +198,27 @@ if 'android.app.shortcuts' not in m:
     m = m.replace('    <application\n', '    <application\n        android:allowNativeHeapPointerTagging="false"\n')
 manifest.write_text(m)
 
+
+# Android rejects BubbleMetadata when its PendingIntent is immutable.
+# Keep this correction in the generator itself so every clean build contains it.
+service_text = service.read_text()
+immutable = "PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE"
+mutable = "PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE"
+if immutable in service_text and "BubbleMetadata.Builder(bubblePending" in service_text:
+    service_text = service_text.replace(immutable, mutable, 1)
+if mutable not in service_text or "BubbleMetadata.Builder(bubblePending" not in service_text:
+    raise SystemExit("Chat bubble mutable PendingIntent verification failed")
+service.write_text(service_text)
+
+# Record that the generated bubble PendingIntent has the required mutability.
+if 'recordNotificationDiagnostic("bubble_pending_mutable"' not in service_text:
+    service_text = service_text.replace(
+        "        manager.notify(System.currentTimeMillis().toInt(), builder.build())",
+        '        recordNotificationDiagnostic("bubble_pending_mutable", "true")\n        manager.notify(System.currentTimeMillis().toInt(), builder.build())',
+        1
+    )
+    service.write_text(service_text)
+
 # Guard that all expected source edits landed.
 for path, needle in [(prefs, "chatBubblesEnabled"), (settings, "settings_chat_bubbles_switch"),
                      (service, "BubbleMetadata")]:
