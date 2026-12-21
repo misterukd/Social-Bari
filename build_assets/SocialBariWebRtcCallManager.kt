@@ -3,6 +3,7 @@ package com.example.ui.messenger
 import android.os.Handler
 import android.os.Looper
 import android.content.Context
+import android.app.NotificationManager
 import android.util.Log
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -136,6 +137,13 @@ class SocialBariWebRtcCallManager(
         ringTone = null
     }
 
+    private fun cancelIncomingCallNotification(id: String) {
+        runCatching {
+            (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .cancel(id.hashCode())
+        }
+    }
+
     fun listenForIncomingCalls() {
         if (incomingListener != null) return
         incomingListener = db.collection("calls")
@@ -171,10 +179,17 @@ class SocialBariWebRtcCallManager(
                 val caller = doc.getString("callerId").orEmpty()
                 val status = doc.getString("status").orEmpty()
                 if (!doc.exists() || doc.getString("calleeId") != uid ||
-                    doc.getString("conversationId") != conversationId ||
-                    status !in listOf("CALLING", "RINGING") || caller.isBlank()
+                    doc.getString("conversationId") != conversationId || caller.isBlank()
                 ) {
-                    fail("কলটি আর চালু নেই")
+                    cancelIncomingCallNotification(id)
+                    fail("কলের তথ্য যাচাই করা যায়নি")
+                    return@addOnSuccessListener
+                }
+                if (status !in listOf("CALLING", "RINGING")) {
+                    stopRingbackTone()
+                    cancelIncomingCallNotification(id)
+                    cleanup()
+                    _state.value = SocialBariCallState.Idle
                     return@addOnSuccessListener
                 }
                 callId = id
@@ -182,6 +197,22 @@ class SocialBariWebRtcCallManager(
                 isVideoCall = video
                 _state.value = SocialBariCallState.Incoming(id, callerName, video)
                 startIncomingRingtone()
+                // Watch the call document while ringing, before the user answers.
+                // If the caller cancels, stop the ringtone and dismiss the stale call UI immediately.
+                callListener?.remove()
+                callListener = doc.reference.addSnapshotListener { liveDoc, listenerError ->
+                    if (listenerError != null) {
+                        Log.w(TAG, "Incoming call cancellation listener failed", listenerError)
+                        return@addSnapshotListener
+                    }
+                    val liveStatus = liveDoc?.getString("status")
+                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("REJECTED", "ENDED")) {
+                        stopRingbackTone()
+                        cancelIncomingCallNotification(id)
+                        cleanup()
+                        _state.value = SocialBariCallState.Idle
+                    }
+                }
                 if (status == "CALLING") {
                     doc.reference.update(
                         "status", "RINGING",
