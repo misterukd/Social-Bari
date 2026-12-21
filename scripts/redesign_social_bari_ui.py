@@ -4,6 +4,21 @@ import sys
 
 root = Path(sys.argv[1])
 
+# Shared page canvas: every screen uses a clearly visible soft-blue outer surface
+# while the existing content cards remain white. Keep typography unchanged.
+color_file = root / "core/designsystem/Color.kt"
+colors = color_file.read_text()
+old_background = "val LightBackground = Color(0xFFF4F7FD)"
+new_background = "val LightBackground = Color(0xFFEAF2FF)"
+if old_background in colors:
+    colors = colors.replace(old_background, new_background, 1)
+elif new_background not in colors:
+    raise SystemExit("Global light-blue page canvas anchor missing; refusing partial UI patch")
+if "val LightSurface = Color(0xFFFFFFFF)" not in colors:
+    raise SystemExit("White content surface token missing; refusing to alter page canvas")
+color_file.write_text(colors)
+
+
 # Shared application header: royal blue, white brand text/icons, and a gold divider.
 p = root / "ui/components/SocialBariComponents.kt"
 s = p.read_text()
