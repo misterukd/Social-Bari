@@ -7,6 +7,7 @@ repo = root / "app/src/main/java/com/example/data/repository/FeedRepository.kt"
 vm = root / "app/src/main/java/com/example/ui/home/FeedViewModel.kt"
 cards = root / "app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
 home = root / "app/src/main/java/com/example/ui/home/HomeScreen.kt"
+rules = root / "firestore.rules"
 
 def edit(path, old, new, label):
     s = path.read_text(encoding="utf-8")
@@ -98,6 +99,37 @@ edit(home,
             onDismiss = { showSavedDialog = false },
             onMoveToCollection = { item, collection -> feedViewModel.moveSavedItemToCollection(item, collection) }
         )''', "Saved collection HomeScreen wiring")
+
+# Permit only the owning user to change the collection label on their saved item.
+rule_text = rules.read_text(encoding="utf-8")
+old_rule = """      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;"""
+new_rule = """      allow update: if isSignedIn() && isValidId(saveId) &&
+                       existing().userId == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionName']) &&
+                       request.resource.data.collectionName is string &&
+                       request.resource.data.collectionName.size() >= 1 &&
+                       request.resource.data.collectionName.size() <= 32;
+      allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;"""
+if new_rule not in rule_text:
+    if old_rule not in rule_text:
+        raise SystemExit("Saved collection Firestore rule anchor missing")
+    rule_text = rule_text.replace(old_rule, new_rule, 1)
+rule_text = rule_text.replace(
+    "incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'createdAt'])",
+    "incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'collectionName', 'createdAt'])",
+    1
+)
+helper_old = """             (!('titlePreview' in data) || (data.titlePreview is string && data.titlePreview.size() <= 160)) &&
+             isValidTimestamp(data.createdAt);"""
+helper_new = """             (!('titlePreview' in data) || (data.titlePreview is string && data.titlePreview.size() <= 160)) &&
+             (!('collectionName' in data) || (data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 32)) &&
+             isValidTimestamp(data.createdAt);"""
+if helper_new not in rule_text:
+    if helper_old not in rule_text:
+        raise SystemExit("Saved item validator rule anchor missing")
+    rule_text = rule_text.replace(helper_old, helper_new, 1)
+rules.write_text(rule_text, encoding="utf-8")
 
 checks = [
     (model, "val collectionName: String = \"Saved\""),
