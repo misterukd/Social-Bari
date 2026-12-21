@@ -98,6 +98,8 @@ s=s.replace('''        confirmButton = {
         },''',1)
 p.write_text(s)
 p=Path('firestore.rules') if Path('firestore.rules').exists() else root/'firestore.rules'; r=p.read_text()
+r=r.replace("existing().visibility == 'PUBLIC' ||", "((!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||", 1)
+r=r.replace("resource.data.visibility == 'PUBLIC' ||", "((!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||", 1)
 a='''             data.visibility in ['PUBLIC', 'FRIENDS'] &&
              data.likesCount is int'''
 if "(!('isDraft' in data) || data.isDraft is bool)" not in r:
