@@ -324,3 +324,10 @@ if "clip(androidx.compose.foundation.shape.CircleShape)" not in c:
     raise SystemExit("Incoming caller avatar UI insertion failed")
 controller.write_text(c)
 print("Incoming call cancellation, stale answer guard, and caller profile/avatar resolution applied.")
+
+# Ensure the caller photo modifier has its Compose extension import.
+controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
+c = controller.read_text()
+if "import androidx.compose.ui.draw.clip" not in c:
+    c = c.replace("import androidx.compose.ui.Modifier\\n", "import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.draw.clip\\n", 1)
+controller.write_text(c)
