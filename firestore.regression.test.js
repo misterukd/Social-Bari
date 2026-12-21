@@ -298,6 +298,128 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     }));
 
     console.log("RULE_TEST_STAGE: posts_passed");
+
+    // Page owner can assign moderators; ordinary admins/reviewers cannot change that list.
+    const pageRef = alice.collection("pages").doc("page_123");
+    await assertSucceeds(pageRef.set({
+      name: "Regression Page",
+      category: "Community",
+      ownerId: "alice_123",
+      adminIds: ["alice_123"],
+      moderatorIds: [],
+      audience: "PUBLIC",
+      followersCount: 0,
+      likesCount: 0,
+      postsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(pageRef.update({
+      moderatorIds: ["bob_456"],
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(bob.collection("pages").doc("page_123").update({
+      moderatorIds: ["charlie_789"],
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(charlie.collection("page_reviews").doc("page_123_charlie_789").set({
+      pageId: "page_123",
+      pageOwnerId: "alice_123",
+      userId: "charlie_789",
+      userName: "Charlie Das",
+      rating: 5,
+      reviewText: "Useful community page",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(alice.collection("page_reviews").doc("page_123_alice_123").set({
+      pageId: "page_123",
+      pageOwnerId: "alice_123",
+      userId: "alice_123",
+      userName: "Alice Rahman",
+      rating: 5,
+      reviewText: "Self review must be blocked",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+    console.log("RULE_TEST_STAGE: page_reviews_passed");
+
+    // Group moderators may approve regular members, but cannot promote roles.
+    await assertSucceeds(alice.collection("groups").doc("group_123").set({
+      name: "Moderation Regression Group",
+      privacy: "PUBLIC",
+      creatorId: "alice_123",
+      adminIds: ["alice_123"],
+      moderatorIds: ["bob_456"],
+      membersCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(charlie.collection("group_members").doc("group_123_charlie_789").set({
+      groupId: "group_123",
+      groupPrivacy: "PUBLIC",
+      groupAdminIds: ["alice_123"],
+      userId: "charlie_789",
+      userName: "Charlie Das",
+      role: "MEMBER",
+      status: "PENDING",
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(bob.collection("group_members").doc("group_123_charlie_789").update({
+      status: "ACTIVE",
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(bob.collection("group_members").doc("group_123_charlie_789").update({
+      role: "MODERATOR",
+      updatedAt: serverTimestamp(),
+    }));
+    console.log("RULE_TEST_STAGE: group_moderation_passed");
+
+    // Scheduled Reel drafts are private, owner-managed and publishable with clean public metadata.
+    const scheduledAtMillis = Math.floor(Date.now()) + 60_000;
+    await assertSucceeds(bob.collection("reel_drafts").doc("draft_123").set({
+      creatorId: "bob_456",
+      creatorName: "Bob Karim",
+      videoUrl: "https://example.invalid/scheduled-reel.mp4",
+      caption: "Scheduled draft",
+      hashtags: [],
+      visibility: "PUBLIC",
+      isDraft: true,
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      viewsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(bob.collection("reel_drafts").doc("draft_123").update({
+      scheduledAtMillis,
+      isScheduled: true,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(alice.collection("reel_drafts").doc("draft_123").get());
+    await assertFails(alice.collection("reel_drafts").doc("draft_123").update({
+      isScheduled: false,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(bob.collection("reels").doc("draft_123").set({
+      creatorId: "bob_456",
+      creatorName: "Bob Karim",
+      videoUrl: "https://example.invalid/scheduled-reel.mp4",
+      caption: "Scheduled draft",
+      hashtags: [],
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      viewsCount: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(bob.collection("reel_drafts").doc("draft_123").delete());
+    console.log("RULE_TEST_STAGE: scheduled_reels_passed");
+
     // Storage uploads must work only in the signed-in user's own media directory.
     const aliceStorage = env.authenticatedContext("alice_123").storage();
     const imageBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
