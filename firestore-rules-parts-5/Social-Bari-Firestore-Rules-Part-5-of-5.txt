@@ -1,0 +1,287 @@
+                          incoming().diff(existing()).affectedKeys().hasOnly(['moderatorIds', 'updatedAt'])) ||
+                         ((request.auth.uid in existing().adminIds || isAdmin()) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'adminIds', 'postsCount', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'likesCount', 'updatedAt']) &&
+                          incoming().followersCount >= existing().followersCount - 1 && incoming().followersCount <= existing().followersCount + 1 &&
+                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(pageId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /page_reviews/{reviewId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && reviewId == incoming().pageId + '_' + request.auth.uid &&
+        incoming().userId == request.auth.uid && incoming().pageId is string &&
+        exists(/databases/$(database)/documents/pages/$(incoming().pageId)) &&
+        get(/databases/$(database)/documents/pages/$(incoming().pageId)).data.ownerId == incoming().pageOwnerId &&
+        incoming().pageOwnerId != request.auth.uid &&
+        !(request.auth.uid in get(/databases/$(database)/documents/pages/$(incoming().pageId)).data.adminIds) &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().reviewText is string && incoming().reviewText.size() >= 1 && incoming().reviewText.size() <= 1000 &&
+        incoming().userName is string && incoming().userName.size() >= 1 && incoming().userName.size() <= 60 &&
+        incoming().keys().hasOnly(['pageId','pageOwnerId','userId','userName','userPhotoUrl','rating','reviewText','createdAt','updatedAt']) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && reviewId == existing().pageId + '_' + request.auth.uid &&
+        existing().userId == request.auth.uid && incoming().userId == existing().userId &&
+        incoming().pageId == existing().pageId && incoming().pageOwnerId == existing().pageOwnerId &&
+        incoming().createdAt == existing().createdAt && incoming().rating is int &&
+        incoming().rating >= 1 && incoming().rating <= 5 && incoming().reviewText is string &&
+        incoming().reviewText.size() >= 1 && incoming().reviewText.size() <= 1000 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rating','reviewText','userName','userPhotoUrl','updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid && reviewId == existing().pageId + '_' + request.auth.uid;
+    }
+
+    match /page_followers/{followId} {
+      allow get: if isSignedIn() && isValidId(followId) &&
+                    (existing().userId == request.auth.uid || existing().pageOwnerId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || resource.data.pageOwnerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(followId) &&
+                       incoming().userId == request.auth.uid &&
+                       followId == incoming().pageId + '_' + incoming().userId &&
+                       incoming().keys().hasAll(['pageId', 'pageOwnerId', 'userId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['pageId', 'pageOwnerId', 'userId', 'createdAt']) &&
+                       isValidPageFollower(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(followId) && existing().userId == request.auth.uid;
+    }
+
+    match /reel_drafts/{draftId} {
+      allow get, list: if isSignedIn() && (
+        existing().creatorId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(draftId) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().isDraft == true &&
+        incoming().keys().hasAll(['creatorId','creatorName','videoUrl','hashtags','visibility','isDraft','likesCount','commentsCount','sharesCount','viewsCount','createdAt','updatedAt']) &&
+        incoming().keys().hasOnly(['creatorId','creatorName','creatorPhotoUrl','videoUrl','caption','hashtags','visibility','isDraft','sourceReelId','scheduledAtMillis','isScheduled','likesCount','commentsCount','sharesCount','viewsCount','createdAt','updatedAt']) &&
+        incoming().likesCount == 0 && incoming().commentsCount == 0 &&
+        incoming().sharesCount == 0 && incoming().viewsCount == 0 && isValidReel(incoming());
+      allow update: if isSignedIn() && isValidId(draftId) &&
+        existing().creatorId == request.auth.uid && incoming().creatorId == existing().creatorId &&
+        incoming().isDraft == true && incoming().diff(existing()).affectedKeys().hasOnly(['caption','hashtags','visibility','scheduledAtMillis','isScheduled','updatedAt']) &&
+        isValidReel(incoming());
+      allow delete: if isSignedIn() && isValidId(draftId) &&
+        (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
+    match /reels/{reelId} {
+      allow get: if isSignedIn() && isValidId(reelId) && (
+        existing().creatorId == request.auth.uid ||
+        ((!('archived' in existing()) || existing().archived != true) && (!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().creatorId)) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.creatorId == request.auth.uid ||
+        ((!('archived' in resource.data) || resource.data.archived != true) && (!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(reelId) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().keys().hasAll(['creatorId', 'creatorName', 'videoUrl', 'hashtags', 'visibility', 'likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['creatorId', 'creatorName', 'creatorPhotoUrl', 'videoUrl', 'caption', 'hashtags', 'visibility', 'isDraft', 'sourceReelId', 'likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 && incoming().viewsCount == 0 &&
+                       isValidReel(incoming());
+
+      allow update: if isSignedIn() && isValidId(reelId) && isValidReel(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'hashtags', 'visibility', 'isDraft', 'updatedAt'])) ||
+                         (existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'archivedAt', 'archivedOriginalVisibility', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'updatedAt']) &&
+                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
+                          incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
+                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1 &&
+                          incoming().viewsCount >= existing().viewsCount && incoming().viewsCount <= existing().viewsCount + 1)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(reelId) && (existing().creatorId == request.auth.uid || isAdmin());
+    }
+
+    match /events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (
+        existing().privacy == 'PUBLIC' ||
+        existing().hostId == request.auth.uid ||
+        request.auth.uid in existing().invitedUserIds ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.privacy == 'PUBLIC' ||
+        resource.data.hostId == request.auth.uid ||
+        request.auth.uid in resource.data.invitedUserIds ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(eventId) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'title', 'locationName', 'eventDateText', 'privacy', 'invitedUserIds', 'goingCount', 'interestedCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'description', 'coverUrl', 'locationName', 'eventDateText', 'privacy', 'invitedUserIds', 'goingCount', 'interestedCount', 'createdAt', 'updatedAt']) &&
+                       incoming().goingCount == 0 && incoming().interestedCount == 0 &&
+                       isValidEvent(incoming());
+
+      allow update: if isSignedIn() && isValidId(eventId) && isValidEvent(incoming()) &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (existing().hostId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'coverUrl', 'locationName', 'eventDateText', 'privacy', 'invitedUserIds', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['goingCount', 'interestedCount', 'updatedAt']) &&
+                          incoming().goingCount >= existing().goingCount - 1 && incoming().goingCount <= existing().goingCount + 1 &&
+                          incoming().interestedCount >= existing().interestedCount - 1 && incoming().interestedCount <= existing().interestedCount + 1)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(eventId) && (existing().hostId == request.auth.uid || isAdmin());
+    }
+
+    match /event_rsvps/{rsvpId} {
+      allow get: if isSignedIn() && isValidId(rsvpId) &&
+                    (existing().userId == request.auth.uid || existing().hostId == request.auth.uid || existing().eventPrivacy == 'PUBLIC');
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || resource.data.hostId == request.auth.uid || resource.data.eventPrivacy == 'PUBLIC');
+
+      allow create: if isSignedIn() && isValidId(rsvpId) &&
+                       incoming().userId == request.auth.uid &&
+                       rsvpId == incoming().eventId + '_' + incoming().userId &&
+                       incoming().keys().hasAll(['eventId', 'hostId', 'eventPrivacy', 'userId', 'status', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['eventId', 'hostId', 'eventPrivacy', 'userId', 'status', 'updatedAt']) &&
+                       isValidEventRsvp(incoming());
+
+      allow update: if isSignedIn() && isValidId(rsvpId) && isValidEventRsvp(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().eventId == existing().eventId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(rsvpId) && existing().userId == request.auth.uid;
+    }
+
+    match /marketplace_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && (
+        existing().status == 'ACTIVE' || existing().sellerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.status == 'ACTIVE' || resource.data.sellerId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(listingId) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().keys().hasAll(['sellerId', 'sellerName', 'title', 'priceBdt', 'category', 'locationName', 'photoUrls', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sellerId', 'sellerName', 'sellerPhotoUrl', 'title', 'description', 'priceBdt', 'category', 'locationName', 'photoUrls', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidListing(incoming());
+
+      allow update: if isSignedIn() && isValidId(listingId) && isValidListing(incoming()) &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (existing().sellerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'priceBdt', 'category', 'locationName', 'photoUrls', 'status', 'updatedAt'])) ||
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(listingId) && (existing().sellerId == request.auth.uid || isAdmin());
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'status', 'moderatorNote', 'createdAt', 'updatedAt']) &&
+                       isValidReport(incoming());
+
+      allow update: if isSignedIn() && isValidId(reportId) && isValidReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderatorNote', 'updatedAt'])) ||
+                         (existing().reporterId == request.auth.uid &&
+                          existing().status == 'REMOVED' &&
+                          incoming().status == 'APPEALED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'details', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
+    }
+
+    // User-submitted manual payment requests. Users can create/read only their own;
+    // only the Owner reviews and changes status.
+    match /payment_requests/{requestId} {
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.method in ['bKash', 'Nagad'] &&
+        request.resource.data.senderPhone is string &&
+        request.resource.data.senderPhone.size() >= 10 &&
+        request.resource.data.senderPhone.size() <= 16 &&
+        request.resource.data.transactionId is string &&
+        request.resource.data.transactionId.size() >= 5 &&
+        request.resource.data.transactionId.size() <= 100 &&
+        request.resource.data.amount is int && request.resource.data.amount > 0 &&
+        request.resource.data.durationDays is int && request.resource.data.durationDays in [30, 90, 365] &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.keys().hasOnly(['userId', 'method', 'senderPhone', 'transactionId', 'amount', 'durationDays', 'status', 'createdAt']);
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner());
+      allow update: if isOwner() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']) &&
+        request.resource.data.status in ['APPROVED', 'REJECTED'] &&
+        request.resource.data.reviewedBy == request.auth.uid &&
+        request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Public subscription settings contain only the configured payment destinations and price.
+    match /monetization_settings/{settingsId} {
+      allow get: if isSignedIn() && settingsId == 'public';
+      allow list: if false;
+      allow create, update: if isOwner() && settingsId == 'public' &&
+        request.resource.data.subscriptionPrice is int &&
+        request.resource.data.subscriptionPrice > 0 &&
+        request.resource.data.subscriptionPrice <= 100000 &&
+        request.resource.data.durationDays is int &&
+        request.resource.data.durationDays in [30, 90, 365] &&
+        request.resource.data.bkashNumber is string &&
+        request.resource.data.bkashNumber.size() <= 16 &&
+        request.resource.data.nagadNumber is string &&
+        request.resource.data.nagadNumber.size() <= 16 &&
+        request.resource.data.updatedBy == request.auth.uid &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Verified subscriptions: users may read only their own entitlement;
+    // only the fixed Owner may grant or revoke it from Admin Control.
+    match /subscriptions/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isOwner() && isValidId(userId) &&
+        (!('userId' in request.resource.data) || request.resource.data.userId == userId);
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+    // Minimal public badge metadata; never expose subscription grantor or billing details.
+    // Clients may read a single user's badge, but only the Owner may change it.
+    match /verified_badges/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+      allow create, update: if isOwner() && isValidId(userId) &&
+        request.resource.data.keys().hasOnly(['userId', 'badgeType', 'role', 'active', 'expiresAt', 'updatedAt']) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.badgeType in ['ADMIN', 'MODERATOR', 'SUBSCRIBER'] &&
+        request.resource.data.active is bool &&
+        request.resource.data.updatedAt is timestamp &&
+        (!('role' in request.resource.data) || request.resource.data.role in ['ADMIN', 'MODERATOR']) &&
+        (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt is timestamp);
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+  }
+}
