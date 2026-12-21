@@ -298,6 +298,29 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     }));
 
     console.log("RULE_TEST_STAGE: posts_passed");
+    // Post reactions use a deterministic document ID. The first transaction
+    // must be allowed to read the absent reaction document before creating it.
+    const firstReactionRef = alice.collection("reactions").doc("POST_photo_post_1_alice_123");
+    await labeled("FIRST_REACTION_ABSENT_READ", () => assertSucceeds(firstReactionRef.get()));
+    await labeled("FIRST_POST_REACTION_CREATE", () => assertSucceeds(firstReactionRef.set({
+      targetId: "photo_post_1",
+      targetType: "POST",
+      userId: "alice_123",
+      audience: "PUBLIC",
+      reactionType: "LIKE",
+      createdAt: now,
+      updatedAt: now,
+    })));
+    await labeled("POST_REACTION_CHANGE", () => assertSucceeds(firstReactionRef.update({
+      reactionType: "LOVE",
+      updatedAt: new Date(Date.now() - 500),
+    })));
+    await assertFails(bob.collection("reactions").doc("POST_photo_post_1_alice_123").update({
+      reactionType: "ANGRY",
+      updatedAt: new Date(Date.now() - 400),
+    }));
+    await labeled("POST_REACTION_REMOVE", () => assertSucceeds(firstReactionRef.delete()));
+
 
     // Page owner can assign moderators; ordinary admins/reviewers cannot change that list.
     const pageRef = alice.collection("pages").doc("page_123");
