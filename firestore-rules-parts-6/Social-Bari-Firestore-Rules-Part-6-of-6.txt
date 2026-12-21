@@ -1,3 +1,4 @@
+    match /groups/{groupId} {
       allow get: if isSignedIn() && isValidId(groupId) && (
         existing().privacy == 'PUBLIC' ||
         existing().creatorId == request.auth.uid ||
