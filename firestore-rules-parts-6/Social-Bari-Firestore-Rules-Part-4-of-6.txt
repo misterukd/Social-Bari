@@ -1,223 +1,191 @@
-    match /conversations/{conversationId} {
-      // A user may check a deterministic direct-chat document before it exists.
-      // Once it exists, only its participants may read it.
-      allow get: if isSignedIn() && isValidId(conversationId) && (
-        (resource != null && request.auth.uid in resource.data.participantIds) ||
-        (resource == null && (
-          conversationId.matches('^direct_' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
-          conversationId.matches('^direct_[A-Za-z0-9_-]+_' + request.auth.uid + '$')
-        ))
-      );
-      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-
-      // Direct chats use a strict, deterministic two-person document shape.
-      // This avoids coupling direct-chat creation to the broader group-conversation validator.
-      allow create: if isSignedIn() && isValidId(conversationId) && (
-        (
-          incoming().type == 'DIRECT' &&
-          incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().participantIds is list && incoming().participantIds.size() == 2 &&
-          incoming().participantIds[0] is string && isValidId(incoming().participantIds[0]) &&
-          incoming().participantIds[1] is string && isValidId(incoming().participantIds[1]) &&
-          incoming().participantIds[0] != incoming().participantIds[1] &&
-          incoming().participantIds[0] < incoming().participantIds[1] &&
-          request.auth.uid in incoming().participantIds &&
-          conversationId == 'direct_' + incoming().participantIds[0] + '_' + incoming().participantIds[1] &&
-          incoming().adminIds == incoming().participantIds &&
-          incoming().typingUserIds is list && incoming().typingUserIds.size() == 0 &&
-          incoming().unreadUserIds is list && incoming().unreadUserIds.size() == 0 &&
-          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
-          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
-        ) ||
-        (
-          incoming().type == 'GROUP' &&
-          request.auth.uid in incoming().participantIds &&
-          incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'title', 'photoUrl', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          isValidConversation(incoming())
-        )
+      allow get: if isSignedIn() && isValidId(postId) && (
+        existing().authorId == request.auth.uid ||
+        existing().visibility == 'PUBLIC' ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+        isAdmin()
       );
 
-      // Message summary updates are validated field-by-field. This avoids rejecting
-      // a valid message batch because an older conversation has optional fields missing.
-      // Keep direct-chat summary updates compact so normal message sends stay under
-      // Firestore's expression budget. Group membership changes use a separate compact branch.
-      allow update: if isSignedIn() && isValidId(conversationId) &&
-                       request.auth.uid in existing().participantIds &&
-                       incoming().createdAt == existing().createdAt && (
-                         (
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'lastMessageText', 'lastMessageSenderId', 'lastMessageAt',
-                             'typingUserIds', 'unreadUserIds', 'updatedAt'
-                           ]) &&
-                           (!('lastMessageText' in incoming()) ||
-                             (incoming().lastMessageText is string && incoming().lastMessageText.size() <= 500)) &&
-                           (!('lastMessageSenderId' in incoming()) || incoming().lastMessageSenderId == request.auth.uid) &&
-                           (!('lastMessageAt' in incoming()) || isValidTimestamp(incoming().lastMessageAt)) &&
-                           (!('typingUserIds' in incoming()) ||
-                             (incoming().typingUserIds is list && incoming().typingUserIds.size() <= 50 &&
-                              incoming().typingUserIds.hasOnly(existing().participantIds))) &&
-                           (!('unreadUserIds' in incoming()) ||
-                             (incoming().unreadUserIds is list && incoming().unreadUserIds.size() <= 50 &&
-                              incoming().unreadUserIds.hasOnly(existing().participantIds))) &&
-                           (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt))
-                         ) ||
-                         (
-                           existing().type == 'GROUP' &&
-                           incoming().participantIds is list && incoming().participantIds.size() >= 2 &&
-                           incoming().participantIds.size() <= 50 &&
-                           incoming().adminIds is list && incoming().adminIds.size() <= 20 &&
-                           incoming().adminIds.hasOnly(incoming().participantIds) &&
-                           (!('title' in incoming()) || (incoming().title is string && incoming().title.size() <= 80)) &&
-                           (!('photoUrl' in incoming()) || isValidUrl(incoming().photoUrl)) &&
-                           isValidTimestamp(incoming().updatedAt) &&
-                           (
-                             (request.auth.uid in existing().adminIds &&
-                              incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'title', 'photoUrl', 'updatedAt'
-                              ])) ||
-                             (!(request.auth.uid in incoming().participantIds) &&
-                              incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'updatedAt'
-                              ]))
-                           )
-                         )
-                       );
+      allow list: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'PUBLIC' ||
+        isAdmin()
+      );
 
-      allow delete: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().adminIds;
-    }
-
-    // One-to-one WebRTC call signaling. Media stays peer-to-peer; Firestore stores
-    // only the call state, SDP offers/answers and ICE candidates.
-    match /calls/{callId} {
-      function callParticipants() {
-        return resource.data.participantIds is list &&
-               request.auth.uid in resource.data.participantIds;
-      }
-      // A receiver may query only calls addressed to their own authenticated UID.
-      // Call documents themselves remain readable only by the two participants.
-      allow get: if isSignedIn() && callParticipants();
-      allow list: if isSignedIn() && resource.data.calleeId == request.auth.uid;
-      allow create: if isSignedIn() && isValidId(callId) &&
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'authorUsername', 'mediaUrls', 'mediaType',
+                         'visibility', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                       ]) &&
                        incoming().keys().hasOnly([
-                         'conversationId', 'callerId', 'calleeId', 'participantIds',
-                         'callType', 'status', 'offerSdp', 'answerSdp',
-                         'createdAt', 'updatedAt'
+                         'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
+                         'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle',
+                         'visibility', 'sharedPostId', 'sharedAuthorName', 'sharedText', 'groupId', 'pageId',
+                         'featured', 'featuredAt', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
                        ]) &&
-                       incoming().conversationId is string && isValidId(incoming().conversationId) &&
-                       incoming().callerId == request.auth.uid &&
-                       incoming().calleeId is string && isValidId(incoming().calleeId) &&
-                       incoming().calleeId != request.auth.uid &&
-                       incoming().participantIds is list && incoming().participantIds.size() == 2 &&
-                       incoming().participantIds.hasAll([incoming().callerId, incoming().calleeId]) &&
-                       incoming().callType in ['AUDIO', 'VIDEO'] &&
-                       incoming().status == 'CALLING' &&
-                       incoming().offerSdp is string && incoming().offerSdp.size() <= 20000 &&
-                       (!('answerSdp' in incoming()) || incoming().answerSdp == '') &&
-                       isValidTimestamp(incoming().createdAt) &&
-                       isValidTimestamp(incoming().updatedAt) &&
-                       exists(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
-                       get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds.hasAll(incoming().participantIds);
-      allow update: if isSignedIn() && callParticipants() &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'status', 'answerSdp', 'updatedAt'
-                       ]) &&
-                       incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED'] &&
-                       (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
-                         (request.auth.uid == existing().calleeId &&
-                          incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
-                       (
-                         (request.auth.uid == existing().calleeId &&
-                          incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED']) ||
-                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
-                          incoming().status == 'ENDED')
-                       ) &&
-                       isValidTimestamp(incoming().updatedAt);
-      allow delete: if false;
+                       incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 &&
+                       isValidPost(incoming());
 
-      match /candidates/{candidateId} {
-        function parentCall() {
-          return get(/databases/$(database)/documents/calls/$(callId));
-        }
-        allow get, list: if isSignedIn() &&
-                           request.auth.uid in parentCall().data.participantIds;
-        allow create: if isSignedIn() && isValidId(candidateId) &&
-                         request.resource.data.keys().hasOnly([
-                           'senderId', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'
-                         ]) &&
-                         request.resource.data.senderId == request.auth.uid &&
-                         request.auth.uid in parentCall().data.participantIds &&
-                         request.resource.data.candidate is string &&
-                         request.resource.data.candidate.size() <= 2048 &&
-                         request.resource.data.sdpMid is string &&
-                         request.resource.data.sdpMid.size() <= 128 &&
-                         request.resource.data.sdpMLineIndex is int &&
-                         isValidTimestamp(request.resource.data.createdAt);
-        allow update, delete: if false;
-      }
-    }
-
-    match /messages/{messageId} {
-      allow get: if isValidId(messageId) && canAccessMessage(existing());
-      allow list: if canListConversationMessage(resource.data);
-
-      allow create: if isSignedIn() && isValidId(messageId) &&
-                       incoming().senderId == request.auth.uid &&
-                       request.auth.uid in incoming().participantIds &&
-                       incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'fileName', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       isValidMessage(incoming()) &&
-                       messageMatchesConversation(incoming());
-
-      // Receipt updates are participant-only; content edits remain sender-only.
-      // Compare immutable fields directly to avoid runtime MapDiff evaluation errors.
-      allow update: if request.auth != null &&
-                       isValidId(messageId) &&
-                       resource.data.participantIds is list &&
-                       request.auth.uid in resource.data.participantIds &&
-                       request.resource.data.keys().size() == resource.data.keys().size() &&
-                       request.resource.data.conversationId == resource.data.conversationId &&
-                       request.resource.data.participantIds == resource.data.participantIds &&
-                       request.resource.data.senderId == resource.data.senderId &&
-                       request.resource.data.senderName == resource.data.senderName &&
-                       request.resource.data.mediaType == resource.data.mediaType &&
-                       request.resource.data.createdAt == resource.data.createdAt &&
-                       (!('mediaUrl' in resource.data) ||
-                         request.resource.data.mediaUrl == resource.data.mediaUrl) &&
-                       (!('fileName' in resource.data) ||
-                         request.resource.data.fileName == resource.data.fileName) &&
-                       (!('replyToMessageId' in resource.data) ||
-                         request.resource.data.replyToMessageId == resource.data.replyToMessageId) &&
-                       (!('replyPreview' in resource.data) ||
-                         request.resource.data.replyPreview == resource.data.replyPreview) &&
-                       (
-                         (
-                           request.resource.data.deliveredToIds is list &&
-                           request.resource.data.deliveredToIds.size() <= 50 &&
-                           request.resource.data.readByIds is list &&
-                           request.resource.data.readByIds.size() <= 50 &&
-                           request.resource.data.updatedAt is timestamp &&
-                           request.resource.data.updatedAt <= request.time &&
-                           request.resource.data.text == resource.data.text &&
-                           request.resource.data.edited == resource.data.edited &&
-                           request.resource.data.deleted == resource.data.deleted
-                         ) ||
-                         (
-                           resource.data.senderId == request.auth.uid &&
-                           request.resource.data.deliveredToIds == resource.data.deliveredToIds &&
-                           request.resource.data.readByIds == resource.data.readByIds &&
-                           request.resource.data.updatedAt is timestamp &&
-                           request.resource.data.updatedAt <= request.time &&
-                           request.resource.data.edited is bool &&
-                           request.resource.data.deleted is bool &&
-                           (!('text' in request.resource.data) ||
-                             (request.resource.data.text is string &&
-                              request.resource.data.text.size() <= 2000))
-                         )
+      allow update: if isSignedIn() && isValidId(postId) && isValidPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (request.auth.uid == existing().authorId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'
+                          ])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'updatedAt']) &&
+                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
+                          incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
+                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1) ||
+                         (('pageId' in existing()) && incoming().pageId == existing().pageId &&
+                          isPageOwnerOrAdmin(existing().pageId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'featuredAt', 'updatedAt']))
                        );
 
-      allow delete: if isSignedIn() && isValidId(messageId) &&
-                       canAccessMessage(existing()) && existing().senderId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
     }
 
+    match /comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) &&
+                    (existing().authorId == request.auth.uid || existing().audience == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.authorId == request.auth.uid || resource.data.audience == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(commentId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['targetId', 'targetType', 'authorId', 'authorName', 'audience', 'text', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'targetType', 'parentCommentId', 'authorId', 'authorName', 'authorPhotoUrl', 'audience', 'text', 'createdAt', 'updatedAt']) &&
+                       isValidComment(incoming());
+
+      allow update: if isSignedIn() && isValidId(commentId) && isValidComment(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /reactions/{reactionId} {
+      // A signed-in user may check a deterministic reaction document before
+      // creating it (the first-reaction transaction reads the absent document).
+      // Existing private reactions remain visible only to their owner.
+      allow get: if isSignedIn() && isValidId(reactionId) && (
+                    !exists(/databases/$(database)/documents/reactions/$(reactionId)) ||
+                    existing().userId == request.auth.uid ||
+                    existing().audience == 'PUBLIC'
+                  );
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || resource.data.audience == 'PUBLIC');
+
+      allow create: if isSignedIn() && isValidId(reactionId) &&
+                       incoming().userId == request.auth.uid &&
+                       reactionId == incoming().targetType + '_' + incoming().targetId + '_' + incoming().userId &&
+                       incoming().keys().hasAll(['targetId', 'targetType', 'userId', 'audience', 'reactionType', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'targetType', 'userId', 'audience', 'reactionType', 'createdAt', 'updatedAt']) &&
+                       isValidReaction(incoming());
+
+      allow update: if isSignedIn() && isValidId(reactionId) && isValidReaction(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reactionType', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(reactionId) && existing().userId == request.auth.uid;
+    }
+
+    match /saved_posts/{saveId} {
+      allow get: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(saveId) &&
+                       incoming().userId == request.auth.uid &&
+                       saveId == incoming().userId + '_' + incoming().itemId &&
+                       incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'collectionName', 'createdAt']) &&
+                       isValidSavedItem(incoming());
+
+      allow update: if isSignedIn() && isValidId(saveId) &&
+                       existing().userId == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionName']) &&
+                       request.resource.data.collectionName is string &&
+                       request.resource.data.collectionName.size() >= 1 &&
+                       request.resource.data.collectionName.size() <= 32;
+      allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
+    }
+
+    match /stories/{storyId} {
+      allow get: if isSignedIn() && isValidId(storyId) && (
+        existing().authorId == request.auth.uid ||
+        existing().visibility == 'PUBLIC' ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'PUBLIC' ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(storyId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'mediaType', 'visibility', 'viewsCount', 'createdAt', 'expiresAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'mediaUrl', 'mediaType', 'caption', 'backgroundHex', 'visibility', 'viewsCount', 'createdAt', 'expiresAt']) &&
+                       incoming().viewsCount == 0 &&
+                       isValidStory(incoming());
+
+      allow update: if isSignedIn() && isValidId(storyId) && isValidStory(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount']) &&
+                       incoming().viewsCount >= existing().viewsCount &&
+                       incoming().viewsCount <= existing().viewsCount + 1;
+
+      allow delete: if isSignedIn() && isValidId(storyId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /story_views/{viewId} {
+      allow get: if isSignedIn() && isValidId(viewId) &&
+                    (existing().viewerId == request.auth.uid || existing().storyOwnerId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.viewerId == request.auth.uid || resource.data.storyOwnerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(viewId) &&
+                       incoming().viewerId == request.auth.uid &&
+                       viewId == incoming().storyId + '_' + incoming().viewerId &&
+                       incoming().keys().hasAll(['storyId', 'storyOwnerId', 'viewerId', 'viewerName', 'viewedAt']) &&
+                       incoming().keys().hasOnly(['storyId', 'storyOwnerId', 'viewerId', 'viewerName', 'viewerPhotoUrl', 'reaction', 'replyText', 'viewedAt']) &&
+                       isValidStoryView(incoming());
+
+      allow update: if isSignedIn() && isValidId(viewId) && isValidStoryView(incoming()) &&
+                       existing().viewerId == request.auth.uid &&
+                       incoming().viewerId == existing().viewerId &&
+                       incoming().storyId == existing().storyId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reaction', 'replyText', 'viewedAt']);
+
+      allow delete: if isSignedIn() && isValidId(viewId) &&
+                       (existing().viewerId == request.auth.uid || existing().storyOwnerId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(notificationId) &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().read == false &&
+                       incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'message', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'actorPhotoUrl', 'type', 'targetId', 'message', 'read', 'createdAt']) &&
+                       isValidNotification(incoming());
+
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       existing().recipientId == request.auth.uid &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+    }
+
+    match /conversations/{conversationId} {
