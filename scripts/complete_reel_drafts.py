@@ -142,7 +142,7 @@ new='''        floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ownDrafts.isNotEmpty()) {
                     SmallFloatingActionButton(onClick = { showDraftsDialog = true }) {
-                        Icon(Icons.Rounded.Folder, contentDescription = "Reel drafts")
+                        Icon(Icons.Rounded.Bookmark, contentDescription = "Reel drafts")
                     }
                 }
                 FloatingActionButton(
