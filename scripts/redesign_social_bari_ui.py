@@ -81,68 +81,7 @@ if "Modifier.size(34.dp)" not in s:
     raise SystemExit("Compact in-app logo verification failed")
 p.write_text(s)
 
-# Home feed: add a real branded welcome panel above the composer without touching feed state/actions.
-p = root / "ui/home/HomeScreen.kt"
-s = p.read_text()
-if "import androidx.compose.foundation.shape.RoundedCornerShape\n" not in s:
-    s = s.replace(
-        "import androidx.compose.foundation.layout.widthIn\n",
-        "import androidx.compose.foundation.layout.widthIn\nimport androidx.compose.foundation.shape.RoundedCornerShape\n",
-        1,
-    )
-if "import androidx.compose.foundation.layout.Column\n" not in s:
-    s = s.replace(
-        "import androidx.compose.foundation.layout.Box\n",
-        "import androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.Column\n",
-        1,
-    )
-if "import androidx.compose.material3.Surface\n" not in s:
-    s = s.replace(
-        "import androidx.compose.material3.Scaffold\n",
-        "import androidx.compose.material3.Scaffold\nimport androidx.compose.material3.Surface\n",
-        1,
-    )
-anchor = """            item {
-                CreatePostComposerCard(
-"""
-hero = """            item {
-                Surface(
-                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(22.dp),
-                    tonalElevation = 4.dp
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                        Text(
-                            text = stringResource(R.string.app_name).uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "Your community, closer.",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
-                        Text(
-                            text = "Share moments. Stay connected.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
-                        )
-                    }
-                }
-            }
-
-            item {
-                CreatePostComposerCard(
-"""
-if anchor not in s:
-    raise SystemExit("Home composer insertion anchor missing")
-s = s.replace(anchor, hero, 1)
-if "Your community, closer." not in s:
-    raise SystemExit("Home hero verification failed")
-p.write_text(s)
+# Keep the Home feed focused on the user's existing content; do not add an invented welcome/marketing panel.
 
 # Make section-page titles clearly follow the brand hierarchy.
 for rel in ("ui/friends/FriendsScreen.kt", "ui/notifications/NotificationsScreen.kt"):
