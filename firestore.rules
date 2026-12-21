@@ -208,6 +208,8 @@ service cloud.firestore {
              (!('sharedText' in data) || (data.sharedText is string && data.sharedText.size() <= 500)) &&
              (!('groupId' in data) || isValidId(data.groupId)) &&
              (!('pageId' in data) || isValidId(data.pageId)) &&
+             (!('featured' in data) || data.featured is bool) &&
+             (!('featuredAt' in data) || data.featuredAt == null || isValidTimestamp(data.featuredAt)) &&
              data.likesCount is int && data.likesCount >= 0 &&
              data.commentsCount is int && data.commentsCount >= 0 &&
              data.sharesCount is int && data.sharesCount >= 0 &&
@@ -402,6 +404,11 @@ service cloud.firestore {
              data.likesCount is int && data.likesCount >= 0 &&
              data.postsCount is int && data.postsCount >= 0 &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isPageOwnerOrAdmin(pageId) {
+      let page = get(/databases/$(database)/documents/pages/$(pageId)).data;
+      return page.ownerId == request.auth.uid || request.auth.uid in page.adminIds || isAdmin();
     }
 
     function isValidPageFollower(data) {
@@ -719,7 +726,7 @@ service cloud.firestore {
                          'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
                          'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle',
                          'visibility', 'sharedPostId', 'sharedAuthorName', 'sharedText', 'groupId', 'pageId',
-                         'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                         'featured', 'featuredAt', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 &&
                        isValidPost(incoming());
@@ -734,7 +741,10 @@ service cloud.firestore {
                          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'updatedAt']) &&
                           incoming().likesCount == existing().likesCount &&
                           incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
-                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1)
+                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1) ||
+                         (('pageId' in existing()) && incoming().pageId == existing().pageId &&
+                          isPageOwnerOrAdmin(existing().pageId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'featuredAt', 'updatedAt']))
                        );
 
       allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
