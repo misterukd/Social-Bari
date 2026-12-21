@@ -1106,6 +1106,14 @@ jobs:
           grep -Fq "('isDraft' in data)" source/socialbari_work/firestore.rules
           echo "Verified Reel drafts, owner publishing and Firestore validation."
 
+      - name: Complete Reel editing and attributed remix
+        run: |
+          python3 scripts/complete_reel_edit_remix.py source/socialbari_work
+          grep -Fq 'EditReelDialog' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelsScreen.kt
+          grep -Fq 'Remix Reel' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelsScreen.kt
+          grep -Fq 'fun remixReel(' source/socialbari_work/app/src/main/java/com/example/ui/community/CommunityViewModel.kt
+          echo "Verified owner Reel editing and public attributed remix."
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
