@@ -536,6 +536,49 @@ jobs:
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
+      - name: Apply compact icon-only premium bottom navigation and feed spacing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+          main = root / "MainActivity.kt"
+          source = main.read_text()
+
+          nav_start = source.index("bottomBar = {")
+          nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
+          nav = source[nav_start:nav_end]
+          nav = nav.replace(
+              "NavigationBar(\n                            containerColor = MaterialTheme.colorScheme.surface,",
+              "NavigationBar(\n                            modifier = Modifier.height(64.dp),\n                            containerColor = MaterialTheme.colorScheme.surface,"
+          )
+          nav = nav.replace('                                    label = { Text(label) },\n', '')
+          if 'label = { Text(label) }' in nav:
+              raise SystemExit("Bottom navigation text labels remain")
+          if 'modifier = Modifier.height(64.dp)' not in nav:
+              raise SystemExit("Compact bottom navigation height patch failed")
+          source = source[:nav_start] + nav + source[nav_end:]
+          main.write_text(source)
+
+          home = root / "ui/home/HomeScreen.kt"
+          feed = home.read_text()
+          feed = feed.replace("contentPadding = PaddingValues(16.dp)", "contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)")
+          feed = feed.replace("verticalArrangement = Arrangement.spacedBy(14.dp)", "verticalArrangement = Arrangement.spacedBy(10.dp)")
+          if "contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)" not in feed:
+              raise SystemExit("Compact feed padding verification failed")
+          if "verticalArrangement = Arrangement.spacedBy(10.dp)" not in feed:
+              raise SystemExit("Compact feed spacing verification failed")
+          home.write_text(feed)
+
+          print("Verified: phone bottom navigation is icon-only at 64dp; feed spacing is compact.")
+          PY
+          grep -Fq 'modifier = Modifier.height(64.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          if sed -n '/bottomBar = {/,/NavHost(/p' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt | grep -Fq 'label = { Text(label) }'; then
+            echo "ERROR: bottom navigation still displays text labels"
+            exit 1
+          fi
+          grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
+
       - name: Inspect Messenger source for safe call UI integration
         run: |
           python3 - <<'PY'
