@@ -111,7 +111,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FieldValue
 import kotlinx.coroutines.tasks.await
 
-private data class ArchivedPostRow(val id: String, val text: String, val type: String, val date: String)
+private data class ArchivedPostRow(val id: String, val text: String, val type: String, val date: String, val originalVisibility: String)
 
 @Composable
 fun ArchiveScreen(onBack: () -> Unit) {
@@ -131,7 +131,7 @@ fun ArchiveScreen(onBack: () -> Unit) {
             rows = snap.documents.map { d ->
                 ArchivedPostRow(d.id, d.getString("text") ?: "মিডিয়া পোস্ট",
                     d.getString("mediaType") ?: "TEXT",
-                    d.getTimestamp("archivedAt")?.toDate()?.toString() ?: "")
+                    d.getTimestamp("archivedAt")?.toDate()?.toString() ?: "", d.getString("archivedOriginalVisibility") ?: "PUBLIC")
             }.sortedByDescending { it.date }
         } catch (e: Exception) { errorText = e.localizedMessage ?: "আর্কাইভ লোড করা যায়নি" }
         finally { loading = false }
@@ -157,6 +157,7 @@ fun ArchiveScreen(onBack: () -> Unit) {
                             Button(onClick = {
                                 FirebaseFirestore.getInstance().collection("posts").document(row.id)
                                     .update(mapOf("archived" to false, "archivedAt" to FieldValue.delete(),
+                                        "visibility" to row.originalVisibility, "archivedOriginalVisibility" to FieldValue.delete(),
                                         "updatedAt" to FieldValue.serverTimestamp()))
                                     .addOnSuccessListener { refresh++ }
                                     .addOnFailureListener { errorText = it.localizedMessage }
@@ -244,7 +245,7 @@ archive_source = archive_source.replace(
     'mapOf("archived" to false, "archivedAt" to FieldValue.delete(), "updatedAt" to FieldValue.serverTimestamp())',
     'mapOf("archived" to false, "archivedAt" to FieldValue.delete(), "archivedOriginalVisibility" to FieldValue.delete(), "visibility" to post.originalVisibility, "updatedAt" to FieldValue.serverTimestamp())'
 )
-if "originalVisibility: String" not in archive_source or '"visibility" to post.originalVisibility' not in archive_source:
+if "originalVisibility: String" not in archive_source or '"visibility" to row.originalVisibility' not in archive_source:
     raise SystemExit("Archive restore does not reinstate the original post audience")
 screen.write_text(archive_source)
 print("Archive feature patch verified: private archive, audience-preserving restore, permanent delete, Firestore validation.")
