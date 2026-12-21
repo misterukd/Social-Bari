@@ -692,7 +692,7 @@ jobs:
           grep -Fq 'modifier = Modifier.height(64.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
-- name: Keep Messenger composer above the keyboard
+      - name: Keep Messenger composer above the keyboard
         run: |
           PROJECT_DIR="source/socialbari_work"
           python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt" "$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt" <<'PY'
