@@ -71,64 +71,31 @@ def vm(s):
 edit("app/src/main/java/com/example/ui/community/CommunityViewModel.kt", vm)
 
 def screen(s):
-    old = '''                items(pagePosts, key = { it.id }) { post ->
-                    val myReaction = feedData?.reactionsByTarget?.get("POST_\${post.id}")
-                    val isSaved = post.id in (feedData?.savedItemIds ?: emptySet())
-                    FeedPostCard(
-                        post = post,
-                        currentUserId = currentProfile.userId,
-                        myReaction = myReaction,
-                        isSaved = isSaved,
-                        onAuthorClick = {},
-                        onReactionSelected = { feedViewModel.toggleReaction(post, currentProfile, it) },
-                        onOpenComments = {
-                            commentsPost = post
-                            feedViewModel.openComments(post.id)
-                        },
-                        onShareClick = { feedViewModel.sharePost(post, currentProfile, null) },
-                        onSaveToggle = { feedViewModel.toggleSavePost(post, isSaved) },
-                        onEditPost = {},
-                        onDeletePost = { feedViewModel.deletePost(post.id) },
-                        onReportPost = { showReportDialog = true }
-                    )
-                }'''
-    new = '''                items(pagePosts.sortedWith(compareByDescending<SocialPost> { it.featured }.thenByDescending { it.featuredAt?.seconds ?: it.createdAt?.seconds ?: 0L }), key = { it.id }) { post ->
-                    val myReaction = feedData?.reactionsByTarget?.get("POST_" + post.id)
-                    val isSaved = post.id in (feedData?.savedItemIds ?: emptySet())
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (isAdmin && post.pageId == page.id) {
-                            OutlinedButton(
-                                onClick = { communityViewModel.setPagePostFeatured(post, !post.featured) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (post.featured) "★ Unfeature this post" else "☆ Feature this post")
-                            }
+    start = s.index("                items(pagePosts, key = { it.id }) { post ->")
+    end = s.index("\n                }\n            }", start) + len("\n                }")
+    block = s[start:end]
+    block = block.replace(
+        "items(pagePosts, key = { it.id })",
+        "items(pagePosts.sortedWith(compareByDescending<SocialPost> { it.featured }.thenByDescending { it.featuredAt?.seconds ?: it.createdAt?.seconds ?: 0L }), key = { it.id })",
+        1
+    )
+    anchor = "                    FeedPostCard("
+    controls = """                    if (isAdmin && post.pageId == page.id) {
+                        OutlinedButton(
+                            onClick = { communityViewModel.setPagePostFeatured(post, !post.featured) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (post.featured) "★ Unfeature this post" else "☆ Feature this post")
                         }
-                        if (post.featured) {
-                            Text("★ Featured by this Page", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                        }
-                        FeedPostCard(
-                            post = post,
-                            currentUserId = currentProfile.userId,
-                            myReaction = myReaction,
-                            isSaved = isSaved,
-                            onAuthorClick = {},
-                            onReactionSelected = { feedViewModel.toggleReaction(post, currentProfile, it) },
-                            onOpenComments = {
-                                commentsPost = post
-                                feedViewModel.openComments(post.id)
-                            },
-                            onShareClick = { feedViewModel.sharePost(post, currentProfile, null) },
-                            onSaveToggle = { feedViewModel.toggleSavePost(post, isSaved) },
-                            onEditPost = {},
-                            onDeletePost = { feedViewModel.deletePost(post.id) },
-                            onReportPost = { showReportDialog = true }
-                        )
                     }
-                }'''
-    if "★ Unfeature this post" not in s:
-        if old not in s: raise SystemExit("Page post list UI anchor missing")
-        s = s.replace(old, new, 1)
+                    if (post.featured) {
+                        Text("★ Featured by this Page", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                    }
+"""
+    if "★ Unfeature this post" not in block:
+        if anchor not in block: raise SystemExit("Page FeedPostCard insertion anchor missing")
+        block = block.replace(anchor, controls + anchor, 1)
+    s = s[:start] + block + s[end:]
     return s
 edit("app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt", screen)
 print("Integrated Firestore-backed Page Featured Posts with owner/admin-only controls and featured-first ordering.")
