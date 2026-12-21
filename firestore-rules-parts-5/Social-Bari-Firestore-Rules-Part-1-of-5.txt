@@ -1,7 +1,7 @@
-// Social-Bari Firestore Rules — Part 1 of 5
-// Join all five parts in order; publish only the complete combined rules.
-// Social-Bari Firestore Rules — Part 1 of 4
-// Copy all four parts in order into Firebase Rules.
+SOCIAL-BARI FIRESTORE RULES — PART 1 OF 5
+Source: firestore.rules on premium-ui-redesign branch.
+IMPORTANT: These are consecutive pieces of ONE rules file. Paste/concatenate Part 1, 2, 3, 4, then 5 in order. Do not paste the headers; remove the first 3 header lines from each part before combining.
+
 rules_version = '2';
 // Social-Bari consolidated Firestore rules. Storage access requires separate Storage Rules.
 service cloud.firestore {
@@ -38,6 +38,12 @@ service cloud.firestore {
          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['ADMIN', 'MODERATOR'])
       );
+    }
+
+    function isGroupModerator(groupId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/groups/$(groupId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.moderatorIds;
     }
 
     function isValidId(id) {
@@ -130,6 +136,8 @@ service cloud.firestore {
              data.profileVisibility in ['PUBLIC', 'FRIENDS', 'PRIVATE'] &&
              (!('friendRequestPrivacy' in data) || data.friendRequestPrivacy in ['EVERYONE', 'FRIENDS_OF_FRIENDS', 'NO_ONE']) &&
              (!('onlineVisible' in data) || data.onlineVisible is bool) &&
+             (!('isOnline' in data) || data.isOnline is bool) &&
+             (!('lastSeenAt' in data) || isValidTimestamp(data.lastSeenAt)) &&
              (!('accountStatus' in data) || data.accountStatus in ['ACTIVE', 'SUSPENDED']) &&
              data.friendsCount is int && data.friendsCount >= 0 &&
              data.followersCount is int && data.followersCount >= 0 &&
@@ -210,6 +218,8 @@ service cloud.firestore {
              (!('sharedText' in data) || (data.sharedText is string && data.sharedText.size() <= 500)) &&
              (!('groupId' in data) || isValidId(data.groupId)) &&
              (!('pageId' in data) || isValidId(data.pageId)) &&
+             (!('featured' in data) || data.featured is bool) &&
+             (!('featuredAt' in data) || data.featuredAt == null || isValidTimestamp(data.featuredAt)) &&
              data.likesCount is int && data.likesCount >= 0 &&
              data.commentsCount is int && data.commentsCount >= 0 &&
              data.sharesCount is int && data.sharesCount >= 0 &&
@@ -241,6 +251,7 @@ service cloud.firestore {
       return isValidId(data.userId) && isValidId(data.itemId) &&
              data.itemType in ['POST', 'REEL', 'LISTING'] &&
              (!('titlePreview' in data) || (data.titlePreview is string && data.titlePreview.size() <= 160)) &&
+             (!('collectionName' in data) || (data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 32)) &&
              isValidTimestamp(data.createdAt);
     }
 
@@ -253,6 +264,7 @@ service cloud.firestore {
              (!('caption' in data) || (data.caption is string && data.caption.size() <= 300)) &&
              (!('backgroundHex' in data) || (data.backgroundHex is string && data.backgroundHex.size() <= 16)) &&
              data.visibility in ['PUBLIC', 'FRIENDS'] &&
+             (!('isDraft' in data) || data.isDraft is bool) &&
              data.viewsCount is int && data.viewsCount >= 0 &&
              isValidTimestamp(data.createdAt) &&
              data.expiresAt is timestamp && data.expiresAt > data.createdAt;
@@ -286,3 +298,13 @@ service cloud.firestore {
              data.adminIds is list && data.adminIds.size() <= 20 && data.adminIds.hasOnly(data.participantIds) &&
              (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
+             (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
+             (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
+             data.typingUserIds is list && data.typingUserIds.size() <= 50 &&
+             data.typingUserIds.hasOnly(data.participantIds) &&
+             data.unreadUserIds is list && data.unreadUserIds.size() <= 50 &&
+             data.unreadUserIds.hasOnly(data.participantIds) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
