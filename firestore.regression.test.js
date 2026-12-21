@@ -41,6 +41,25 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
 
+    // Saved Collections: owner can move a saved item between collections, but
+    // another signed-in user cannot change or read that saved record.
+    await assertSucceeds(alice.collection("saved_posts").doc("alice_123_post_1").set({
+      userId: "alice_123",
+      itemId: "post_1",
+      itemType: "POST",
+      titlePreview: "Saved collection regression",
+      createdAt: now,
+    }));
+    await assertSucceeds(alice.collection("saved_posts").doc("alice_123_post_1").update({
+      collectionName: "Favorites",
+    }));
+    await assertFails(bob.collection("saved_posts").doc("alice_123_post_1").update({
+      collectionName: "Watch later",
+    }));
+    await assertFails(alice.collection("saved_posts").doc("alice_123_post_1").update({
+      titlePreview: "Tampered preview",
+    }));
+
     console.log("RULE_TEST_STAGE: badges");
     // Badge metadata is public to signed-in readers, but can only be changed by the Owner.
     await owner.collection("verified_badges").doc("bob_456").set({
