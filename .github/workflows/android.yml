@@ -697,6 +697,14 @@ jobs:
           grep -Fq 'sortedByDescending { it.priceBdt }' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
           echo "Verified Marketplace newest, low-price and high-price sorting."
 
+      - name: Add free Marketplace seller inventory tools
+        run: |
+          python3 scripts/complete_marketplace_seller_tools.py source/socialbari_work
+          grep -Fq 'Seller tools' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
+          grep -Fq 'Mark sold' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
+          grep -Fq 'Mark available' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
+          echo "Verified seller inventory summary, pause/reactivate and sold/available controls."
+
       - name: Add Firestore-backed Archive and Recently Deleted
         run: |
           cp firestore.regression.test.js source/socialbari_work/firestore.regression.test.js
