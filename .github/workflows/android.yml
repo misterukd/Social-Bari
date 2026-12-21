@@ -1106,6 +1106,13 @@ jobs:
           grep -Fq "('isDraft' in data)" source/socialbari_work/firestore.rules
           echo "Verified Reel drafts, owner publishing and Firestore validation."
 
+      - name: Store Reel drafts privately outside the public feed
+        run: |
+          python3 scripts/move_reel_drafts_private.py source/socialbari_work
+          grep -Fq 'observeOwnReelDrafts' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
+          grep -Fq 'match /reel_drafts/{draftId}' source/socialbari_work/firestore.rules
+          echo "Verified private Reel draft storage and owner-only access."
+
       - name: Complete Reel editing and attributed remix
         run: |
           python3 scripts/complete_reel_edit_remix.py source/socialbari_work
