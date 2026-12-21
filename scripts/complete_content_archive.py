@@ -19,7 +19,7 @@ def menu(s):
         anchor = "        MenuShortcutItem(\n            route = SocialBariRoutes.MODERATION,"
         item = '''        MenuShortcutItem(
             route = SocialBariRoutes.ARCHIVE,
-            title = "Archive & Recently Deleted",
+            title = "Post Archive",
             subtitle = "আপনার আর্কাইভ করা পোস্ট ফিরিয়ে আনুন বা স্থায়ীভাবে মুছুন",
             icon = Icons.Rounded.Settings,
             tint = MaterialTheme.colorScheme.secondary
@@ -110,7 +110,7 @@ fun ArchiveScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Archive & Recently Deleted", style = MaterialTheme.typography.titleLarge)
+            Text("Post Archive", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onBack) { Text("ফিরে যান") }
         }
         Text("আর্কাইভ করা পোস্ট শুধু আপনিই দেখতে পারবেন। ফিরিয়ে আনলে পোস্টটি আগের audience অনুযায়ী আবার দেখা যাবে।",
