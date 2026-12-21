@@ -690,6 +690,7 @@ jobs:
 
       - name: Add Firestore-backed Archive and Recently Deleted
         run: |
+          cp firestore.regression.test.js source/socialbari_work/firestore.regression.test.js
           python3 scripts/complete_content_archive.py source/socialbari_work
           grep -Fq 'ArchiveScreen(onBack' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'whereEqualTo("archived", true)' source/socialbari_work/app/src/main/java/com/example/ui/archive/ArchiveScreen.kt
