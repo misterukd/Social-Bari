@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - premium-ui-redesign
   pull_request:
     branches:
       - main
