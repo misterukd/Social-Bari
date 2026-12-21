@@ -240,3 +240,18 @@ if "Notification diagnostic report" not in t:
     t = t.replace(marker2, card + marker2, 1)
 settings.write_text(t)
 print("Added persistent on-device FCM and notification diagnostic report.")
+
+
+# BubbleMetadata requires its associated PendingIntent to be mutable on Android.
+bubble_pending_old = """            val bubblePending = PendingIntent.getActivity(this, shortcutId.hashCode(), bubbleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)"""
+bubble_pending_new = """            val bubblePending = PendingIntent.getActivity(this, shortcutId.hashCode(), bubbleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)"""
+if bubble_pending_old in s:
+    s = s.replace(bubble_pending_old, bubble_pending_new, 1)
+elif bubble_pending_new not in s:
+    raise SystemExit("Could not locate chat bubble PendingIntent mutability flag")
+if bubble_pending_new not in s:
+    raise SystemExit("Chat bubble PendingIntent mutable flag verification failed")
+service.write_text(s)
+print("Verified: chat bubble PendingIntent uses FLAG_MUTABLE as required by Android.")
