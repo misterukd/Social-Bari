@@ -790,8 +790,14 @@ service cloud.firestore {
     }
 
     match /reactions/{reactionId} {
-      allow get: if isSignedIn() && isValidId(reactionId) &&
-                    (existing().userId == request.auth.uid || existing().audience == 'PUBLIC');
+      // A signed-in user may check a deterministic reaction document before
+      // creating it (the first-reaction transaction reads the absent document).
+      // Existing private reactions remain visible only to their owner.
+      allow get: if isSignedIn() && isValidId(reactionId) && (
+                    !exists(/databases/$(database)/documents/reactions/$(reactionId)) ||
+                    existing().userId == request.auth.uid ||
+                    existing().audience == 'PUBLIC'
+                  );
       allow list: if isSignedIn() &&
                      (resource.data.userId == request.auth.uid || resource.data.audience == 'PUBLIC');
 
