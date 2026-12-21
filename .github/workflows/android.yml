@@ -950,6 +950,8 @@ jobs:
           python3 scripts/expand_settings_privacy.py source/socialbari_work
           # Add live blocked-account management and enforceable friend-request privacy.
           python3 scripts/complete_settings_privacy.py source/socialbari_work
+          # Complete Facebook-style profile audience and friend-request privacy controls.
+          python3 scripts/complete_profile_settings.py source/socialbari_work
           echo 'Verified configurable chat bubble and status notification integration.'
 
       - name: Integrate real Messenger presence and last-seen status
