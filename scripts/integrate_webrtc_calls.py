@@ -214,3 +214,113 @@ if "fun MessengerInboxScreen(" not in fixed or "fun ChatThreadScreen(" not in fi
     raise SystemExit("Messenger screen declarations missing after newline repair")
 
 print("Native WebRTC call integration complete; Messenger Kotlin header verified.")
+
+
+# Harden caller cancellation, stale-answer rejection, and resolve the caller's
+# authoritative Social-Bari profile (name + avatar) for the incoming call UI.
+controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
+c = controller.read_text()
+if "callerAvatarUrl: String? = null" not in c:
+    c = c.replace(
+        'data class Incoming(val callId: String, val callerName: String, val video: Boolean) : SocialBariCallState',
+        'data class Incoming(val callId: String, val callerName: String, val video: Boolean, val callerAvatarUrl: String? = null) : SocialBariCallState',
+        1
+    )
+# Profile lookup is authoritative; FCM/call-document labels are only fallbacks.
+if "private fun resolveIncomingCallerProfile" not in c:
+    anchor = "    fun listenForIncomingCalls() {"
+    helper = '''    private fun resolveIncomingCallerProfile(id: String, callerId: String, fallbackName: String, video: Boolean) {
+        db.collection("users").document(callerId).get()
+            .addOnSuccessListener { profile ->
+                val name = profile.getString("fullName")
+                    ?: profile.getString("displayName")
+                    ?: fallbackName.takeIf { it.isNotBlank() && it != "Social-Bari user" }
+                    ?: "Unknown caller"
+                val avatar = profile.getString("photoUrl")
+                    ?: profile.getString("avatarUrl")
+                    ?: profile.getString("profilePhotoUrl")
+                val current = _state.value as? SocialBariCallState.Incoming
+                if (current?.callId == id) {
+                    _state.value = current.copy(callerName = name, callerAvatarUrl = avatar)
+                }
+            }
+            .addOnFailureListener { Log.w(TAG, "Could not resolve caller profile", it) }
+    }
+
+'''
+    if anchor not in c: raise SystemExit("incoming listener anchor missing")
+    c = c.replace(anchor, helper + anchor, 1)
+# Replace the fallback placeholder and start profile resolution after Incoming state is set.
+c = c.replace('invite.getString("callerName") ?: "Social-Bari user",','invite.getString("callerName") ?: "Unknown caller",',1)
+old = '''                    _state.value = SocialBariCallState.Incoming(
+                        incomingId,
+                        invite.getString("callerName") ?: "Unknown caller",
+                        isVideoCall
+                    )
+                    startIncomingRingtone()'''
+new = '''                    val callerFallback = invite.getString("callerName") ?: "Unknown caller"
+                    _state.value = SocialBariCallState.Incoming(incomingId, callerFallback, isVideoCall)
+                    resolveIncomingCallerProfile(incomingId, remoteUid.orEmpty(), callerFallback, isVideoCall)
+                    startIncomingRingtone()'''
+if old in c: c = c.replace(old,new,1)
+# openIncomingCall uses call document callerId and same profile lookup.
+old = '''                _state.value = SocialBariCallState.Incoming(id, callerName, video)
+                startIncomingRingtone()'''
+new = '''                _state.value = SocialBariCallState.Incoming(id, callerName.ifBlank { "Unknown caller" }, video)
+                resolveIncomingCallerProfile(id, caller, callerName, video)
+                startIncomingRingtone()'''
+if old in c: c = c.replace(old,new,1)
+# Caller cancellation is distinct from an answered call ending.
+old = '''        val id = callId
+        if (id != null) {
+            db.collection("calls").document(id).update(
+                mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
+            )
+        }'''
+new = '''        val id = callId
+        if (id != null) {
+            val current = _state.value
+            val terminalStatus = if (current is SocialBariCallState.Outgoing || current is SocialBariCallState.Ringing) "CANCELLED" else "ENDED"
+            db.collection("calls").document(id).update(
+                mapOf("status" to terminalStatus, "updatedAt" to FieldValue.serverTimestamp())
+            )
+        }'''
+if old in c: c = c.replace(old,new,1)
+# Cancellation must dismiss the notification even when call UI was opened from FCM.
+c = c.replace('liveStatus in listOf("REJECTED", "ENDED")','liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")',1)
+# Do not answer a call whose caller already cancelled.
+old = '''                val offer = doc.getString("offerSdp").orEmpty()
+                if (!doc.exists() || caller.isBlank() || offer.isBlank() ||
+                    doc.getString("calleeId") != uid || doc.getString("conversationId") != conversationId
+                ) {'''
+new = '''                val offer = doc.getString("offerSdp").orEmpty()
+                val liveStatus = doc.getString("status").orEmpty()
+                if (!doc.exists() || caller.isBlank() || offer.isBlank() ||
+                    doc.getString("calleeId") != uid || doc.getString("conversationId") != conversationId ||
+                    liveStatus !in listOf("CALLING", "RINGING")
+                ) {'''
+if old in c: c = c.replace(old,new,1)
+# Include the caller avatar in FCM payload so the full-screen call activity can show it.
+c = c.replace('.put("callerName", caller.displayName ?: "Social-Bari user")',
+              '.put("callerName", caller.displayName ?: "Unknown caller")\n                        .put("callerAvatarUrl", caller.photoUrl?.toString() ?: "")',1)
+# Add avatar rendering in the incoming call UI using Coil, with initials as fallback.
+if "import coil.compose.AsyncImage" not in c:
+    c = c.replace("import androidx.compose.material3.TextButton\n", "import androidx.compose.material3.TextButton\nimport coil.compose.AsyncImage\n",1)
+old = '''                    } else {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.size(132.dp),'''
+new = '''                    } else {
+                        val callerAvatar = (state as? SocialBariCallState.Incoming)?.callerAvatarUrl
+                        if (!callerAvatar.isNullOrBlank()) {
+                            AsyncImage(
+                                model = callerAvatar,
+                                contentDescription = displayName,
+                                modifier = Modifier.size(132.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            )
+                        } else androidx.compose.material3.Surface(
+                            modifier = Modifier.size(132.dp),'''
+if old in c: c = c.replace(old,new,1)
+if "clip(androidx.compose.foundation.shape.CircleShape)" not in c:
+    raise SystemExit("Incoming caller avatar UI insertion failed")
+controller.write_text(c)
+print("Incoming call cancellation, stale answer guard, and caller profile/avatar resolution applied.")
