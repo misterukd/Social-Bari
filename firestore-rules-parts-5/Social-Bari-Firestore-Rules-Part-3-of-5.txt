@@ -1,577 +1,312 @@
-          incoming().typingUserIds is list && incoming().typingUserIds.size() == 0 &&
-          incoming().unreadUserIds is list && incoming().unreadUserIds.size() == 0 &&
-          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
-          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
-        ) ||
-        (
-          incoming().type == 'GROUP' &&
-          request.auth.uid in incoming().participantIds &&
-          incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'title', 'photoUrl', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          isValidConversation(incoming())
-        )
+          requestId.matches('^[A-Za-z0-9_-]+_' + request.auth.uid + '$')
+        ))
       );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
 
-      // Message summary updates are validated field-by-field. This avoids rejecting
-      // a valid message batch because an older conversation has optional fields missing.
-      // Keep direct-chat summary updates compact so normal message sends stay under
-      // Firestore's expression budget. Group membership changes use a separate compact branch.
-      allow update: if isSignedIn() && isValidId(conversationId) &&
-                       request.auth.uid in existing().participantIds &&
-                       incoming().createdAt == existing().createdAt && (
-                         (
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'lastMessageText', 'lastMessageSenderId', 'lastMessageAt',
-                             'typingUserIds', 'unreadUserIds', 'updatedAt'
-                           ]) &&
-                           (!('lastMessageText' in incoming()) ||
-                             (incoming().lastMessageText is string && incoming().lastMessageText.size() <= 500)) &&
-                           (!('lastMessageSenderId' in incoming()) || incoming().lastMessageSenderId == request.auth.uid) &&
-                           (!('lastMessageAt' in incoming()) || isValidTimestamp(incoming().lastMessageAt)) &&
-                           (!('typingUserIds' in incoming()) ||
-                             (incoming().typingUserIds is list && incoming().typingUserIds.size() <= 50 &&
-                              incoming().typingUserIds.hasOnly(existing().participantIds))) &&
-                           (!('unreadUserIds' in incoming()) ||
-                             (incoming().unreadUserIds is list && incoming().unreadUserIds.size() <= 50 &&
-                              incoming().unreadUserIds.hasOnly(existing().participantIds))) &&
-                           (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt))
-                         ) ||
-                         (
-                           existing().type == 'GROUP' &&
-                           incoming().participantIds is list && incoming().participantIds.size() >= 2 &&
-                           incoming().participantIds.size() <= 50 &&
-                           incoming().adminIds is list && incoming().adminIds.size() <= 20 &&
-                           incoming().adminIds.hasOnly(incoming().participantIds) &&
-                           (!('title' in incoming()) || (incoming().title is string && incoming().title.size() <= 80)) &&
-                           (!('photoUrl' in incoming()) || isValidUrl(incoming().photoUrl)) &&
-                           isValidTimestamp(incoming().updatedAt) &&
-                           (
-                             (request.auth.uid in existing().adminIds &&
-                              incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'title', 'photoUrl', 'updatedAt'
-                              ])) ||
-                             (!(request.auth.uid in incoming().participantIds) &&
-                              incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'updatedAt'
-                              ]))
-                           )
-                         )
-                       );
-
-      allow delete: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().adminIds;
-    }
-
-    // One-to-one WebRTC call signaling. Media stays peer-to-peer; Firestore stores
-    // only the call state, SDP offers/answers and ICE candidates.
-    match /calls/{callId} {
-      function callParticipants() {
-        return resource.data.participantIds is list &&
-               request.auth.uid in resource.data.participantIds;
-      }
-      // A receiver may query only calls addressed to their own authenticated UID.
-      // Call documents themselves remain readable only by the two participants.
-      allow get: if isSignedIn() && callParticipants();
-      allow list: if isSignedIn() && resource.data.calleeId == request.auth.uid;
-      allow create: if isSignedIn() && isValidId(callId) &&
-                       incoming().keys().hasOnly([
-                         'conversationId', 'callerId', 'calleeId', 'participantIds',
-                         'callType', 'status', 'offerSdp', 'answerSdp',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       incoming().conversationId is string && isValidId(incoming().conversationId) &&
-                       incoming().callerId == request.auth.uid &&
-                       incoming().calleeId is string && isValidId(incoming().calleeId) &&
-                       incoming().calleeId != request.auth.uid &&
-                       incoming().participantIds is list && incoming().participantIds.size() == 2 &&
-                       incoming().participantIds.hasAll([incoming().callerId, incoming().calleeId]) &&
-                       incoming().callType in ['AUDIO', 'VIDEO'] &&
-                       incoming().status == 'CALLING' &&
-                       incoming().offerSdp is string && incoming().offerSdp.size() <= 20000 &&
-                       (!('answerSdp' in incoming()) || incoming().answerSdp == '') &&
-                       isValidTimestamp(incoming().createdAt) &&
-                       isValidTimestamp(incoming().updatedAt) &&
-                       exists(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
-                       get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds.hasAll(incoming().participantIds);
-      allow update: if isSignedIn() && callParticipants() &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'status', 'answerSdp', 'updatedAt'
-                       ]) &&
-                       incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED'] &&
-                       (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
-                         (request.auth.uid == existing().calleeId &&
-                          incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
-                       (
-                         (request.auth.uid == existing().calleeId &&
-                          incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED']) ||
-                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
-                          incoming().status == 'ENDED')
-                       ) &&
-                       isValidTimestamp(incoming().updatedAt);
-      allow delete: if false;
-
-      match /candidates/{candidateId} {
-        function parentCall() {
-          return get(/databases/$(database)/documents/calls/$(callId));
-        }
-        allow get, list: if isSignedIn() &&
-                           request.auth.uid in parentCall().data.participantIds;
-        allow create: if isSignedIn() && isValidId(candidateId) &&
-                         request.resource.data.keys().hasOnly([
-                           'senderId', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'
-                         ]) &&
-                         request.resource.data.senderId == request.auth.uid &&
-                         request.auth.uid in parentCall().data.participantIds &&
-                         request.resource.data.candidate is string &&
-                         request.resource.data.candidate.size() <= 2048 &&
-                         request.resource.data.sdpMid is string &&
-                         request.resource.data.sdpMid.size() <= 128 &&
-                         request.resource.data.sdpMLineIndex is int &&
-                         isValidTimestamp(request.resource.data.createdAt);
-        allow update, delete: if false;
-      }
-    }
-
-    match /messages/{messageId} {
-      allow get: if isValidId(messageId) && canAccessMessage(existing());
-      allow list: if canListConversationMessage(resource.data);
-
-      allow create: if isSignedIn() && isValidId(messageId) &&
+      allow create: if isSignedIn() && isValidId(requestId) &&
                        incoming().senderId == request.auth.uid &&
-                       request.auth.uid in incoming().participantIds &&
-                       incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'fileName', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       isValidMessage(incoming()) &&
-                       messageMatchesConversation(incoming());
+                       incoming().status == 'PENDING' &&
+                       requestId == incoming().senderId + '_' + incoming().receiverId &&
+                       incoming().keys().hasAll([
+                         'senderId', 'senderName', 'senderUsername', 'receiverId', 'receiverName',
+                         'receiverUsername', 'participantIds', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'senderId', 'senderName', 'senderUsername', 'senderPhotoUrl',
+                         'receiverId', 'receiverName', 'receiverUsername', 'receiverPhotoUrl',
+                         'participantIds', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFriendRequest(incoming()) &&
+                       !areFriends(incoming().senderId, incoming().receiverId) &&
+                       (!exists(/databases/$(database)/documents/users/$(incoming().receiverId)) ||
+                        !('friendRequestPrivacy' in get(/databases/$(database)/documents/users/$(incoming().receiverId)).data) ||
+                        get(/databases/$(database)/documents/users/$(incoming().receiverId)).data.friendRequestPrivacy != 'NO_ONE') &&
+                       !exists(/databases/$(database)/documents/blocks/$(incoming().receiverId + '_' + incoming().senderId));
 
-      // Receipt updates are participant-only; content edits remain sender-only.
-      // Compare immutable fields directly to avoid runtime MapDiff evaluation errors.
-      allow update: if request.auth != null &&
-                       isValidId(messageId) &&
-                       resource.data.participantIds is list &&
-                       request.auth.uid in resource.data.participantIds &&
-                       request.resource.data.keys().size() == resource.data.keys().size() &&
-                       request.resource.data.conversationId == resource.data.conversationId &&
-                       request.resource.data.participantIds == resource.data.participantIds &&
-                       request.resource.data.senderId == resource.data.senderId &&
-                       request.resource.data.senderName == resource.data.senderName &&
-                       request.resource.data.mediaType == resource.data.mediaType &&
-                       request.resource.data.createdAt == resource.data.createdAt &&
-                       (!('mediaUrl' in resource.data) ||
-                         request.resource.data.mediaUrl == resource.data.mediaUrl) &&
-                       (!('fileName' in resource.data) ||
-                         request.resource.data.fileName == resource.data.fileName) &&
-                       (!('replyToMessageId' in resource.data) ||
-                         request.resource.data.replyToMessageId == resource.data.replyToMessageId) &&
-                       (!('replyPreview' in resource.data) ||
-                         request.resource.data.replyPreview == resource.data.replyPreview) &&
-                       (
-                         (
-                           request.resource.data.deliveredToIds is list &&
-                           request.resource.data.deliveredToIds.size() <= 50 &&
-                           request.resource.data.readByIds is list &&
-                           request.resource.data.readByIds.size() <= 50 &&
-                           request.resource.data.updatedAt is timestamp &&
-                           request.resource.data.updatedAt <= request.time &&
-                           request.resource.data.text == resource.data.text &&
-                           request.resource.data.edited == resource.data.edited &&
-                           request.resource.data.deleted == resource.data.deleted
-                         ) ||
-                         (
-                           resource.data.senderId == request.auth.uid &&
-                           request.resource.data.deliveredToIds == resource.data.deliveredToIds &&
-                           request.resource.data.readByIds == resource.data.readByIds &&
-                           request.resource.data.updatedAt is timestamp &&
-                           request.resource.data.updatedAt <= request.time &&
-                           request.resource.data.edited is bool &&
-                           request.resource.data.deleted is bool &&
-                           (!('text' in request.resource.data) ||
-                             (request.resource.data.text is string &&
-                              request.resource.data.text.size() <= 2000))
-                         )
+      allow update: if isSignedIn() && isValidId(requestId) && isValidFriendRequest(incoming()) &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().receiverId == existing().receiverId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'PENDING' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && (
+                         (request.auth.uid == existing().receiverId && incoming().status in ['ACCEPTED', 'REJECTED']) ||
+                         (request.auth.uid == existing().senderId && incoming().status == 'CANCELLED')
                        );
 
-      allow delete: if isSignedIn() && isValidId(messageId) &&
-                       canAccessMessage(existing()) && existing().senderId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(requestId) && request.auth.uid in existing().participantIds;
     }
 
-    match /groups/{groupId} {
-      allow get: if isSignedIn() && isValidId(groupId) && (
-        existing().privacy == 'PUBLIC' ||
-        existing().creatorId == request.auth.uid ||
-        request.auth.uid in existing().adminIds ||
-        request.auth.uid in existing().moderatorIds ||
-        exists(/databases/$(database)/documents/group_members/$(groupId + '_' + request.auth.uid)) ||
-        isAdmin()
+    match /friendships/{friendshipId} {
+      // Allow a signed-in user to check only their own deterministic absent pair ID.
+      allow get: if isSignedIn() && isValidId(friendshipId) && (
+        (resource != null && request.auth.uid in resource.data.userIds) ||
+        (resource == null && (
+          friendshipId.matches('^' + request.auth.uid + '_.*$') ||
+          friendshipId.matches('^.*_' + request.auth.uid + '$')
+        ))
       );
-      allow list: if isSignedIn() && (
-        resource.data.privacy == 'PUBLIC' ||
-        resource.data.creatorId == request.auth.uid ||
-        request.auth.uid in resource.data.adminIds ||
-        request.auth.uid in resource.data.moderatorIds ||
-        isAdmin()
-      );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.userIds;
 
-      allow create: if isSignedIn() && isValidId(groupId) &&
-                       incoming().creatorId == request.auth.uid &&
-                       request.auth.uid in incoming().adminIds &&
-                       incoming().keys().hasAll(['name', 'privacy', 'creatorId', 'adminIds', 'moderatorIds', 'membersCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'creatorId', 'adminIds', 'moderatorIds', 'rules', 'membershipApprovalRequired', 'membersCount', 'createdAt', 'updatedAt']) &&
-                       incoming().membersCount == 1 &&
-                       isValidGroup(incoming());
-
-      allow update: if isSignedIn() && isValidId(groupId) && isValidGroup(incoming()) &&
-                       incoming().creatorId == existing().creatorId &&
-                       incoming().createdAt == existing().createdAt && (
-                         ((request.auth.uid in existing().adminIds || isAdmin()) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'adminIds', 'moderatorIds', 'rules', 'membershipApprovalRequired', 'membersCount', 'updatedAt'])) ||
-                         (incoming().diff(existing()).affectedKeys().hasOnly(['membersCount', 'updatedAt']) &&
-                          incoming().membersCount >= existing().membersCount - 1 && incoming().membersCount <= existing().membersCount + 1)
-                       );
-
-      allow delete: if isSignedIn() && isValidId(groupId) && (request.auth.uid in existing().adminIds || isAdmin());
-    }
-
-    match /group_members/{membershipId} {
-      allow get: if isSignedIn() && isValidId(membershipId) && (
-        existing().userId == request.auth.uid ||
-        existing().groupPrivacy == 'PUBLIC' ||
-        request.auth.uid in existing().groupAdminIds ||
-        isGroupModerator(existing().groupId) ||
-        isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.userId == request.auth.uid ||
-        resource.data.groupPrivacy == 'PUBLIC' ||
-        request.auth.uid in resource.data.groupAdminIds ||
-        isGroupModerator(resource.data.groupId) ||
-        isAdmin()
-      );
-
-      allow create: if isSignedIn() && isValidId(membershipId) &&
-                       membershipId == incoming().groupId + '_' + incoming().userId &&
-                       incoming().keys().hasAll(['groupId', 'groupPrivacy', 'groupAdminIds', 'userId', 'userName', 'role', 'status', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['groupId', 'groupPrivacy', 'groupAdminIds', 'userId', 'userName', 'userPhotoUrl', 'role', 'status', 'createdAt', 'updatedAt']) &&
-                       isValidGroupMember(incoming()) && (
-                         (incoming().userId == request.auth.uid && incoming().role == 'MEMBER' && incoming().status in ['ACTIVE', 'PENDING']) ||
-                         (request.auth.uid in incoming().groupAdminIds)
-                       );
-
-      allow update: if isSignedIn() && isValidId(membershipId) && isValidGroupMember(incoming()) &&
-                       incoming().groupId == existing().groupId &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (request.auth.uid in existing().groupAdminIds &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])) ||
-                         (isGroupModerator(existing().groupId) && existing().role == 'MEMBER' && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-                         (existing().userId == request.auth.uid && existing().status == 'INVITED' && incoming().status == 'ACTIVE' &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-                       );
-
-      allow delete: if isSignedIn() && isValidId(membershipId) && (
-        existing().userId == request.auth.uid || request.auth.uid in existing().groupAdminIds || isAdmin() || (isGroupModerator(existing().groupId) && existing().role == 'MEMBER')
-      );
-    }
-
-    match /pages/{pageId} {
-      allow get: if isSignedIn() && isValidId(pageId);
-      allow list: if isSignedIn() && (resource.data.audience == 'PUBLIC' || resource.data.ownerId == request.auth.uid || isAdmin());
-
-      allow create: if isSignedIn() && isValidId(pageId) &&
-                       incoming().ownerId == request.auth.uid &&
-                       request.auth.uid in incoming().adminIds &&
-                       incoming().keys().hasAll(['name', 'category', 'ownerId', 'adminIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'moderatorIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().followersCount == 0 && incoming().likesCount == 0 && incoming().postsCount == 0 &&
-                       isValidPage(incoming());
-
-      allow update: if isSignedIn() && isValidId(pageId) && isValidPage(incoming()) &&
-                       incoming().ownerId == existing().ownerId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (request.auth.uid == existing().ownerId &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['moderatorIds', 'updatedAt'])) ||
-                         ((request.auth.uid in existing().adminIds || isAdmin()) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'adminIds', 'postsCount', 'updatedAt'])) ||
-                         (incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'likesCount', 'updatedAt']) &&
-                          incoming().followersCount >= existing().followersCount - 1 && incoming().followersCount <= existing().followersCount + 1 &&
-                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1)
-                       );
-
-      allow delete: if isSignedIn() && isValidId(pageId) && (existing().ownerId == request.auth.uid || isAdmin());
-    }
-
-    match /page_reviews/{reviewId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn() && reviewId == incoming().pageId + '_' + request.auth.uid &&
-        incoming().userId == request.auth.uid && incoming().pageId is string &&
-        exists(/databases/$(database)/documents/pages/$(incoming().pageId)) &&
-        get(/databases/$(database)/documents/pages/$(incoming().pageId)).data.ownerId == incoming().pageOwnerId &&
-        incoming().pageOwnerId != request.auth.uid &&
-        !(request.auth.uid in get(/databases/$(database)/documents/pages/$(incoming().pageId)).data.adminIds) &&
-        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
-        incoming().reviewText is string && incoming().reviewText.size() >= 1 && incoming().reviewText.size() <= 1000 &&
-        incoming().userName is string && incoming().userName.size() >= 1 && incoming().userName.size() <= 60 &&
-        incoming().keys().hasOnly(['pageId','pageOwnerId','userId','userName','userPhotoUrl','rating','reviewText','createdAt','updatedAt']) &&
-        incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isSignedIn() && reviewId == existing().pageId + '_' + request.auth.uid &&
-        existing().userId == request.auth.uid && incoming().userId == existing().userId &&
-        incoming().pageId == existing().pageId && incoming().pageOwnerId == existing().pageOwnerId &&
-        incoming().createdAt == existing().createdAt && incoming().rating is int &&
-        incoming().rating >= 1 && incoming().rating <= 5 && incoming().reviewText is string &&
-        incoming().reviewText.size() >= 1 && incoming().reviewText.size() <= 1000 &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['rating','reviewText','userName','userPhotoUrl','updatedAt']) &&
-        incoming().updatedAt == request.time;
-      allow delete: if isSignedIn() && existing().userId == request.auth.uid && reviewId == existing().pageId + '_' + request.auth.uid;
-    }
-
-    match /page_followers/{followId} {
-      allow get: if isSignedIn() && isValidId(followId) &&
-                    (existing().userId == request.auth.uid || existing().pageOwnerId == request.auth.uid);
-      allow list: if isSignedIn() &&
-                     (resource.data.userId == request.auth.uid || resource.data.pageOwnerId == request.auth.uid);
-
-      allow create: if isSignedIn() && isValidId(followId) &&
-                       incoming().userId == request.auth.uid &&
-                       followId == incoming().pageId + '_' + incoming().userId &&
-                       incoming().keys().hasAll(['pageId', 'pageOwnerId', 'userId', 'createdAt']) &&
-                       incoming().keys().hasOnly(['pageId', 'pageOwnerId', 'userId', 'createdAt']) &&
-                       isValidPageFollower(incoming());
+      allow create: if isSignedIn() && isValidId(friendshipId) &&
+                       request.auth.uid in incoming().userIds &&
+                       friendshipId == incoming().userA + '_' + incoming().userB &&
+                       incoming().keys().hasAll(['userA', 'userB', 'userIds', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userA', 'userB', 'userIds', 'createdAt']) &&
+                       isValidFriendship(incoming());
 
       allow update: if false;
-      allow delete: if isSignedIn() && isValidId(followId) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(friendshipId) && request.auth.uid in existing().userIds;
     }
 
-    match /reel_drafts/{draftId} {
-      allow get, list: if isSignedIn() && (
-        existing().creatorId == request.auth.uid || isAdmin()
+    match /follows/{followId} {
+      // Allow only the follower to check their own deterministic absent follow ID.
+      allow get: if isSignedIn() && isValidId(followId) && (
+        (resource != null && (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid)) ||
+        (resource == null && followId.matches('^' + request.auth.uid + '_.*$'))
       );
-      allow create: if isSignedIn() && isValidId(draftId) &&
-        incoming().creatorId == request.auth.uid &&
-        incoming().isDraft == true &&
-        incoming().keys().hasAll(['creatorId','creatorName','videoUrl','hashtags','visibility','isDraft','likesCount','commentsCount','sharesCount','viewsCount','createdAt','updatedAt']) &&
-        incoming().keys().hasOnly(['creatorId','creatorName','creatorPhotoUrl','videoUrl','caption','hashtags','visibility','isDraft','sourceReelId','scheduledAtMillis','isScheduled','likesCount','commentsCount','sharesCount','viewsCount','createdAt','updatedAt']) &&
-        incoming().likesCount == 0 && incoming().commentsCount == 0 &&
-        incoming().sharesCount == 0 && incoming().viewsCount == 0 && isValidReel(incoming());
-      allow update: if isSignedIn() && isValidId(draftId) &&
-        existing().creatorId == request.auth.uid && incoming().creatorId == existing().creatorId &&
-        incoming().isDraft == true && incoming().diff(existing()).affectedKeys().hasOnly(['caption','hashtags','visibility','scheduledAtMillis','isScheduled','updatedAt']) &&
-        isValidReel(incoming());
-      allow delete: if isSignedIn() && isValidId(draftId) &&
-        (existing().creatorId == request.auth.uid || isAdmin());
-    }
-
-    match /reels/{reelId} {
-      allow get: if isSignedIn() && isValidId(reelId) && (
-        existing().creatorId == request.auth.uid ||
-        ((!('archived' in existing()) || existing().archived != true) && (!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||
-        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().creatorId)) ||
-        isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.creatorId == request.auth.uid ||
-        ((!('archived' in resource.data) || resource.data.archived != true) && (!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||
-        isAdmin()
-      );
-
-      allow create: if isSignedIn() && isValidId(reelId) &&
-                       incoming().creatorId == request.auth.uid &&
-                       incoming().keys().hasAll(['creatorId', 'creatorName', 'videoUrl', 'hashtags', 'visibility', 'likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['creatorId', 'creatorName', 'creatorPhotoUrl', 'videoUrl', 'caption', 'hashtags', 'visibility', 'isDraft', 'sourceReelId', 'likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
-                       incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 && incoming().viewsCount == 0 &&
-                       isValidReel(incoming());
-
-      allow update: if isSignedIn() && isValidId(reelId) && isValidReel(incoming()) &&
-                       incoming().creatorId == existing().creatorId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (existing().creatorId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'hashtags', 'visibility', 'isDraft', 'updatedAt'])) ||
-                         (existing().creatorId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'archivedAt', 'archivedOriginalVisibility', 'updatedAt'])) ||
-                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'updatedAt']) &&
-                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
-                          incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
-                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1 &&
-                          incoming().viewsCount >= existing().viewsCount && incoming().viewsCount <= existing().viewsCount + 1)
-                       );
-
-      allow delete: if isSignedIn() && isValidId(reelId) && (existing().creatorId == request.auth.uid || isAdmin());
-    }
-
-    match /events/{eventId} {
-      allow get: if isSignedIn() && isValidId(eventId) && (
-        existing().privacy == 'PUBLIC' ||
-        existing().hostId == request.auth.uid ||
-        request.auth.uid in existing().invitedUserIds ||
-        isAdmin()
-      );
-      allow list: if isSignedIn() && (
-        resource.data.privacy == 'PUBLIC' ||
-        resource.data.hostId == request.auth.uid ||
-        request.auth.uid in resource.data.invitedUserIds ||
-        isAdmin()
-      );
-
-      allow create: if isSignedIn() && isValidId(eventId) &&
-                       incoming().hostId == request.auth.uid &&
-                       incoming().keys().hasAll(['hostId', 'hostName', 'title', 'locationName', 'eventDateText', 'privacy', 'invitedUserIds', 'goingCount', 'interestedCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'description', 'coverUrl', 'locationName', 'eventDateText', 'privacy', 'invitedUserIds', 'goingCount', 'interestedCount', 'createdAt', 'updatedAt']) &&
-                       incoming().goingCount == 0 && incoming().interestedCount == 0 &&
-                       isValidEvent(incoming());
-
-      allow update: if isSignedIn() && isValidId(eventId) && isValidEvent(incoming()) &&
-                       incoming().hostId == existing().hostId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (existing().hostId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'coverUrl', 'locationName', 'eventDateText', 'privacy', 'invitedUserIds', 'updatedAt'])) ||
-                         (incoming().diff(existing()).affectedKeys().hasOnly(['goingCount', 'interestedCount', 'updatedAt']) &&
-                          incoming().goingCount >= existing().goingCount - 1 && incoming().goingCount <= existing().goingCount + 1 &&
-                          incoming().interestedCount >= existing().interestedCount - 1 && incoming().interestedCount <= existing().interestedCount + 1)
-                       );
-
-      allow delete: if isSignedIn() && isValidId(eventId) && (existing().hostId == request.auth.uid || isAdmin());
-    }
-
-    match /event_rsvps/{rsvpId} {
-      allow get: if isSignedIn() && isValidId(rsvpId) &&
-                    (existing().userId == request.auth.uid || existing().hostId == request.auth.uid || existing().eventPrivacy == 'PUBLIC');
       allow list: if isSignedIn() &&
-                     (resource.data.userId == request.auth.uid || resource.data.hostId == request.auth.uid || resource.data.eventPrivacy == 'PUBLIC');
+                     (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid);
 
-      allow create: if isSignedIn() && isValidId(rsvpId) &&
+      allow create: if isSignedIn() && isValidId(followId) &&
+                       incoming().followerId == request.auth.uid &&
+                       followId == incoming().followerId + '_' + incoming().targetId &&
+                       incoming().keys().hasAll(['followerId', 'targetId', 'targetType', 'createdAt']) &&
+                       incoming().keys().hasOnly(['followerId', 'targetId', 'targetName', 'targetType', 'createdAt']) &&
+                       isValidFollow(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(followId) && existing().followerId == request.auth.uid;
+    }
+
+    match /blocks/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && existing().blockerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(blockId) &&
+                       incoming().blockerId == request.auth.uid &&
+                       blockId == incoming().blockerId + '_' + incoming().blockedId &&
+                       incoming().keys().hasAll(['blockerId', 'blockedId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['blockerId', 'blockedId', 'blockedName', 'createdAt']) &&
+                       isValidBlock(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(blockId) && existing().blockerId == request.auth.uid;
+    }
+
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (
+        existing().authorId == request.auth.uid ||
+        existing().visibility == 'PUBLIC' ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'PUBLIC' ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'authorUsername', 'mediaUrls', 'mediaType',
+                         'visibility', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
+                         'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle',
+                         'visibility', 'sharedPostId', 'sharedAuthorName', 'sharedText', 'groupId', 'pageId',
+                         'featured', 'featuredAt', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 &&
+                       isValidPost(incoming());
+
+      allow update: if isSignedIn() && isValidId(postId) && isValidPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (request.auth.uid == existing().authorId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'
+                          ])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'updatedAt']) &&
+                          incoming().likesCount == existing().likesCount &&
+                          incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
+                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1) ||
+                         (('pageId' in existing()) && incoming().pageId == existing().pageId &&
+                          isPageOwnerOrAdmin(existing().pageId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'featuredAt', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) &&
+                    (existing().authorId == request.auth.uid || existing().audience == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.authorId == request.auth.uid || resource.data.audience == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(commentId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['targetId', 'targetType', 'authorId', 'authorName', 'audience', 'text', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'targetType', 'parentCommentId', 'authorId', 'authorName', 'authorPhotoUrl', 'audience', 'text', 'createdAt', 'updatedAt']) &&
+                       isValidComment(incoming());
+
+      allow update: if isSignedIn() && isValidId(commentId) && isValidComment(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /reactions/{reactionId} {
+      // A signed-in user may check a deterministic reaction document before
+      // creating it (the first-reaction transaction reads the absent document).
+      // Existing private reactions remain visible only to their owner.
+      allow get: if isSignedIn() && isValidId(reactionId) && (
+                    !exists(/databases/$(database)/documents/reactions/$(reactionId)) ||
+                    existing().userId == request.auth.uid ||
+                    existing().audience == 'PUBLIC'
+                  );
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || resource.data.audience == 'PUBLIC');
+
+      allow create: if isSignedIn() && isValidId(reactionId) &&
                        incoming().userId == request.auth.uid &&
-                       rsvpId == incoming().eventId + '_' + incoming().userId &&
-                       incoming().keys().hasAll(['eventId', 'hostId', 'eventPrivacy', 'userId', 'status', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['eventId', 'hostId', 'eventPrivacy', 'userId', 'status', 'updatedAt']) &&
-                       isValidEventRsvp(incoming());
+                       reactionId == incoming().targetType + '_' + incoming().targetId + '_' + incoming().userId &&
+                       incoming().keys().hasAll(['targetId', 'targetType', 'userId', 'audience', 'reactionType', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'targetType', 'userId', 'audience', 'reactionType', 'createdAt', 'updatedAt']) &&
+                       isValidReaction(incoming());
 
-      allow update: if isSignedIn() && isValidId(rsvpId) && isValidEventRsvp(incoming()) &&
+      allow update: if isSignedIn() && isValidId(reactionId) && isValidReaction(incoming()) &&
                        existing().userId == request.auth.uid &&
                        incoming().userId == existing().userId &&
-                       incoming().eventId == existing().eventId &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reactionType', 'updatedAt']);
 
-      allow delete: if isSignedIn() && isValidId(rsvpId) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(reactionId) && existing().userId == request.auth.uid;
     }
 
-    match /marketplace_listings/{listingId} {
-      allow get: if isSignedIn() && isValidId(listingId) && (
-        existing().status == 'ACTIVE' || existing().sellerId == request.auth.uid || isAdmin()
+    match /saved_posts/{saveId} {
+      allow get: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(saveId) &&
+                       incoming().userId == request.auth.uid &&
+                       saveId == incoming().userId + '_' + incoming().itemId &&
+                       incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'collectionName', 'createdAt']) &&
+                       isValidSavedItem(incoming());
+
+      allow update: if isSignedIn() && isValidId(saveId) &&
+                       existing().userId == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionName']) &&
+                       request.resource.data.collectionName is string &&
+                       request.resource.data.collectionName.size() >= 1 &&
+                       request.resource.data.collectionName.size() <= 32;
+      allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
+    }
+
+    match /stories/{storyId} {
+      allow get: if isSignedIn() && isValidId(storyId) && (
+        existing().authorId == request.auth.uid ||
+        existing().visibility == 'PUBLIC' ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+        isAdmin()
       );
+
       allow list: if isSignedIn() && (
-        resource.data.status == 'ACTIVE' || resource.data.sellerId == request.auth.uid || isAdmin()
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'PUBLIC' ||
+        isAdmin()
       );
 
-      allow create: if isSignedIn() && isValidId(listingId) &&
-                       incoming().sellerId == request.auth.uid &&
-                       incoming().status == 'ACTIVE' &&
-                       incoming().keys().hasAll(['sellerId', 'sellerName', 'title', 'priceBdt', 'category', 'locationName', 'photoUrls', 'status', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['sellerId', 'sellerName', 'sellerPhotoUrl', 'title', 'description', 'priceBdt', 'category', 'locationName', 'photoUrls', 'status', 'createdAt', 'updatedAt']) &&
-                       isValidListing(incoming());
+      allow create: if isSignedIn() && isValidId(storyId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'mediaType', 'visibility', 'viewsCount', 'createdAt', 'expiresAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'mediaUrl', 'mediaType', 'caption', 'backgroundHex', 'visibility', 'viewsCount', 'createdAt', 'expiresAt']) &&
+                       incoming().viewsCount == 0 &&
+                       isValidStory(incoming());
 
-      allow update: if isSignedIn() && isValidId(listingId) && isValidListing(incoming()) &&
-                       incoming().sellerId == existing().sellerId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (existing().sellerId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'priceBdt', 'category', 'locationName', 'photoUrls', 'status', 'updatedAt'])) ||
-                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-                       );
+      allow update: if isSignedIn() && isValidId(storyId) && isValidStory(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount']) &&
+                       incoming().viewsCount >= existing().viewsCount &&
+                       incoming().viewsCount <= existing().viewsCount + 1;
 
-      allow delete: if isSignedIn() && isValidId(listingId) && (existing().sellerId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(storyId) && (existing().authorId == request.auth.uid || isAdmin());
     }
 
-    match /reports/{reportId} {
-      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+    match /story_views/{viewId} {
+      allow get: if isSignedIn() && isValidId(viewId) &&
+                    (existing().viewerId == request.auth.uid || existing().storyOwnerId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.viewerId == request.auth.uid || resource.data.storyOwnerId == request.auth.uid);
 
-      allow create: if isSignedIn() && isValidId(reportId) &&
-                       incoming().reporterId == request.auth.uid &&
-                       incoming().status == 'PENDING' &&
-                       incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'status', 'moderatorNote', 'createdAt', 'updatedAt']) &&
-                       isValidReport(incoming());
+      allow create: if isSignedIn() && isValidId(viewId) &&
+                       incoming().viewerId == request.auth.uid &&
+                       viewId == incoming().storyId + '_' + incoming().viewerId &&
+                       incoming().keys().hasAll(['storyId', 'storyOwnerId', 'viewerId', 'viewerName', 'viewedAt']) &&
+                       incoming().keys().hasOnly(['storyId', 'storyOwnerId', 'viewerId', 'viewerName', 'viewerPhotoUrl', 'reaction', 'replyText', 'viewedAt']) &&
+                       isValidStoryView(incoming());
 
-      allow update: if isSignedIn() && isValidId(reportId) && isValidReport(incoming()) &&
-                       incoming().reporterId == existing().reporterId &&
-                       incoming().createdAt == existing().createdAt && (
-                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderatorNote', 'updatedAt'])) ||
-                         (existing().reporterId == request.auth.uid &&
-                          existing().status == 'REMOVED' &&
-                          incoming().status == 'APPEALED' &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'details', 'updatedAt']))
-                       );
+      allow update: if isSignedIn() && isValidId(viewId) && isValidStoryView(incoming()) &&
+                       existing().viewerId == request.auth.uid &&
+                       incoming().viewerId == existing().viewerId &&
+                       incoming().storyId == existing().storyId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reaction', 'replyText', 'viewedAt']);
 
-      allow delete: if isSignedIn() && isValidId(reportId) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(viewId) &&
+                       (existing().viewerId == request.auth.uid || existing().storyOwnerId == request.auth.uid);
     }
 
-    // User-submitted manual payment requests. Users can create/read only their own;
-    // only the Owner reviews and changes status.
-    match /payment_requests/{requestId} {
-      allow create: if isSignedIn() && isValidId(requestId) &&
-        request.resource.data.userId == request.auth.uid &&
-        request.resource.data.method in ['bKash', 'Nagad'] &&
-        request.resource.data.senderPhone is string &&
-        request.resource.data.senderPhone.size() >= 10 &&
-        request.resource.data.senderPhone.size() <= 16 &&
-        request.resource.data.transactionId is string &&
-        request.resource.data.transactionId.size() >= 5 &&
-        request.resource.data.transactionId.size() <= 100 &&
-        request.resource.data.amount is int && request.resource.data.amount > 0 &&
-        request.resource.data.durationDays is int && request.resource.data.durationDays in [30, 90, 365] &&
-        request.resource.data.status == 'PENDING' &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.keys().hasOnly(['userId', 'method', 'senderPhone', 'transactionId', 'amount', 'durationDays', 'status', 'createdAt']);
-      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner());
-      allow update: if isOwner() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']) &&
-        request.resource.data.status in ['APPROVED', 'REJECTED'] &&
-        request.resource.data.reviewedBy == request.auth.uid &&
-        request.resource.data.reviewedAt == request.time;
-      allow delete: if false;
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(notificationId) &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().read == false &&
+                       incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'message', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'actorPhotoUrl', 'type', 'targetId', 'message', 'read', 'createdAt']) &&
+                       isValidNotification(incoming());
+
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       existing().recipientId == request.auth.uid &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
     }
 
-    // Public subscription settings contain only the configured payment destinations and price.
-    match /monetization_settings/{settingsId} {
-      allow get: if isSignedIn() && settingsId == 'public';
-      allow list: if false;
-      allow create, update: if isOwner() && settingsId == 'public' &&
-        request.resource.data.subscriptionPrice is int &&
-        request.resource.data.subscriptionPrice > 0 &&
-        request.resource.data.subscriptionPrice <= 100000 &&
-        request.resource.data.durationDays is int &&
-        request.resource.data.durationDays in [30, 90, 365] &&
-        request.resource.data.bkashNumber is string &&
-        request.resource.data.bkashNumber.size() <= 16 &&
-        request.resource.data.nagadNumber is string &&
-        request.resource.data.nagadNumber.size() <= 16 &&
-        request.resource.data.updatedBy == request.auth.uid &&
-        request.resource.data.updatedAt == request.time;
-      allow delete: if false;
-    }
+    match /conversations/{conversationId} {
+      // A user may check a deterministic direct-chat document before it exists.
+      // Once it exists, only its participants may read it.
+      allow get: if isSignedIn() && isValidId(conversationId) && (
+        (resource != null && request.auth.uid in resource.data.participantIds) ||
+        (resource == null && (
+          conversationId.matches('^direct_' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
+          conversationId.matches('^direct_[A-Za-z0-9_-]+_' + request.auth.uid + '$')
+        ))
+      );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
 
-    // Verified subscriptions: users may read only their own entitlement;
-    // only the fixed Owner may grant or revoke it from Admin Control.
-    match /subscriptions/{userId} {
-      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow list: if isAdmin();
-      allow create, update: if isOwner() && isValidId(userId) &&
-        (!('userId' in request.resource.data) || request.resource.data.userId == userId);
-      allow delete: if isOwner() && isValidId(userId);
-    }
-
-    // Minimal public badge metadata; never expose subscription grantor or billing details.
-    // Clients may read a single user's badge, but only the Owner may change it.
-    match /verified_badges/{userId} {
-      allow get: if isSignedIn() && isValidId(userId);
-      allow list: if false;
-      allow create, update: if isOwner() && isValidId(userId) &&
-        request.resource.data.keys().hasOnly(['userId', 'badgeType', 'role', 'active', 'expiresAt', 'updatedAt']) &&
-        request.resource.data.userId == userId &&
-        request.resource.data.badgeType in ['ADMIN', 'MODERATOR', 'SUBSCRIBER'] &&
-        request.resource.data.active is bool &&
-        request.resource.data.updatedAt is timestamp &&
-        (!('role' in request.resource.data) || request.resource.data.role in ['ADMIN', 'MODERATOR']) &&
-        (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt is timestamp);
-      allow delete: if isOwner() && isValidId(userId);
-    }
-
-  }
-}
+      // Direct chats use a strict, deterministic two-person document shape.
+      // This avoids coupling direct-chat creation to the broader group-conversation validator.
+      allow create: if isSignedIn() && isValidId(conversationId) && (
+        (
+          incoming().type == 'DIRECT' &&
+          incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
+          incoming().participantIds is list && incoming().participantIds.size() == 2 &&
+          incoming().participantIds[0] is string && isValidId(incoming().participantIds[0]) &&
+          incoming().participantIds[1] is string && isValidId(incoming().participantIds[1]) &&
+          incoming().participantIds[0] != incoming().participantIds[1] &&
+          incoming().participantIds[0] < incoming().participantIds[1] &&
+          request.auth.uid in incoming().participantIds &&
+          conversationId == 'direct_' + incoming().participantIds[0] + '_' + incoming().participantIds[1] &&
