@@ -298,6 +298,35 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     }));
 
     console.log("RULE_TEST_STAGE: posts_passed");
+    // A reaction transaction also adjusts the public post counter by exactly one.
+    const reactionPost = alice.collection("posts").doc("photo_post_1");
+    await assertSucceeds(reactionPost.set({
+      authorId: "bob_456",
+      authorName: "Bob Karim",
+      authorUsername: "bob_bari",
+      text: "Public reaction counter test",
+      mediaUrls: [],
+      mediaType: "TEXT",
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(reactionPost.update({
+      likesCount: 1,
+      updatedAt: new Date(Date.now() - 400),
+    }));
+    await assertSucceeds(reactionPost.update({
+      likesCount: 0,
+      updatedAt: new Date(Date.now() - 300),
+    }));
+    await assertFails(reactionPost.update({
+      likesCount: 2,
+      updatedAt: new Date(Date.now() - 200),
+    }));
+
     // Post reactions use a deterministic document ID. The first transaction
     // must be allowed to read the absent reaction document before creating it.
     const firstReactionRef = alice.collection("reactions").doc("POST_photo_post_1_alice_123");
