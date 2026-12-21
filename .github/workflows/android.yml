@@ -1031,6 +1031,13 @@ jobs:
       - name: Add Messenger document attachments and in-chat search
         run: python3 scripts/expand_messenger_features.py source/socialbari_work
 
+      - name: Separate Page followers and likes counters
+        run: |
+          python3 scripts/fix_page_follow_like_counts.py source/socialbari_work
+          grep -Fq '"followersCount" to oldFollowers + 1L' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
+          grep -Fq 'incoming().likesCount == existing().likesCount' firestore.rules
+          echo 'Verified Page follow count changes independently from Page likes.'
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
