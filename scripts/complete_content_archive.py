@@ -184,6 +184,11 @@ fun ArchiveScreen(onBack: () -> Unit) {
 ''')
 # Add production-rules regression coverage for archive privacy and audience-preserving restore.
 test_path = root / "firestore.regression.test.js"
+if not test_path.exists():
+    repo_test_path = Path(__file__).resolve().parents[1] / "firestore.regression.test.js"
+    if not repo_test_path.exists():
+        raise SystemExit("Firestore regression test file is missing from both source bundle and repository root")
+    test_path.write_text(repo_test_path.read_text())
 test_source = test_path.read_text()
 archive_test = '''
     console.log("RULE_TEST_STAGE: post_archive");
