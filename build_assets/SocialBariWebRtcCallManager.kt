@@ -160,12 +160,34 @@ class SocialBariWebRtcCallManager(
                         it.getString("status") == "CALLING"
                 } ?: return@addSnapshotListener
                 if (_state.value is SocialBariCallState.Idle) {
+                    val incomingId = invite.id
+                    callId = incomingId
+                    remoteUid = invite.getString("callerId").orEmpty()
+                    isVideoCall = invite.getString("callType") == "VIDEO"
                     _state.value = SocialBariCallState.Incoming(
-                        invite.id,
+                        incomingId,
                         invite.getString("callerName") ?: "Social-Bari user",
-                        invite.getString("callType") == "VIDEO"
+                        isVideoCall
                     )
                     startIncomingRingtone()
+                    // The query only returns CALLING documents. Attach a document listener
+                    // because the invite disappears from this query as soon as caller cancels.
+                    callListener?.remove()
+                    callListener = invite.reference.addSnapshotListener { liveDoc, listenerError ->
+                        if (listenerError != null) {
+                            Log.w(TAG, "Incoming call status listener failed", listenerError)
+                            return@addSnapshotListener
+                        }
+                        val liveStatus = liveDoc?.getString("status")
+                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {
+                            stopRingbackTone()
+                            cancelIncomingCallNotification(incomingId)
+                            cleanup()
+                            _state.value = SocialBariCallState.Idle
+                        }
+                    }
                     invite.reference.update("status", "RINGING", "updatedAt", FieldValue.serverTimestamp())
                         .addOnFailureListener { Log.w(TAG, "Could not acknowledge incoming call", it) }
                 }
