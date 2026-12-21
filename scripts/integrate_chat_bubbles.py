@@ -164,7 +164,7 @@ if "BubbleMetadata" not in s:
             val shortcutId = "socialbari_chat_" + conversationId.take(48)
             val bubbleIntent = Intent(this, MainActivity::class.java).apply {
                 action = "com.socialbari.OPEN_CHAT"
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
                 putExtra("conversationId", conversationId)
                 putExtra("senderId", senderId)
             }
