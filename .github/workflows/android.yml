@@ -681,6 +681,14 @@ jobs:
           grep -Fq 'selectedSearchType == "MARKETPLACE"' source/socialbari_work/app/src/main/java/com/example/ui/secondary/SearchAndModerationScreens.kt
           echo "Verified advanced search filters for people, posts, reels, groups, pages, events and marketplace."
 
+      - name: Add Firestore-backed Saved Collections
+        run: |
+          python3 scripts/add_saved_collections.py source/socialbari_work
+          grep -Fq 'val collectionName: String = "Saved"' source/socialbari_work/app/src/main/java/com/example/data/model/FeedAndStoriesModels.kt
+          grep -Fq 'suspend fun updateSavedItemCollection' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
+          grep -Fq 'Favorites' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt
+          echo "Verified Saved Collections persistence and UI."
+
       - name: Add marketplace price and newest sorting
         run: |
           python3 scripts/add_marketplace_sorting.py source/socialbari_work
