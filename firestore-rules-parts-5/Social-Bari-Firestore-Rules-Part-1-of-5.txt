@@ -302,6 +302,3 @@ service cloud.firestore {
              data.unreadUserIds is list && data.unreadUserIds.size() <= 50 &&
              data.unreadUserIds.hasOnly(data.participantIds) &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
-    }
-
-    // Firestore arrays are ordered; participant membership must be compared as a set.
