@@ -440,3 +440,62 @@ for needle in ['android:allowEmbedded=', 'android:resizeableActivity=']:
 manifest.write_text(m)
 
 print("Verified: profile-avatar bubble, stable notification channel, cold/warm tap-to-chat routing, and resizable bubble Activity.")
+
+
+# Reliable Android conversation-bubble channel + diagnostics.
+# Android 11+ requires a conversation notification channel associated with
+# the same published long-lived shortcut; a parent channel's allowBubbles
+# flag alone is not enough on many devices.
+service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+s = service.read_text()
+old_builder = 'val builder = NotificationCompat.Builder(this, CHANNEL_ID)'
+new_builder = '''val notificationChannelId = if (Build.VERSION.SDK_INT >= 30 && data["conversationId"].orEmpty().isNotBlank()) {
+            "socialbari_chat_" + data["conversationId"].orEmpty().take(48)
+        } else CHANNEL_ID
+        val builder = NotificationCompat.Builder(this, notificationChannelId)'''
+if old_builder in s:
+    s = s.replace(old_builder, new_builder, 1)
+if 'val notificationChannelId = if (Build.VERSION.SDK_INT >= 30' not in s:
+    raise SystemExit("Could not add per-conversation notification channel selection")
+old_push = '''                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
+                builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)'''
+new_push = '''                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val conversationChannel = NotificationChannel(
+                        notificationChannelId,
+                        title.take(40).ifBlank { "Messenger chat" },
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = "Floating notifications for this Messenger conversation"
+                        setAllowBubbles(true)
+                        setConversationId(CHANNEL_ID, shortcutId)
+                        setSound(Settings.System.DEFAULT_NOTIFICATION_URI,
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        enableVibration(true)
+                    }
+                    manager.createNotificationChannel(conversationChannel)
+                    recordNotificationDiagnostic("bubble_channel_allowed",
+                        (manager.getNotificationChannel(notificationChannelId)?.canBubble() == true).toString())
+                    recordNotificationDiagnostic("bubbles_allowed",
+                        manager.areBubblesAllowed().toString())
+                }
+                builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)'''
+if old_push in s:
+    s = s.replace(old_push, new_push, 1)
+if 'setConversationId(CHANNEL_ID, shortcutId)' not in s:
+    raise SystemExit("Could not add conversation-specific bubble channel")
+old_catch = '''            } catch (e: Exception) {
+                Log.w(TAG, "Could not create chat bubble; keeping status notification", e)
+            }'''
+new_catch = '''                recordNotificationDiagnostic("bubble_setup", "SUCCESS: shortcut and conversation channel configured")
+            } catch (e: Exception) {
+                recordNotificationDiagnostic("bubble_setup", "FAILED: " + e.javaClass.simpleName + ": " + e.message)
+                Log.w(TAG, "Could not create chat bubble; keeping status notification", e)
+            }'''
+if old_catch in s:
+    s = s.replace(old_catch, new_catch, 1)
+if 'recordNotificationDiagnostic("bubble_setup", "SUCCESS:' not in s:
+    raise SystemExit("Could not add bubble setup diagnostics")
+service.write_text(s)
+print("Added per-conversation Android bubble channels and runtime eligibility diagnostics.")
