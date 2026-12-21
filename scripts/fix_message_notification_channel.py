@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import sys
 
 root = Path(sys.argv[1])
@@ -6,10 +7,9 @@ service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagin
 s = service.read_text()
 
 # Android notification-channel settings are immutable after first creation.
-s = s.replace(
-    'private const val CHANNEL_ID = "socialbari_alerts_v4"',
-    'private const val CHANNEL_ID = "socialbari_alerts_v5"'
-)
+s, channel_replacements = re.subn(r'"socialbari_alerts_v\\d+"', '"socialbari_alerts_v5"', s, count=1)
+if channel_replacements == 0 and '"socialbari_alerts_v5"' not in s:
+    raise SystemExit("Could not locate the message notification channel ID")
 
 old = """                getString(R.string.notifications_title),
                 NotificationManager.IMPORTANCE_DEFAULT
@@ -62,7 +62,7 @@ if call_channel_anchor in s and "USAGE_NOTIFICATION_RINGTONE" not in s:
     )
 
 for expected in [
-    'CHANNEL_ID = "socialbari_alerts_v5"',
+    '"socialbari_alerts_v5"',
     "NotificationManager.IMPORTANCE_HIGH",
     "setAllowBubbles(true)",
     "DEFAULT_NOTIFICATION_URI",
