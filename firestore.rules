@@ -349,7 +349,8 @@ service cloud.firestore {
              data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
              (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
              (!('mediaUrl' in data) || isValidUrl(data.mediaUrl)) &&
-             data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE'] &&
+             data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE', 'FILE'] &&
+             (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160)) &&
              (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
              (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
              data.deliveredToIds is list && data.deliveredToIds.size() <= 50 &&
@@ -1036,7 +1037,7 @@ service cloud.firestore {
                        incoming().senderId == request.auth.uid &&
                        request.auth.uid in incoming().participantIds &&
                        incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'fileName', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
@@ -1055,6 +1056,8 @@ service cloud.firestore {
                        request.resource.data.createdAt == resource.data.createdAt &&
                        (!('mediaUrl' in resource.data) ||
                          request.resource.data.mediaUrl == resource.data.mediaUrl) &&
+                       (!('fileName' in resource.data) ||
+                         request.resource.data.fileName == resource.data.fileName) &&
                        (!('replyToMessageId' in resource.data) ||
                          request.resource.data.replyToMessageId == resource.data.replyToMessageId) &&
                        (!('replyPreview' in resource.data) ||
