@@ -677,7 +677,7 @@ jobs:
           nav = re.sub(r"^\s*label = \{ Text\(label\) \},?\s*$", "", nav, flags=re.M)
           nav = nav.replace(
               "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },",
-              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(32.dp)) },"
+              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)) },"
           )
           if "import androidx.compose.foundation.layout.size" not in source:
               source = source.replace(
@@ -693,7 +693,7 @@ jobs:
           nav = re.sub(r"^\s*label = \{ Text\(label\) \},?\s*$", "", nav, flags=re.M)
           nav = nav.replace(
               "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },",
-              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(32.dp)) },"
+              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)) },"
           )
           if "modifier = Modifier.height(76.dp)" not in nav:
               raise SystemExit("Compact bottom navigation height patch failed")
@@ -747,7 +747,7 @@ jobs:
               'modifier = Modifier.testTag("nav_bar_${tab.route}")',
               'modifier = Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")'
           )
-          if "modifier = Modifier.size(32.dp)" not in nav:
+          if "modifier = Modifier.size(24.dp)" not in nav:
               raise SystemExit("Bottom navigation icon size verification failed")
           if 'Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")' not in nav:
               raise SystemExit("Bottom navigation icon top spacing verification failed")
@@ -796,7 +796,7 @@ jobs:
           nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
           nav = source[nav_start:nav_end]
           nav = nav.replace("modifier = Modifier.height(76.dp)", "modifier = Modifier.height(82.dp)")
-          nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(32.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(38.dp)")
+          nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(38.dp)")
           nav = nav.replace("Modifier.padding(top = 8.dp).testTag", "Modifier.testTag")
           if "Modifier.size(38.dp)" not in nav:
               raise SystemExit("38dp bottom navigation icon size patch failed")
