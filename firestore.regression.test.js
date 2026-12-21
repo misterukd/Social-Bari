@@ -129,6 +129,24 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bob.collection("messages").doc("message_123").get());
     await assertFails(charlie.collection("messages").doc("message_123").get());
 
+    await labeled("FILE_MESSAGE_CREATE", () => assertSucceeds(alice.collection("messages").doc("file_message_123").set({
+      conversationId,
+      participantIds: ["alice_123", "bob_456"],
+      senderId: "alice_123",
+      senderName: "Alice Rahman",
+      text: "project-notes.pdf",
+      mediaUrl: "https://example.invalid/project-notes.pdf",
+      mediaType: "FILE",
+      fileName: "project-notes.pdf",
+      deliveredToIds: ["alice_123"],
+      readByIds: ["alice_123"],
+      edited: false,
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    })));
+    await assertSucceeds(bob.collection("messages").doc("file_message_123").get());
+
     console.log("RULE_TEST_STAGE: messenger_first_message_created");
     // Existing messages remain readable by current members when the participant
     // snapshot has a different order; removed/non-members remain denied.
