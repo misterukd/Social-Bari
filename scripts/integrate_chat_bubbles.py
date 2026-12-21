@@ -182,8 +182,12 @@ if "BubbleMetadata" not in s:
             try {
                 getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
                 // Android 11+ requires an eligible MessagingStyle conversation for reliable bubbles.
-                val messagingStyle = NotificationCompat.MessagingStyle(person)
-                    .addMessage(body, System.currentTimeMillis(), person)
+                val messagingPerson = androidx.core.app.Person.Builder()
+                    .setName(title)
+                    .setImportant(true)
+                    .build()
+                val messagingStyle = NotificationCompat.MessagingStyle(messagingPerson)
+                    .addMessage(body, System.currentTimeMillis(), messagingPerson)
                     .setGroupConversation(false)
                 builder.setStyle(messagingStyle)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
