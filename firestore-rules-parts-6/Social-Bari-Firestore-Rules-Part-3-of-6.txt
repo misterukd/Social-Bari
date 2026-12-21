@@ -220,4 +220,3 @@
       allow delete: if isSignedIn() && isValidId(blockId) && existing().blockerId == request.auth.uid;
     }
 
-    match /posts/{postId} {
