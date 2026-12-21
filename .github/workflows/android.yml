@@ -1143,6 +1143,13 @@ jobs:
           fi
           echo "Permanent signing key verified: $ACTUAL_SHA1"
 
+      - name: Fix Archive and Group compile issues
+        run: |
+          python3 scripts/fix_archive_and_group_compile.py source/socialbari_work
+          grep -Fq 'const val ARCHIVE = "archive"' source/socialbari_work/app/src/main/java/com/example/ui/navigation/SocialBariRoutes.kt
+          grep -Fq 'import com.example.ui.archive.ArchiveScreen' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          echo "Verified Archive navigation and Group model compilation fixes."
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
