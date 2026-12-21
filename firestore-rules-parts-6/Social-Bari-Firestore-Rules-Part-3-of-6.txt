@@ -1,0 +1,191 @@
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (
+        existing().authorId == request.auth.uid ||
+        existing().visibility == 'PUBLIC' ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'PUBLIC' ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'authorUsername', 'mediaUrls', 'mediaType',
+                         'visibility', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
+                         'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle',
+                         'visibility', 'sharedPostId', 'sharedAuthorName', 'sharedText', 'groupId', 'pageId',
+                         'featured', 'featuredAt', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 &&
+                       isValidPost(incoming());
+
+      allow update: if isSignedIn() && isValidId(postId) && isValidPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (request.auth.uid == existing().authorId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'
+                          ])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'updatedAt']) &&
+                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
+                          incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
+                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1) ||
+                         (('pageId' in existing()) && incoming().pageId == existing().pageId &&
+                          isPageOwnerOrAdmin(existing().pageId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'featuredAt', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) &&
+                    (existing().authorId == request.auth.uid || existing().audience == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.authorId == request.auth.uid || resource.data.audience == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(commentId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['targetId', 'targetType', 'authorId', 'authorName', 'audience', 'text', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'targetType', 'parentCommentId', 'authorId', 'authorName', 'authorPhotoUrl', 'audience', 'text', 'createdAt', 'updatedAt']) &&
+                       isValidComment(incoming());
+
+      allow update: if isSignedIn() && isValidId(commentId) && isValidComment(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /reactions/{reactionId} {
+      // A signed-in user may check a deterministic reaction document before
+      // creating it (the first-reaction transaction reads the absent document).
+      // Existing private reactions remain visible only to their owner.
+      allow get: if isSignedIn() && isValidId(reactionId) && (
+                    !exists(/databases/$(database)/documents/reactions/$(reactionId)) ||
+                    existing().userId == request.auth.uid ||
+                    existing().audience == 'PUBLIC'
+                  );
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || resource.data.audience == 'PUBLIC');
+
+      allow create: if isSignedIn() && isValidId(reactionId) &&
+                       incoming().userId == request.auth.uid &&
+                       reactionId == incoming().targetType + '_' + incoming().targetId + '_' + incoming().userId &&
+                       incoming().keys().hasAll(['targetId', 'targetType', 'userId', 'audience', 'reactionType', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'targetType', 'userId', 'audience', 'reactionType', 'createdAt', 'updatedAt']) &&
+                       isValidReaction(incoming());
+
+      allow update: if isSignedIn() && isValidId(reactionId) && isValidReaction(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reactionType', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(reactionId) && existing().userId == request.auth.uid;
+    }
+
+    match /saved_posts/{saveId} {
+      allow get: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(saveId) &&
+                       incoming().userId == request.auth.uid &&
+                       saveId == incoming().userId + '_' + incoming().itemId &&
+                       incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'collectionName', 'createdAt']) &&
+                       isValidSavedItem(incoming());
+
+      allow update: if isSignedIn() && isValidId(saveId) &&
+                       existing().userId == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionName']) &&
+                       request.resource.data.collectionName is string &&
+                       request.resource.data.collectionName.size() >= 1 &&
+                       request.resource.data.collectionName.size() <= 32;
+      allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
+    }
+
+    match /stories/{storyId} {
+      allow get: if isSignedIn() && isValidId(storyId) && (
+        existing().authorId == request.auth.uid ||
+        existing().visibility == 'PUBLIC' ||
+        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'PUBLIC' ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(storyId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'mediaType', 'visibility', 'viewsCount', 'createdAt', 'expiresAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'mediaUrl', 'mediaType', 'caption', 'backgroundHex', 'visibility', 'viewsCount', 'createdAt', 'expiresAt']) &&
+                       incoming().viewsCount == 0 &&
+                       isValidStory(incoming());
+
+      allow update: if isSignedIn() && isValidId(storyId) && isValidStory(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount']) &&
+                       incoming().viewsCount >= existing().viewsCount &&
+                       incoming().viewsCount <= existing().viewsCount + 1;
+
+      allow delete: if isSignedIn() && isValidId(storyId) && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    match /story_views/{viewId} {
+      allow get: if isSignedIn() && isValidId(viewId) &&
+                    (existing().viewerId == request.auth.uid || existing().storyOwnerId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.viewerId == request.auth.uid || resource.data.storyOwnerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(viewId) &&
+                       incoming().viewerId == request.auth.uid &&
+                       viewId == incoming().storyId + '_' + incoming().viewerId &&
+                       incoming().keys().hasAll(['storyId', 'storyOwnerId', 'viewerId', 'viewerName', 'viewedAt']) &&
+                       incoming().keys().hasOnly(['storyId', 'storyOwnerId', 'viewerId', 'viewerName', 'viewerPhotoUrl', 'reaction', 'replyText', 'viewedAt']) &&
+                       isValidStoryView(incoming());
+
+      allow update: if isSignedIn() && isValidId(viewId) && isValidStoryView(incoming()) &&
+                       existing().viewerId == request.auth.uid &&
+                       incoming().viewerId == existing().viewerId &&
+                       incoming().storyId == existing().storyId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reaction', 'replyText', 'viewedAt']);
+
+      allow delete: if isSignedIn() && isValidId(viewId) &&
+                       (existing().viewerId == request.auth.uid || existing().storyOwnerId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(notificationId) &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().read == false &&
+                       incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'message', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'actorPhotoUrl', 'type', 'targetId', 'message', 'read', 'createdAt']) &&
+                       isValidNotification(incoming());
+
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       existing().recipientId == request.auth.uid &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+    }
+
