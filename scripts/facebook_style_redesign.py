@@ -8,7 +8,7 @@ java = Path(sys.argv[1])
 color = java / "core/designsystem/Color.kt"
 s = color.read_text()
 # Normalize any existing light page-canvas declaration before strict palette checks.
-s, background_count = re.subn(r"val LightBackground\\s*=\\s*Color\\(0x[0-9A-Fa-f]+\\)", "val LightBackground = Color(0xFFF5F7FF)", s, count=1)
+s, background_count = re.subn(r"val LightBackground\s*=\s*Color\(0x[0-9A-Fa-f]+\)", "val LightBackground = Color(0xFFF5F7FF)", s, count=1)
 if background_count != 1:
     raise SystemExit("LightBackground declaration missing; cannot normalize page canvas")
 tokens = {
