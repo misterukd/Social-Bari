@@ -175,6 +175,41 @@ fun ArchiveScreen(onBack: () -> Unit) {
     }
 }
 ''')
+# Add production-rules regression coverage for archive privacy and audience-preserving restore.
+test_path = root / "firestore.regression.test.js"
+test_source = test_path.read_text()
+archive_test = '''
+    console.log("RULE_TEST_STAGE: post_archive");
+    const archivedPost = alice.collection("posts").doc("photo_post_1");
+    await assertSucceeds(archivedPost.update({
+      archived: true,
+      archivedAt: now,
+      archivedOriginalVisibility: "PUBLIC",
+      visibility: "ONLY_ME",
+      updatedAt: now,
+    }));
+    await assertSucceeds(archivedPost.get());
+    await assertFails(bob.collection("posts").doc("photo_post_1").get());
+    const publicAfterArchive = await bob.collection("posts").where("visibility", "==", "PUBLIC").get();
+    if (publicAfterArchive.docs.some((doc) => doc.id === "photo_post_1")) {
+      throw new Error("Archived post leaked into another user's public feed query");
+    }
+    await assertSucceeds(archivedPost.update({
+      archived: false,
+      archivedAt: now,
+      visibility: "PUBLIC",
+      updatedAt: now,
+    }));
+    await assertSucceeds(bob.collection("posts").doc("photo_post_1").get());
+    console.log("RULE_TEST_STAGE: post_archive_passed");
+'''
+if "RULE_TEST_STAGE: post_archive_passed" not in test_source:
+    anchor = '    console.log("RULE_TEST_STAGE: posts_passed");'
+    if anchor not in test_source:
+        raise SystemExit("Could not locate posts regression-test insertion point")
+    test_source = test_source.replace(anchor, anchor + archive_test)
+    test_path.write_text(test_source)
+
 # Apply privacy-preserving restore behavior to both existing and newly-created archive screens.
 archive_source = screen.read_text()
 archive_source = archive_source.replace(
