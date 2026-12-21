@@ -113,10 +113,10 @@ if 'fun MessengerTypingDots()' not in ui:
         "import androidx.compose.animation.core.tween",
         "import androidx.compose.ui.draw.alpha",
     ]
-    package_end = ui.find("\n")
+    package_end = ui.find(chr(10))
     for item in imports:
         if item not in ui:
-            ui = ui[:package_end + 1] + item + "\n" + ui[package_end + 1:]
+            ui = ui[:package_end + 1] + item + chr(10) + ui[package_end + 1:]
             package_end += len(item) + 1
     ui += '''
 
