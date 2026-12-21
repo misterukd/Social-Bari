@@ -1,3 +1,4 @@
+    match /conversations/{conversationId} {
       // A user may check a deterministic direct-chat document before it exists.
       // Once it exists, only its participants may read it.
       allow get: if isSignedIn() && isValidId(conversationId) && (
@@ -220,4 +221,3 @@
                        canAccessMessage(existing()) && existing().senderId == request.auth.uid;
     }
 
-    match /groups/{groupId} {
