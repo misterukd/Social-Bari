@@ -62,8 +62,10 @@ def rules(s):
     old = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'\n                          ]))"
     new = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt', 'archived', 'archivedAt'\n                          ]))"
     if old in s: s = s.replace(old, new)
-    if "incoming().diff(existing()).affectedKeys().hasOnly([" not in s or "'archivedAt'" not in s:
-        raise SystemExit("Firestore archive rule verification failed")
+    if "incoming().diff(existing()).affectedKeys().hasOnly([" not in block or "'archived'" not in block or "'archivedAt'" not in block:
+        raise SystemExit("Firestore archive update allowlist verification failed")
+    if "(!('archived' in data) || data.archived is bool)" not in s or "(!('archivedAt' in data) || isValidTimestamp(data.archivedAt))" not in s:
+        raise SystemExit("Firestore archive field validation missing")
     return s
 edit("firestore.rules", rules)
 
