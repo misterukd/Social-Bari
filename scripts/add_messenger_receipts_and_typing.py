@@ -113,12 +113,13 @@ if 'fun MessengerTypingDots()' not in ui:
         "import androidx.compose.animation.core.tween",
         "import androidx.compose.ui.draw.alpha",
     ]
-    package_match = re.search(r'(?m)^package\\s+[^\\r\\n]+', ui)
-    if not package_match:
+    package_pos = ui.find("package ")
+    if package_pos < 0:
         raise SystemExit("Kotlin package declaration missing; cannot place imports safely")
-    package_end = ui.find(chr(10), package_match.start())
+    package_end = ui.find(chr(10), package_pos)
     if package_end < 0:
-        package_end = package_match.end()
+        escaped_end = ui.find(r"\\n", package_pos)
+        package_end = escaped_end if escaped_end >= 0 else len(ui)
     for item in imports:
         if item not in ui:
             ui = ui[:package_end + 1] + item + chr(10) + ui[package_end + 1:]
