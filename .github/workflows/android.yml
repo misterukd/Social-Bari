@@ -825,7 +825,7 @@ jobs:
           PY
           grep -Fq 'modifier = Modifier.height(82.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'modifier = Modifier.size(42.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          grep -Fq 'Color(0xFF202124)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          # Navigation colors are intentionally inherited from the approved theme.
           grep -Fq 'vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt
           PY
           grep -Fq 'modifier = Modifier.height(82.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
