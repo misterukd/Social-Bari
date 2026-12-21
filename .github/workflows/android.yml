@@ -408,7 +408,7 @@ jobs:
                                         unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1),
                                         unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF1746D1)
                                     ),
-                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'''
+                                    modifier = Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")'''
           if old not in s:
               raise SystemExit("Navigation bar item anchor missing; refusing to build with partial theme")
           s = s.replace(old, new, 1)
