@@ -32,7 +32,7 @@ edit(repo,
 '''    suspend fun updateSavedItemCollection(itemId: String, collectionName: String): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Sign in required."))
         val safeName = collectionName.trim().take(32).ifBlank { "Saved" }
-        val saveId = "\${uid}_$itemId"
+        val saveId = "${uid}_$itemId"
         return try {
             db.collection("saved_posts").document(saveId)
                 .update("collectionName", safeName).await()
@@ -75,7 +75,7 @@ if "listOf(\"Favorites\", \"Watch later\", \"Read later\")" not in s:
     old = '''                                Text(item.titlePreview ?: item.itemId, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }'''
     new = '''                                Text(item.titlePreview ?: item.itemId, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text("Collection: \${item.collectionName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text("Collection: ${item.collectionName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     listOf("Favorites", "Watch later", "Read later").forEach { collection ->
                                         FilterChip(
