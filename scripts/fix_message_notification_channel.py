@@ -62,7 +62,7 @@ if call_channel_anchor in s and "USAGE_NOTIFICATION_RINGTONE" not in s:
     )
 
 for expected in [
-    '"socialbari_alerts_v5"',
+    '"socialbari_alerts_v6"',
     "NotificationManager.IMPORTANCE_HIGH",
     "Log.i(TAG, \"Received FCM message type=",
     "Log.e(TAG, \"Failed to display incoming message notification",
