@@ -616,6 +616,9 @@ service cloud.firestore {
                        ]) &&
                        isValidFriendRequest(incoming()) &&
                        !areFriends(incoming().senderId, incoming().receiverId) &&
+                       (!exists(/databases/$(database)/documents/users/$(incoming().receiverId)) ||
+                        !('friendRequestPrivacy' in get(/databases/$(database)/documents/users/$(incoming().receiverId)).data) ||
+                        get(/databases/$(database)/documents/users/$(incoming().receiverId)).data.friendRequestPrivacy != 'NO_ONE') &&
                        !exists(/databases/$(database)/documents/blocks/$(incoming().receiverId + '_' + incoming().senderId));
 
       allow update: if isSignedIn() && isValidId(requestId) && isValidFriendRequest(incoming()) &&
