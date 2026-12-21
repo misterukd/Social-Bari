@@ -111,13 +111,19 @@ if call_channel_anchor in s and "USAGE_NOTIFICATION_RINGTONE" not in s:
 
 for expected in [
     '"socialbari_alerts_v7"',
+    '"socialbari_incoming_calls_v2"',
     "NotificationManager.IMPORTANCE_HIGH",
     "setAllowBubbles(true)",
     "DEFAULT_NOTIFICATION_URI",
     "DEFAULT_RINGTONE_URI",
+    ".setAutoExpandBubble(true)",
+    ".setActivity(android.content.ComponentName(this, MainActivity::class.java))",
 ]:
     if expected not in s:
         raise SystemExit("Notification channel fix verification failed: " + expected)
 
+if 'private fun startRingbackTone() = startLoopingTone(AudioManager.STREAM_RING)' not in m:
+    raise SystemExit("Outgoing call ringback verification failed")
+
 service.write_text(s)
-print("Verified: high-importance message channel, notification sound, call ringtone, and bubble support.")
+print("Verified: fresh message/call channels, audible ringback, message sound, and auto-expanding chat bubbles.")
