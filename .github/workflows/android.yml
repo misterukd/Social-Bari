@@ -677,7 +677,7 @@ jobs:
           nav = re.sub(r"^\s*label = \{ Text\(label\) \},?\s*$", "", nav, flags=re.M)
           # Match the icon call regardless of whitespace or an existing size modifier.
           nav, icon_matches = re.subn(
-              r"Icon\\(if \\(selected\\) tab\\.selectedIcon else tab\\.unselectedIcon,\\s*contentDescription = label(?:,\\s*modifier = Modifier\\.size\\(\\d+\\.dp\\))?\\)",
+              r"Icon\(if \(selected\) tab\.selectedIcon else tab\.unselectedIcon,\s*contentDescription = label(?:,\s*modifier = Modifier\.size\(\d+\.dp\))?\)",
               "Icon(tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp))",
               nav
           )
@@ -825,11 +825,11 @@ jobs:
           feed = home.read_text()
           feed = feed.replace("verticalArrangement = Arrangement.spacedBy(4.dp)", "verticalArrangement = Arrangement.spacedBy(2.dp)", 1)
           home.write_text(feed)
-          print("Verified: 38dp outline navigation icons; original navigation colors retained; compact feed post spacing.")
+          print("Verified: 24dp outline navigation icons; original navigation colors retained; compact feed post spacing.")
           PY
           # Navigation colors are intentionally inherited from the approved theme.
           grep -Fq 'modifier = Modifier.height(82.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          grep -Fq 'modifier = Modifier.size(38.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'modifier = Modifier.size(24.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'contentWindowInsets = WindowInsets(0, 0, 0, 0)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
