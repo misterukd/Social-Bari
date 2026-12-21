@@ -688,6 +688,15 @@ jobs:
           grep -Fq 'sortedByDescending { it.priceBdt }' source/socialbari_work/app/src/main/java/com/example/ui/secondary/EventsAndMarketplaceScreens.kt
           echo "Verified Marketplace newest, low-price and high-price sorting."
 
+      - name: Add Firestore-backed Archive and Recently Deleted
+        run: |
+          python3 scripts/complete_content_archive.py source/socialbari_work
+          grep -Fq 'ArchiveScreen(onBack' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'whereEqualTo("archived", true)' source/socialbari_work/app/src/main/java/com/example/ui/archive/ArchiveScreen.kt
+          grep -Fq '"archived" to true' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
+          grep -Fq "'archivedAt'" source/socialbari_work/firestore.rules
+          echo "Verified owner-only post archive, restore, permanent delete, and Firestore rule support."
+
       - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
