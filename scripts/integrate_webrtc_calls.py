@@ -347,6 +347,14 @@ c = c.replace(
 c = c.replace('"REJECTED", "ENDED" -> {', '"REJECTED", "ENDED", "CANCELLED" -> {', 1)
 controller.write_text(c)
 
+# ACCEPTED is not terminal for the recipient: keep the call alive while
+# WebRTC negotiates, and let listenForCallDocument handle subsequent states.
+c = c.replace(
+    'liveStatus in listOf("ACCEPTED", "REJECTED", "ENDED", "CANCELLED")',
+    'liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")', 1
+)
+controller.write_text(c)
+
 # Ensure the caller photo modifier has its Compose extension import.
 controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
 c = controller.read_text()
