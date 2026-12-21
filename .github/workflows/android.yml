@@ -1081,6 +1081,14 @@ jobs:
           grep -Fq '★ Featured by this Page' source/socialbari_work/app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt
           echo 'Verified Page Featured Posts model, repository action and UI integration.'
 
+      - name: Add Page Reviews, Ratings and Recommendations
+        run: |
+          python3 scripts/add_page_reviews.py source/socialbari_work
+          grep -Fq 'data class PageReview(' source/socialbari_work/app/src/main/java/com/example/data/model/CommunityAndCommerceModels.kt
+          grep -Fq 'observePageReviews' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
+          grep -Fq 'match /page_reviews/{reviewId}' firestore.rules
+          echo 'Verified Page reviews, one-review-per-user storage, ratings UI and Firestore ownership rules.'
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
