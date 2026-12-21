@@ -406,7 +406,7 @@ service cloud.firestore {
              (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
              isValidId(data.ownerId) &&
              isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
-             (!('moderatorIds' in data) || isBoundedStringList(data.moderatorIds, 50, 128)) &&
+             (!('moderatorIds' in data) || (data.moderatorIds is list && data.moderatorIds.size() <= 50)) &&
              data.audience == 'PUBLIC' &&
              data.followersCount is int && data.followersCount >= 0 &&
              data.likesCount is int && data.likesCount >= 0 &&
