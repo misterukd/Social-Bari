@@ -1,0 +1,46 @@
+name: Social-Bari Premium UI source audit
+
+on:
+  push:
+    branches:
+      - premium-ui-redesign
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract current APK source baseline
+        run: |
+          set -euo pipefail
+          test -f Social-Bari-Premium-Completee.zip
+          mkdir -p source
+          unzip -q Social-Bari-Premium-Completee.zip -d source
+          test -d source/socialbari_work/app/src/main/java
+          find source/socialbari_work/app/src/main/java -type f \\( -name '*.kt' -o -name '*.java' \\) | sort > source-files.txt
+          {
+            echo "# Social-Bari Android source audit"
+            echo
+            echo "- Baseline archive: Social-Bari-Premium-Completee.zip"
+            echo "- Branch: premium-ui-redesign"
+            echo "- Kotlin/Java source files: $(wc -l < source-files.txt)"
+            echo
+            echo "## Compose and UI-related files"
+            grep -Ei '(ui|screen|theme|navigation|activity|component|feed|profile|messenger|reel|setting|admin)' source-files.txt || true
+          } > PREMIUM_UI_SOURCE_AUDIT.md
+          cat PREMIUM_UI_SOURCE_AUDIT.md
+
+      - name: Upload source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-bari-ui-source-audit
+          path: |
+            PREMIUM_UI_SOURCE_AUDIT.md
+            source-files.txt
+          retention-days: 14
