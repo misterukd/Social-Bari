@@ -1217,6 +1217,30 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(pageId) && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
+    match /page_reviews/{reviewId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && reviewId == incoming().pageId + '_' + request.auth.uid &&
+        incoming().userId == request.auth.uid && incoming().pageId is string &&
+        exists(/databases/$(database)/documents/pages/$(incoming().pageId)) &&
+        get(/databases/$(database)/documents/pages/$(incoming().pageId)).data.ownerId == incoming().pageOwnerId &&
+        incoming().pageOwnerId != request.auth.uid &&
+        !(request.auth.uid in get(/databases/$(database)/documents/pages/$(incoming().pageId)).data.adminIds) &&
+        incoming().rating is int && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().reviewText is string && incoming().reviewText.size() >= 1 && incoming().reviewText.size() <= 1000 &&
+        incoming().userName is string && incoming().userName.size() >= 1 && incoming().userName.size() <= 60 &&
+        incoming().keys().hasOnly(['pageId','pageOwnerId','userId','userName','userPhotoUrl','rating','reviewText','createdAt','updatedAt']) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && reviewId == existing().pageId + '_' + request.auth.uid &&
+        existing().userId == request.auth.uid && incoming().userId == existing().userId &&
+        incoming().pageId == existing().pageId && incoming().pageOwnerId == existing().pageOwnerId &&
+        incoming().createdAt == existing().createdAt && incoming().rating is int &&
+        incoming().rating >= 1 && incoming().rating <= 5 && incoming().reviewText is string &&
+        incoming().reviewText.size() >= 1 && incoming().reviewText.size() <= 1000 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['rating','reviewText','userName','userPhotoUrl','updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid && reviewId == existing().pageId + '_' + request.auth.uid;
+    }
+
     match /page_followers/{followId} {
       allow get: if isSignedIn() && isValidId(followId) &&
                     (existing().userId == request.auth.uid || existing().pageOwnerId == request.auth.uid);
