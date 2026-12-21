@@ -1,3 +1,6 @@
+    }
+
+    // Firestore arrays are ordered; participant membership must be compared as a set.
     // This permits legacy messages whose participantIds contain the same members
     // in a different order, without granting access to non-members.
     function messageMatchesConversation(data) {
@@ -299,22 +302,3 @@
 
     // Owner-only, append-only audit trail for the Spark Admin Panel.
     match /admin_audit_logs/{logId} {
-      allow get, list: if isOwner();
-      allow create: if isOwner() && isValidId(logId) &&
-        incoming().actorUid == request.auth.uid &&
-        incoming().action is string && incoming().action.size() <= 80 &&
-        incoming().targetUid is string && incoming().targetUid.size() <= 128 &&
-        (!('details' in incoming()) || (incoming().details is string && incoming().details.size() <= 300)) &&
-        incoming().createdAt == request.time &&
-        incoming().keys().hasOnly(['actorUid', 'action', 'targetUid', 'details', 'createdAt']);
-      allow update, delete: if false;
-    }
-
-    // --- 2. PHASE 3: FRIENDS, FOLLOWS, BLOCKS ---
-    match /friend_requests/{requestId} {
-      // The app checks deterministic IDs before creating a request. Allow only
-      // the signed-in user's own absent-ID existence checks.
-      allow get: if isSignedIn() && isValidId(requestId) && (
-        (resource != null && request.auth.uid in resource.data.participantIds) ||
-        (resource == null && (
-          requestId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
