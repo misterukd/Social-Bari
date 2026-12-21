@@ -671,6 +671,9 @@ jobs:
       - name: Apply app-wide compact full-width content layout
         run: python3 scripts/apply_full_width_content_layout.py source/socialbari_work
 
+      - name: Add Facebook-style Social-Bari Profile features
+        run: python3 scripts/expand_profile_features.py source/socialbari_work
+
       - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
