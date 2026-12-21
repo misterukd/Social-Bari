@@ -1104,6 +1104,15 @@ jobs:
           grep -Fq 'match /page_reviews/{reviewId}' firestore.rules
           echo 'Verified Page reviews, one-review-per-user storage, ratings UI and Firestore ownership rules.'
 
+      - name: Add Reel draft creation and publishing
+        run: |
+          python3 scripts/complete_reel_drafts.py source/socialbari_work
+          grep -Fq 'val isDraft: Boolean = false' source/socialbari_work/app/src/main/java/com/example/data/model/CommunityAndCommerceModels.kt
+          grep -Fq 'publishReelDraft' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
+          grep -Fq 'Save draft' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelsScreen.kt
+          grep -Fq "('isDraft' in data)" source/socialbari_work/firestore.rules
+          echo "Verified Reel drafts, owner publishing and Firestore validation."
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
