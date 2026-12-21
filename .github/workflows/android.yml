@@ -796,10 +796,10 @@ jobs:
           nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
           nav = source[nav_start:nav_end]
           nav = nav.replace("modifier = Modifier.height(76.dp)", "modifier = Modifier.height(82.dp)")
-          nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(32.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(42.dp)")
+          nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(32.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(38.dp)")
           nav = nav.replace("Modifier.padding(top = 8.dp).testTag", "Modifier.testTag")
-          if "Modifier.size(42.dp)" not in nav:
-              raise SystemExit("42dp bottom navigation icon size patch failed")
+          if "Modifier.size(38.dp)" not in nav:
+              raise SystemExit("38dp bottom navigation icon size patch failed")
           if "containerColor = androidx.compose.ui.graphics.Color(0xFF202124)" in nav:
               raise SystemExit("Bottom navigation background color must remain unchanged")
           if "selectedIconColor = androidx.compose.ui.graphics.Color(0xFFFFFFFF)" in nav or "unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9AA0A6)" in nav:
@@ -821,11 +821,11 @@ jobs:
           feed = home.read_text()
           feed = feed.replace("verticalArrangement = Arrangement.spacedBy(4.dp)", "verticalArrangement = Arrangement.spacedBy(2.dp)", 1)
           home.write_text(feed)
-          print("Verified: 42dp outline navigation icons; original navigation colors retained; compact feed post spacing.")
+          print("Verified: 38dp outline navigation icons; original navigation colors retained; compact feed post spacing.")
           PY
           # Navigation colors are intentionally inherited from the approved theme.
           grep -Fq 'modifier = Modifier.height(82.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          grep -Fq 'modifier = Modifier.size(42.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'modifier = Modifier.size(38.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'contentWindowInsets = WindowInsets(0, 0, 0, 0)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
