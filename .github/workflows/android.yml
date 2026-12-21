@@ -657,27 +657,24 @@ jobs:
           grep -Fq 'val LightBackground = Color(0xFFF5F7FF)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
           echo "Final Royal Blue + White + Gold palette verified."
 
-      - name: Apply compact icon-only premium bottom navigation and feed spacing
+            - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           root = Path("source/socialbari_work/app/src/main/java/com/example")
           main = root / "MainActivity.kt"
           source = main.read_text()
-
           nav_start = source.index("bottomBar = {")
-          nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
+          nav_end = source.index("\\n                }\\n            ) { innerPadding ->", nav_start)
           nav = source[nav_start:nav_end]
-          nav = nav.replace(
-              "NavigationBar(\n                            containerColor = MaterialTheme.colorScheme.surface,",
-              "NavigationBar(\n                            modifier = Modifier.height(64.dp),\n                            containerColor = MaterialTheme.colorScheme.surface,"
-          )
-          nav = nav.replace('                                    label = { Text(label) },\n', '')
-          if 'label = { Text(label) }' in nav:
-              raise SystemExit("Bottom navigation text labels remain")
-          if 'modifier = Modifier.height(64.dp)' not in nav:
+          nav = re.sub(r"(NavigationBar\\(\\s*)", r"\\1                            modifier = Modifier.height(64.dp),\\n", nav, count=1)
+          nav = re.sub(r"^\\s*label = \\{ Text\\(label\\) \\},?\\s*$", "", nav, flags=re.M)
+          if "modifier = Modifier.height(64.dp)" not in nav:
               raise SystemExit("Compact bottom navigation height patch failed")
+          if "label = { Text(label) }" in nav:
+              raise SystemExit("Bottom navigation text labels remain")
           source = source[:nav_start] + nav + source[nav_end:]
           main.write_text(source)
 
@@ -690,17 +687,12 @@ jobs:
           if "verticalArrangement = Arrangement.spacedBy(10.dp)" not in feed:
               raise SystemExit("Compact feed spacing verification failed")
           home.write_text(feed)
-
           print("Verified: phone bottom navigation is icon-only at 64dp; feed spacing is compact.")
           PY
           grep -Fq 'modifier = Modifier.height(64.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          if sed -n '/bottomBar = {/,/NavHost(/p' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt | grep -Fq 'label = { Text(label) }'; then
-            echo "ERROR: bottom navigation still displays text labels"
-            exit 1
-          fi
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
-      - name: Keep Messenger composer above the keyboard
+- name: Keep Messenger composer above the keyboard
         run: |
           PROJECT_DIR="source/socialbari_work"
           python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt" "$PROJECT_DIR/app/src/main/java/com/example/MainActivity.kt" <<'PY'
