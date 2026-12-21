@@ -97,7 +97,7 @@ s=s.replace('''        confirmButton = {
             }
         },''',1)
 p.write_text(s)
-p=root/'firestore.rules'; r=p.read_text()
+p=Path('firestore.rules') if Path('firestore.rules').exists() else root/'firestore.rules'; r=p.read_text()
 a='''             data.visibility in ['PUBLIC', 'FRIENDS'] &&
              data.likesCount is int'''
 if "(!('isDraft' in data) || data.isDraft is bool)" not in r:
@@ -109,4 +109,5 @@ r=r.replace("'creatorPhotoUrl', 'videoUrl', 'caption', 'hashtags', 'visibility',
 r=r.replace("'caption', 'hashtags', 'visibility', 'updatedAt'","'caption', 'hashtags', 'visibility', 'isDraft', 'updatedAt'",1)
 if "('isDraft' in data)" not in r: raise SystemExit('Reel draft rules verification failed')
 p.write_text(r)
+(root/'firestore.rules').write_text(r)
 print('Verified Reel draft creation, hiding drafts from public feed, owner publish action and Firestore rules.')
