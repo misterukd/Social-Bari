@@ -42,7 +42,7 @@ else:
     if package_pos < 0:
         raise SystemExit("Messenger package declaration not found")
     # Normalize escaped line breaks in the file annotation prefix. Re-find
-    # the package after normalization because replacing \\n changes offsets.
+    # the package after normalization because replacing \n changes offsets.
     prefix = s[:package_pos].replace(chr(92) + "n", chr(10))
     suffix = s[package_pos:]
     s = prefix + suffix
@@ -329,7 +329,7 @@ print("Incoming call cancellation, stale answer guard, and caller profile/avatar
 controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
 c = controller.read_text()
 if "import androidx.compose.ui.draw.clip" not in c:
-    c = c.replace("import androidx.compose.ui.Modifier\\n", "import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.draw.clip\\n", 1)
+    c = c.replace("import androidx.compose.ui.Modifier\n", "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.draw.clip\n", 1)
 controller.write_text(c)
 
 
@@ -347,10 +347,10 @@ for imp in [
 ]:
     if imp not in c:
         package_line = "package com.example.ui.messenger"
-        package_end = c.find("\\n", c.find(package_line))
+        package_end = c.find("\n", c.find(package_line))
         if package_end < 0:
             raise SystemExit("Call manager package header missing")
-        c = c[:package_end + 1] + imp + "\\n" + c[package_end + 1:]
+        c = c[:package_end + 1] + imp + "\n" + c[package_end + 1:]
 if "private fun recordMissedIncomingCall" not in c:
     anchor = "    fun listenForIncomingCalls() {"
     helper = '''    private fun recordMissedIncomingCall(id: String, callerId: String, callerName: String, callerAvatarUrl: String?, video: Boolean) {
