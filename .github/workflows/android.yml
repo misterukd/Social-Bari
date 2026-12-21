@@ -147,6 +147,13 @@ jobs:
           # Add the public Dashboard destination and bottom-navigation tab.
           python3 scripts/add_dashboard_tab.py "$PROJECT_DIR"
 
+          # Replace the starter subscription-only screen with real-data Professional Insights.
+          python3 scripts/enhance_professional_dashboard.py "$PROJECT_DIR"
+          grep -Fq 'whereEqualTo("authorId", uid)' "$PROJECT_DIR/app/src/main/java/com/example/ui/dashboard/DashboardScreen.kt"
+          grep -Fq 'whereEqualTo("targetId", uid)' "$PROJECT_DIR/app/src/main/java/com/example/ui/dashboard/DashboardScreen.kt"
+          grep -Fq 'Professional Dashboard' "$PROJECT_DIR/app/src/main/java/com/example/ui/dashboard/DashboardScreen.kt"
+          echo "Verified Professional Dashboard with live Firestore post and follower metrics."
+
           # Fix Messenger send reliability: persist the message first, then update the conversation preview separately.
           # This prevents a denied preview update from rolling back an otherwise valid message write.
           python3 - "$PROJECT_DIR/app/src/main/java/com/example/data/repository/MessengerRepository.kt" <<'PY'
