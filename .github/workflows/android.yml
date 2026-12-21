@@ -657,7 +657,7 @@ jobs:
           grep -Fq 'val LightBackground = Color(0xFFF5F7FF)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
           echo "Final Royal Blue + White + Gold palette verified."
 
-            - name: Apply compact icon-only premium bottom navigation and feed spacing
+      - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
           from pathlib import Path
