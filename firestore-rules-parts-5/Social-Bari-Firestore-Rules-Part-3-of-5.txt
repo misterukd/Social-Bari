@@ -1,3 +1,5 @@
+    // Owner-only, append-only audit trail for the Spark Admin Panel.
+    match /admin_audit_logs/{logId} {
       allow get, list: if isOwner();
       allow create: if isOwner() && isValidId(logId) &&
         incoming().actorUid == request.auth.uid &&
