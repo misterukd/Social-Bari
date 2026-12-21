@@ -54,7 +54,7 @@ jobs:
             scripts/move_reel_drafts_private.py \
             scripts/complete_reel_edit_remix.py \
             scripts/add_reel_scheduling.py \
-            scripts/integrate_webrtc_calls.py \
+            scripts/integrate_webrtc_calls.py
           python3 scripts/add_marketplace_sorting.py source/socialbari_work
           python3 scripts/complete_marketplace_seller_tools.py source/socialbari_work
           python3 scripts/expand_group_controls.py source/socialbari_work
