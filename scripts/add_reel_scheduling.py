@@ -218,9 +218,17 @@ r = r.replace("'sourceReelId','likesCount'", "'sourceReelId','scheduledAtMillis'
 r = r.replace("['caption','hashtags','visibility','updatedAt']", "['caption','hashtags','visibility','scheduledAtMillis','isScheduled','updatedAt']", 1)
 # Permit only the owner to set or change scheduling metadata on private drafts.
 r = r.replace("['caption','hashtags','visibility','updatedAt'])", "['caption','hashtags','visibility','scheduledAtMillis','isScheduled','updatedAt'])", 1)
-if "(!('scheduledAtMillis' in data) || data.scheduledAtMillis is int)" not in r:
-    marker = "(!('isDraft' in data) || data.isDraft is bool)"
-    if marker not in r: raise SystemExit("isValidReel draft validator anchor missing")
-    r = r.replace(marker, marker + " &&\\n             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&\\n             (!('isScheduled' in data) || data.isScheduled is bool)", 1)
+reel_start = r.index("function isValidReel(data)")
+reel_end = r.index("function isValidEvent", reel_start)
+reel_block = r[reel_start:reel_end]
+if "(!('scheduledAtMillis' in data) || data.scheduledAtMillis is int)" not in reel_block:
+    marker = "(!('isDraft' in data) || data.isDraft is bool) &&"
+    if marker not in reel_block: raise SystemExit("isValidReel draft validator anchor missing")
+    reel_block = reel_block.replace(
+        marker,
+        marker + "\\n             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&\\n             (!('isScheduled' in data) || data.isScheduled is bool)",
+        1
+    )
+    r = r[:reel_start] + reel_block + r[reel_end:]
 rules.write_text(r)
 print("Reel scheduling integration prepared: WorkManager dependency, persisted schedule, owner draft UI, worker and Firestore validation.")
