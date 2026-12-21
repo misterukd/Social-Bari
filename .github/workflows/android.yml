@@ -4,6 +4,9 @@ name: Build Social Bari Premium APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - premium-ui-redesign
 
 permissions:
   contents: read
