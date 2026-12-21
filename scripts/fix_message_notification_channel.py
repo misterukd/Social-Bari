@@ -6,7 +6,6 @@ service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagin
 s = service.read_text()
 
 # Android notification-channel settings are immutable after first creation.
-# Bump the ID so upgraded installs receive a fresh HIGH-importance channel.
 s = s.replace(
     'private const val CHANNEL_ID = "socialbari_alerts_v4"',
     'private const val CHANNEL_ID = "socialbari_alerts_v5"'
@@ -23,42 +22,42 @@ if old in s:
 elif "NotificationManager.IMPORTANCE_HIGH" not in s:
     raise SystemExit("Could not locate the message notification channel importance setting")
 
-# High priority also helps on pre-Android-O devices; channel importance controls O+.
-needle = """            .setContentText(body)
+# Message sound/vibration on the notification builder.
+if ".setSound(Settings.System.DEFAULT_NOTIFICATION_URI)" not in s:
+    needle = """            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
 """
-replacement = """            .setContentText(body)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+    replacement = """            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setSound(Settings.System.DEFAULT_NOTIFICATION_URI)
+            .setVibrate(longArrayOf(0, 250, 150, 250))
             .setAutoCancel(true)
 """
-if needle in s:
-    s = s.replace(needle, replacement, 1)
+    if needle in s:
+        s = s.replace(needle, replacement, 1)
 
+# Ensure channel vibration; retain any existing default notification sound.
+if "vibrationPattern = longArrayOf(0, 250, 150, 250)" not in s:
+    anchor = "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)"
+    if anchor in s:
+        s = s.replace(anchor, """            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 250, 150, 250)
+""" + anchor, 1)
 
-# Explicit message alert sound and vibration (channel + pre-O compatibility).
-if "setVibrate(longArrayOf(0, 250, 150, 250))" not in s:
-    s = s.replace(
-        "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)",
-        "            enableVibration(true)\\n            vibrationPattern = longArrayOf(0, 250, 150, 250)\\n            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)",
-        1
-    )
-    s = s.replace(
-        "            .setCategory(NotificationCompat.CATEGORY_MESSAGE)\\n            .setAutoCancel(true)",
-        "            .setCategory(NotificationCompat.CATEGORY_MESSAGE)\\n            .setSound(Settings.System.DEFAULT_NOTIFICATION_URI)\\n            .setVibrate(longArrayOf(0, 250, 150, 250))\\n            .setAutoCancel(true)",
-        1
-    )
-
-# Incoming calls use the device ringtone and a distinct vibration pattern.
+# Incoming call notification uses the device ringtone and distinct vibration.
 if "DEFAULT_RINGTONE_URI" not in s:
+    anchor = ".setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)"
+    replacement = anchor + """
+            .setSound(Settings.System.DEFAULT_RINGTONE_URI)
+            .setVibrate(longArrayOf(0, 500, 250, 500, 250, 700))"""
+    if anchor in s:
+        s = s.replace(anchor, replacement, 1)
+
+# Configure the call channel where its creation expression is present.
+call_channel_anchor = 'description = "Voice and video call alerts"; lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC'
+if call_channel_anchor in s and "USAGE_NOTIFICATION_RINGTONE" not in s:
     s = s.replace(
-        "            .setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)",
-        "            .setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)\\n            .setSound(Settings.System.DEFAULT_RINGTONE_URI)\\n            .setVibrate(longArrayOf(0, 500, 250, 500, 250, 700))",
-        1
-    )
-    s = s.replace(
-        "            ).apply { description = \\"Voice and video call alerts\\"; lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC })",
-        "            ).apply { description = \\"Voice and video call alerts\\"; lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC; setSound(Settings.System.DEFAULT_RINGTONE_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()); enableVibration(true); vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 700) })",
+        call_channel_anchor,
+        call_channel_anchor + '; setSound(Settings.System.DEFAULT_RINGTONE_URI, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()); enableVibration(true); vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 700)',
         1
     )
 
@@ -66,7 +65,6 @@ for expected in [
     'CHANNEL_ID = "socialbari_alerts_v5"',
     "NotificationManager.IMPORTANCE_HIGH",
     "setAllowBubbles(true)",
-    "NotificationCompat.PRIORITY_HIGH",
     "DEFAULT_NOTIFICATION_URI",
     "DEFAULT_RINGTONE_URI",
 ]:
@@ -74,4 +72,4 @@ for expected in [
         raise SystemExit("Notification channel fix verification failed: " + expected)
 
 service.write_text(s)
-print("Verified: fresh HIGH-importance message channel, sound, and Android bubble support.")
+print("Verified: high-importance message channel, notification sound, call ringtone, and bubble support.")
