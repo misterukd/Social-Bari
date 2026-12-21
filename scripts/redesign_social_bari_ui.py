@@ -8,12 +8,16 @@ root = Path(sys.argv[1])
 # while the existing content cards remain white. Keep typography unchanged.
 color_file = root / "core/designsystem/Color.kt"
 colors = color_file.read_text()
-old_background = "val LightBackground = Color(0xFFF4F7FD)"
 new_background = "val LightBackground = Color(0xFFEAF2FF)"
-if old_background in colors:
-    colors = colors.replace(old_background, new_background, 1)
-elif new_background not in colors:
-    raise SystemExit("Global light-blue page canvas anchor missing; refusing partial UI patch")
+if new_background not in colors:
+    colors, count = re.subn(
+        r"val LightBackground\s*=\s*Color\(0x[0-9A-Fa-f]+\)",
+        new_background,
+        colors,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("Global LightBackground color declaration missing; refusing partial UI patch")
 if "val LightSurface = Color(0xFFFFFFFF)" not in colors:
     raise SystemExit("White content surface token missing; refusing to alter page canvas")
 color_file.write_text(colors)
@@ -141,4 +145,4 @@ for rel in topbar_files:
     if count:
         p.write_text(s)
 
-print("Social Bari premium UI redesign applied: shared header, Home hero, Friends/Notifications hierarchy, and blue-gold secondary app bars.")
+print("Social Bari premium UI redesign applied: shared header, Friends/Notifications hierarchy, and blue-gold secondary app bars.")
