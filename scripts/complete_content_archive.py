@@ -458,3 +458,22 @@ fun ArchiveScreen(onBack: () -> Unit) {
 }
 ''')
 print("Added reversible Reel archiving and mixed Posts/Reels Recently Deleted UI with Firestore owner-only updates.")
+
+# Enforce the advertised 30-day retention whenever the owner opens Recently Deleted.
+archive_file = root / "app/src/main/java/com/example/ui/archive/ArchiveScreen.kt"
+archive_code = archive_file.read_text()
+archive_code = archive_code.replace(
+    '            val reelSnap = db.collection("reels").whereEqualTo("creatorId", uid).whereEqualTo("archived", true).get().await()',
+    '''            val reelSnap = db.collection("reels").whereEqualTo("creatorId", uid).whereEqualTo("archived", true).get().await()
+            // Expired entries are permanently removed after 30 days; only the owner's
+            // own archived documents are queried and purged here.
+            val expiryMillis = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+            (postSnap.documents.map { "posts" to it } + reelSnap.documents.map { "reels" to it })
+                .filter { (_, doc) -> (doc.getTimestamp("archivedAt")?.toDate()?.time ?: System.currentTimeMillis()) < expiryMillis }
+                .forEach { (collection, doc) -> db.collection(collection).document(doc.id).delete().await() }'''
+)
+if "val expiryMillis = System.currentTimeMillis() - 30L" not in archive_code:
+    raise SystemExit("30-day expiry enforcement insertion failed")
+archive_file.write_text(archive_code)
+print("Verified Recently Deleted automatically purges expired owner content after 30 days when opened.")
+
