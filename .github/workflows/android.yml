@@ -945,6 +945,8 @@ jobs:
           python3 scripts/fix_message_notification_channel.py source/socialbari_work
           # Add working Firestore-backed privacy controls and Android notification/activity shortcuts.
           python3 scripts/expand_settings_privacy.py source/socialbari_work
+          # Add live blocked-account management and enforceable friend-request privacy.
+          python3 scripts/complete_settings_privacy.py source/socialbari_work
           echo 'Verified configurable chat bubble and status notification integration.'
 
       - name: Integrate real Messenger presence and last-seen status
