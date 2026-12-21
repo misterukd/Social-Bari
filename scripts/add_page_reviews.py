@@ -149,7 +149,7 @@ if 'val pageReviews by communityViewModel.pageReviews' not in s:
 
 '''+anchor
  s=once(s,anchor,block,'Page review UI insertion'); p.write_text(s)
-p=root/'firestore.rules'; s=p.read_text()
+p=Path('firestore.rules') if Path('firestore.rules').exists() else root/'firestore.rules'; s=p.read_text()
 if 'match /page_reviews/{reviewId}' not in s:
  block='''    match /page_reviews/{reviewId} {
       allow get, list: if isSignedIn();
@@ -177,4 +177,5 @@ if 'match /page_reviews/{reviewId}' not in s:
 
 '''
  s=once(s,'    match /page_followers/{followId} {',block+'    match /page_followers/{followId} {','page_followers rules'); p.write_text(s)
+(root/'firestore.rules').write_text(s)
 print('Page Reviews, Ratings and Recommendations integration applied.')
