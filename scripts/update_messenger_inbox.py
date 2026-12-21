@@ -15,7 +15,7 @@ if "import androidx.compose.material.icons.rounded.MoreVert" not in s:
     import_anchor = next((line for line in s.splitlines(keepends=True) if line.startswith("import ")), None)
     if import_anchor is None:
         raise SystemExit("Messenger import section missing")
-    s = s.replace(import_anchor, import_anchor + "import androidx.compose.material.icons.rounded.MoreVert\\n", 1)
+    s = s.replace(import_anchor, import_anchor + "import androidx.compose.material.icons.rounded.MoreVert\n", 1)
 
 state = "    var showNewGroupDialog by remember { mutableStateOf(false) }"
 if "var showMessengerMenu by remember" not in s:
@@ -58,7 +58,7 @@ if "Icons.Rounded.MoreVert" not in s:
     if actions < 0:
         raise SystemExit("Messenger inbox TopAppBar actions block missing")
     insert_at = actions + len("actions = {")
-    s = s[:insert_at] + "\\n                    " + menu_action + s[insert_at:]
+    s = s[:insert_at] + "\n                    " + menu_action + s[insert_at:]
 
 
 # Keep the inbox avatar at a medium, balanced size.
