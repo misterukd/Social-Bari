@@ -758,8 +758,11 @@ jobs:
           composer = root / "ui/components/SocialBariComponents.kt"
           cs = composer.read_text()
           cs = cs.replace("Column(modifier = Modifier.padding(12.dp)) {", "Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {", 1)
-          cs = cs.replace("Spacer(modifier = Modifier.height(12.dp))", "Spacer(modifier = Modifier.height(8.dp))", 1)
-          cs = cs.replace("Spacer(modifier = Modifier.height(8.dp))", "Spacer(modifier = Modifier.height(6.dp))", 1)
+          cs = cs.replace(
+              "Spacer(modifier = Modifier.height(12.dp))\\n            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))\\n            Spacer(modifier = Modifier.height(8.dp))",
+              "Spacer(modifier = Modifier.height(8.dp))\\n            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))\\n            Spacer(modifier = Modifier.height(6.dp))",
+              1
+          )
           cs = cs.replace(".height(48.dp)", ".height(44.dp)", 1)
           composer.write_text(cs)
 
