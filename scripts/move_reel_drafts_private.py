@@ -37,8 +37,8 @@ if start>=0:
             check(draft.exists() && draft.getString("creatorId") == uid) { "Draft not found." }
             val payload = draft.data?.toMutableMap() ?: error("Draft data is unavailable.")
             payload.remove("isDraft")
-            payload.pop("isScheduled", None)
-            payload.pop("scheduledAtMillis", None)
+            payload.remove("isScheduled")
+            payload.remove("scheduledAtMillis")
             payload["createdAt"] = FieldValue.serverTimestamp()
             payload["updatedAt"] = FieldValue.serverTimestamp()
             val publishedRef = db.collection("reels").document()
