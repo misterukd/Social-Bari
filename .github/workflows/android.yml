@@ -661,6 +661,9 @@ jobs:
           grep -Fq 'val LightBackground = Color(0xFFF5F7FF)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
           echo "Final Royal Blue + White + Gold palette verified."
 
+      - name: Apply app-wide compact full-width content layout
+        run: python3 scripts/apply_full_width_content_layout.py source/socialbari_work
+
       - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
