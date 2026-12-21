@@ -1073,6 +1073,14 @@ jobs:
           grep -Fq 'Only the Page owner can change this list' source/socialbari_work/app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt
           echo 'Verified owner-managed Page moderator controls.'
 
+      - name: Add Page Featured Posts
+        run: |
+          python3 scripts/add_page_featured_posts.py source/socialbari_work
+          grep -Fq 'val featured: Boolean = false' source/socialbari_work/app/src/main/java/com/example/data/model/FeedAndStoriesModels.kt
+          grep -Fq 'setPagePostFeatured' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
+          grep -Fq '★ Featured by this Page' source/socialbari_work/app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt
+          echo 'Verified Page Featured Posts model, repository action and UI integration.'
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
