@@ -78,12 +78,15 @@ edit("app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt",scree
 def rules(s):
  old="'name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt'"
  new="'name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'moderatorIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt'"
- if old not in s: raise SystemExit("Page create field allowlist anchor missing")
- s=s.replace(old,new,1)
+ if old in s:
+  s=s.replace(old,new,1)
+ elif "'moderatorIds'" not in s:
+  raise SystemExit("Page create field allowlist anchor missing")
  owner_branch="((request.auth.uid in existing().adminIds || isAdmin()) &&"
  owner_new="(request.auth.uid == existing().ownerId && incoming().diff(existing()).affectedKeys().hasOnly(['moderatorIds', 'updatedAt'])) ||\n                         ((request.auth.uid in existing().adminIds || isAdmin()) &&"
- if owner_branch not in s: raise SystemExit("Page owner-only moderator rule anchor missing")
- s=s.replace(owner_branch,owner_new,1)
+ if owner_new not in s:
+  if owner_branch not in s: raise SystemExit("Page owner-only moderator rule anchor missing")
+  s=s.replace(owner_branch,owner_new,1)
  return s
 edit("firestore.rules",rules)
 print("Page moderator management integrated")
