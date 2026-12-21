@@ -1,6 +1,7 @@
 
 name: Build Social Bari Premium APK
 # Rebuild with Messenger delivery receipts and typing indicator.
+# Retry after correcting Kotlin import placement in Messenger typing animation.
 
 on:
   workflow_dispatch:
