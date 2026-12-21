@@ -37,7 +37,7 @@ if needle in s:
 
 
 # Explicit message alert sound and vibration (channel + pre-O compatibility).
-if "DEFAULT_NOTIFICATION_URI" not in s:
+if "setVibrate(longArrayOf(0, 250, 150, 250))" not in s:
     s = s.replace(
         "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)",
         "            enableVibration(true)\\n            vibrationPattern = longArrayOf(0, 250, 150, 250)\\n            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setAllowBubbles(true)",
