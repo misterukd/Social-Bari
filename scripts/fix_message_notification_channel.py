@@ -164,3 +164,79 @@ if 'Log.i(TAG, "Notification state enabled=' not in s:
         service.write_text(s)
 
 print("Verified: fresh message/call channels, audible ringback, message sound, auto-expanding bubbles, and push diagnostics.")
+
+
+# Persist notification diagnostics on-device so users can inspect FCM receipt and notification rendering without ADB.
+service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+s = service.read_text()
+if "private fun recordNotificationDiagnostic" not in s:
+    anchor = "    private fun showIncomingCallNotification(data: Map<String, String>) {"
+    helper = """    private fun recordNotificationDiagnostic(key: String, value: String) {
+        getSharedPreferences("socialbari_notification_diagnostics", Context.MODE_PRIVATE)
+            .edit().putString(key, value.take(500))
+            .putLong(key + "_at", System.currentTimeMillis()).apply()
+    }
+
+"""
+    if anchor not in s: raise SystemExit("Diagnostic helper anchor missing")
+    s = s.replace(anchor, helper + anchor, 1)
+s = s.replace(
+    '        super.onMessageReceived(message)\n        if (message.data["type"] == "INCOMING_CALL") {',
+    '        super.onMessageReceived(message)\n        recordNotificationDiagnostic("fcm_received", "YES: type=" + message.data["type"] + "; keys=" + message.data.keys)\n        if (message.data["type"] == "INCOMING_CALL") {',
+    1
+)
+s = s.replace(
+    '            showLocalNotification(title = title, body = body, data = message.data)\n        } catch (e: Exception) {\n            Log.e(TAG, "Failed to display incoming message notification", e)',
+    '            showLocalNotification(title = title, body = body, data = message.data)\n            recordNotificationDiagnostic("notification_display", "SUCCESS: submitted to Android")\n        } catch (e: Exception) {\n            recordNotificationDiagnostic("notification_display", "FAILED: " + e.javaClass.simpleName + ": " + e.message)\n            Log.e(TAG, "Failed to display incoming message notification", e)',
+    1
+)
+s = s.replace(
+    '        Log.i(TAG, "Notification state enabled=${manager.areNotificationsEnabled()}")',
+    '        Log.i(TAG, "Notification state enabled=${manager.areNotificationsEnabled()}")\n        recordNotificationDiagnostic("notifications_enabled", manager.areNotificationsEnabled().toString())',
+    1
+)
+s = s.replace(
+    '        manager.notify(System.currentTimeMillis().toInt(), builder.build())',
+    '        recordNotificationDiagnostic("bubble_preference", bubbleEnabled.toString())\n        recordNotificationDiagnostic("bubble_eligible", (Build.VERSION.SDK_INT >= 30 && bubbleEnabled && conversationId.isNotBlank() && senderId.isNotBlank()).toString())\n        manager.notify(System.currentTimeMillis().toInt(), builder.build())',
+    1
+)
+service.write_text(s)
+
+settings = root / "app/src/main/java/com/example/ui/settings/SettingsScreen.kt"
+t = settings.read_text()
+if "Notification diagnostic report" not in t:
+    if "import androidx.compose.material3.Button\n" not in t:
+        t = t.replace("import androidx.compose.material3.Card\n", "import androidx.compose.material3.Card\nimport androidx.compose.material3.Button\n", 1)
+    anchor = "    val appContext = LocalContext.current.applicationContext\n    val settingsScope = rememberCoroutineScope()"
+    repl = """    val appContext = LocalContext.current.applicationContext
+    var diagnosticRefresh by remember { mutableStateOf(0) }
+    val diagnosticPrefs = remember(appContext, diagnosticRefresh) {
+        appContext.getSharedPreferences("socialbari_notification_diagnostics", android.content.Context.MODE_PRIVATE)
+    }
+    val settingsScope = rememberCoroutineScope()"""
+    if anchor not in t: raise SystemExit("Settings context anchor missing")
+    t = t.replace(anchor, repl, 1)
+    card = """            Card(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Notification diagnostic report", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("FCM message received: " + (diagnosticPrefs.getString("fcm_received", "NOT TESTED") ?: "NOT TESTED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Notification permission: " + (diagnosticPrefs.getString("notifications_enabled", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Notification display: " + (diagnosticPrefs.getString("notification_display", "NOT TESTED") ?: "NOT TESTED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Chat bubble preference: " + (diagnosticPrefs.getString("bubble_preference", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
+                    Text("Bubble eligible: " + (diagnosticPrefs.getString("bubble_eligible", "NOT CHECKED") ?: "NOT CHECKED"), style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = { diagnosticRefresh++ }) { Text("Refresh report") }
+                    Text("Send a test message to this account, then refresh this report.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+"""
+    marker2 = "            Card(\n                modifier = Modifier\n                    .fillMaxWidth()\n                    .widthIn(max = 600.dp),"
+    if marker2 not in t: raise SystemExit("Settings appearance card anchor missing")
+    t = t.replace(marker2, card + marker2, 1)
+settings.write_text(t)
+print("Added persistent on-device FCM and notification diagnostic report.")
