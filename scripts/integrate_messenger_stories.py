@@ -99,23 +99,31 @@ s = once("            Row(\n                modifier = Modifier.fillMaxWidth().p
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).horizontalScroll(rememberScrollState()),""", s, "functional story strip")
 
-# Remove the old inert Add story avatar from the Active People row.
-old_add = """                Column(Modifier.padding(start = 16.dp).width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(82.dp)) {
-                        UserAvatar(fullName = currentProfile.fullName, photoUrl = currentProfile.photoUrl, size = 82.dp)
-                        Box(
-                            Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape)
-                                .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF0866FF)),
-                            contentAlignment = Alignment.Center
-                        ) { Text("+", color = Color.White, fontSize = 25.sp) }
-                    }
-                    Text("Add story", color = Color(0xFF65676B), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-                }
-"""
-if old_add in s:
-    s = s.replace(old_add, "", 1)
-elif 'Text("Add story"' in s:
-    raise SystemExit("Old inert Add story control remains in an unexpected layout")
+# Remove the legacy inert Add story Column, allowing harmless formatting differences.
+needle = 'Text("Add story"'
+if needle in s:
+    text_pos = s.index(needle)
+    column_pos = s.rfind("Column(", 0, text_pos)
+    if column_pos < 0:
+        raise SystemExit("Cannot locate legacy Add story container")
+    open_brace = s.find("{", column_pos, text_pos)
+    if open_brace < 0:
+        raise SystemExit("Cannot locate legacy Add story container body")
+    depth = 0
+    close_brace = -1
+    for i in range(open_brace, len(s)):
+        if s[i] == "{":
+            depth += 1
+        elif s[i] == "}":
+            depth -= 1
+            if depth == 0:
+                close_brace = i + 1
+                break
+    if close_brace < 0:
+        raise SystemExit("Cannot safely remove legacy Add story container: unbalanced braces")
+    s = s[:column_pos] + s[close_brace:]
+if needle in s:
+    raise SystemExit("Old inert Add story control remains after removal")
 screen.write_text(s)
 
 # Pass the same application-scoped StoriesAndAlertsViewModel already used by Home.
