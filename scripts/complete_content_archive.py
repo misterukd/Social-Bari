@@ -75,8 +75,15 @@ edit("app/src/main/java/com/example/data/repository/FeedRepository.kt", feed)
 
 def rules(s):
     needle = "             data.visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&"
+    additions = ""
     if "(!('archived' in data)" not in s:
-        s = s.replace(needle, needle + "\n             (!('archived' in data) || data.archived is bool) &&\n             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&\n             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME']) &&")
+        additions += "\n             (!('archived' in data) || data.archived is bool) &&"
+    if "(!('archivedAt' in data)" not in s:
+        additions += "\n             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&"
+    if "(!('archivedOriginalVisibility' in data)" not in s:
+        additions += "\n             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME']) &&"
+    if additions:
+        s = s.replace(needle, needle + additions)
     start = s.index("    match /posts/{postId} {")
     end = s.index("    match /comments/{commentId} {", start)
     block = s[start:end]
