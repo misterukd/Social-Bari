@@ -713,10 +713,10 @@ jobs:
               )
           feed = feed.replace(
               "modifier = modifier.fillMaxSize(),\\n        snackbarHost",
-              "modifier = modifier.fillMaxSize(),\\n        contentWindowInsets = WindowInsets(0),\\n        snackbarHost",
+              "modifier = modifier.fillMaxSize(),\\n        contentWindowInsets = WindowInsets(0, 0, 0, 0),\\n        snackbarHost",
               1
           )
-          if "contentWindowInsets = WindowInsets(0)" not in feed:
+          if "contentWindowInsets = WindowInsets(0, 0, 0, 0)" not in feed:
               raise SystemExit("Home duplicate inset correction failed")
           home.write_text(feed)
 
@@ -741,7 +741,7 @@ jobs:
           PY
           grep -Fq 'modifier = Modifier.height(72.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'modifier = Modifier.size(28.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          grep -Fq 'contentWindowInsets = WindowInsets(0)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
+          grep -Fq 'contentWindowInsets = WindowInsets(0, 0, 0, 0)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
       - name: Keep Messenger composer above the keyboard
