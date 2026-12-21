@@ -380,8 +380,8 @@ service cloud.firestore {
              (!('rules' in data) || (data.rules is string && data.rules.size() <= 3000)) &&
              (!('membershipApprovalRequired' in data) || data.membershipApprovalRequired is bool) &&
              isValidId(data.creatorId) &&
-             isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
-             isBoundedStringList(data.moderatorIds, 20, 128) &&
+             data.adminIds is list && data.adminIds.size() >= 1 && data.adminIds.size() <= 20 &&
+             data.moderatorIds is list && data.moderatorIds.size() <= 20 &&
              data.membersCount is int && data.membersCount >= 0 &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
@@ -389,7 +389,7 @@ service cloud.firestore {
     function isValidGroupMember(data) {
       return isValidId(data.groupId) &&
              data.groupPrivacy in ['PUBLIC', 'PRIVATE'] &&
-             isBoundedStringList(data.groupAdminIds, 20, 128) &&
+             data.groupAdminIds is list && data.groupAdminIds.size() <= 20 &&
              isValidId(data.userId) &&
              data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
              (!('userPhotoUrl' in data) || isValidUrl(data.userPhotoUrl)) &&
@@ -405,7 +405,7 @@ service cloud.firestore {
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
              (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
              isValidId(data.ownerId) &&
-             isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
+             data.adminIds is list && data.adminIds.size() >= 1 && data.adminIds.size() <= 20 &&
              (!('moderatorIds' in data) || (data.moderatorIds is list && data.moderatorIds.size() <= 50)) &&
              data.audience == 'PUBLIC' &&
              data.followersCount is int && data.followersCount >= 0 &&
