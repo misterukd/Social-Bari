@@ -684,6 +684,10 @@ jobs:
               nav_start = source.index("bottomBar = {")
               nav_end = source.index("\\n                }\\n            ) { innerPadding ->", nav_start)
               nav = source[nav_start:nav_end]
+          nav = nav.replace(
+              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },",
+              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(28.dp)) },"
+          )
           if "modifier = Modifier.height(72.dp)" not in nav:
               raise SystemExit("Compact bottom navigation height patch failed")
           if "label = { Text(label) }" in nav:
@@ -735,7 +739,9 @@ jobs:
               raise SystemExit("Bottom navigation icon size verification failed")
           print("Verified: icon-only bottom navigation uses 28dp icons in a 72dp bar; Home top inset and card spacing are compact.")
           PY
-          grep -Fq 'modifier = Modifier.height(64.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'modifier = Modifier.height(72.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'modifier = Modifier.size(28.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'contentWindowInsets = WindowInsets(0)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
           grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
       - name: Keep Messenger composer above the keyboard
