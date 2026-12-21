@@ -132,7 +132,9 @@ repo = root / "app/src/main/java/com/example/data/repository/MessengerRepository
 if repo.exists():
     r = repo.read_text()
     if "import android.util.Log" not in r:
-        r = r.replace("package com.example.data.repository\n", "package com.example.data.repository\n\nimport android.util.Log\n", 1)
+        r = re.sub(r"(?m)^(package [^\n]+)\n", r"\1\nimport android.util.Log\n", r, count=1)
+        if "import android.util.Log" not in r:
+            raise SystemExit("Could not add android.util.Log import to MessengerRepository.kt")
     r = r.replace(
         "                stream?.use { it.readBytes() }",
         """                val responseBody = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
