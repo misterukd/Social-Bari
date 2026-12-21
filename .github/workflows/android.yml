@@ -675,10 +675,14 @@ jobs:
           nav = source[nav_start:nav_end]
           nav = re.sub(r"(NavigationBar\(\s*)", r"\1                            modifier = Modifier.height(76.dp),\n", nav, count=1)
           nav = re.sub(r"^\s*label = \{ Text\(label\) \},?\s*$", "", nav, flags=re.M)
-          nav = nav.replace(
-              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },",
-              "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)) },"
+          # Match the icon call regardless of whitespace or an existing size modifier.
+          nav, icon_matches = re.subn(
+              r"Icon\\(if \\(selected\\) tab\\.selectedIcon else tab\\.unselectedIcon,\\s*contentDescription = label(?:,\\s*modifier = Modifier\\.size\\(\\d+\\.dp\\))?\\)",
+              "Icon(tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp))",
+              nav
           )
+          if icon_matches < 1:
+              raise SystemExit("Could not locate bottom-navigation icon call for 24dp sizing")
           if "import androidx.compose.foundation.layout.size" not in source:
               source = source.replace(
                   "import androidx.compose.foundation.layout.padding\n",
