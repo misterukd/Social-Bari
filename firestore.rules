@@ -367,6 +367,8 @@ service cloud.firestore {
              data.privacy in ['PUBLIC', 'PRIVATE'] &&
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
              (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
+             (!('rules' in data) || (data.rules is string && data.rules.size() <= 3000)) &&
+             (!('membershipApprovalRequired' in data) || data.membershipApprovalRequired is bool) &&
              isValidId(data.creatorId) &&
              isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
              isBoundedStringList(data.moderatorIds, 20, 128) &&
@@ -1111,7 +1113,7 @@ service cloud.firestore {
                        incoming().creatorId == request.auth.uid &&
                        request.auth.uid in incoming().adminIds &&
                        incoming().keys().hasAll(['name', 'privacy', 'creatorId', 'adminIds', 'moderatorIds', 'membersCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'creatorId', 'adminIds', 'moderatorIds', 'membersCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'creatorId', 'adminIds', 'moderatorIds', 'rules', 'membershipApprovalRequired', 'membersCount', 'createdAt', 'updatedAt']) &&
                        incoming().membersCount == 1 &&
                        isValidGroup(incoming());
 
@@ -1119,7 +1121,7 @@ service cloud.firestore {
                        incoming().creatorId == existing().creatorId &&
                        incoming().createdAt == existing().createdAt && (
                          ((request.auth.uid in existing().adminIds || isAdmin()) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'adminIds', 'moderatorIds', 'membersCount', 'updatedAt'])) ||
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'adminIds', 'moderatorIds', 'rules', 'membershipApprovalRequired', 'membersCount', 'updatedAt'])) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['membersCount', 'updatedAt']) &&
                           incoming().membersCount >= existing().membersCount - 1 && incoming().membersCount <= existing().membersCount + 1)
                        );
