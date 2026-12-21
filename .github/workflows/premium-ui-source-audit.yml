@@ -23,7 +23,7 @@ jobs:
           mkdir -p source
           unzip -q Social-Bari-Premium-Completee.zip -d source
           test -d source/socialbari_work/app/src/main/java
-          find source/socialbari_work/app/src/main/java -type f \\( -name '*.kt' -o -name '*.java' \\) | sort > source-files.txt
+          find source/socialbari_work/app/src/main/java -type f -name '*.kt' -o -name '*.java' | sort > source-files.txt
           {
             echo "# Social-Bari Android source audit"
             echo
