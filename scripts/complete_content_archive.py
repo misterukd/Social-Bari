@@ -59,7 +59,6 @@ def rules(s):
     if "existing().archived != true" not in block or "resource.data.archived != true" not in block:
         raise SystemExit("Public post read rules do not exclude archived posts")
     s = s[:start] + block + s[end:]
-    s = s[:start] + block + s[end:]
     old = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'\n                          ]))"
     new = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt', 'archived', 'archivedAt'\n                          ]))"
     if old in s: s = s.replace(old, new)
