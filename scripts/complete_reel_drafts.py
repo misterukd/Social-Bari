@@ -98,8 +98,16 @@ s=s.replace('''        confirmButton = {
         },''',1)
 p.write_text(s)
 p=Path('firestore.rules') if Path('firestore.rules').exists() else root/'firestore.rules'; r=p.read_text()
-r=r.replace("existing().visibility == 'PUBLIC' ||", "((!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||", 1)
-r=r.replace("resource.data.visibility == 'PUBLIC' ||", "((!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||", 1)
+reel_start=r.index("match /reels/{reelId}")
+reel_end=r.index("match /events/{eventId}", reel_start)
+reel_block=r[reel_start:reel_end]
+reel_block=reel_block.replace(
+    "((!('archived' in existing()) || existing().archived != true) && existing().visibility == 'PUBLIC') ||",
+    "((!('archived' in existing()) || existing().archived != true) && (!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||", 1)
+reel_block=reel_block.replace(
+    "((!('archived' in resource.data) || resource.data.archived != true) && resource.data.visibility == 'PUBLIC') ||",
+    "((!('archived' in resource.data) || resource.data.archived != true) && (!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||", 1)
+r=r[:reel_start]+reel_block+r[reel_end:]
 a='''             data.visibility in ['PUBLIC', 'FRIENDS'] &&
              data.likesCount is int'''
 if "(!('isDraft' in data) || data.isDraft is bool)" not in r:
