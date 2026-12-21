@@ -41,9 +41,35 @@ def main(s):
 edit("app/src/main/java/com/example/MainActivity.kt", main)
 
 def feed(s):
-    s = s.replace('snap.documents.mapNotNull {\n                        it.toObject(SocialPost::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)\n                    }', 'snap.documents.filter { it.getBoolean("archived") != true }.mapNotNull {\n                        it.toObject(SocialPost::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)\n                    }')
-    s = s.replace('val items = snap.documents.mapNotNull {', 'val items = snap.documents.filter { it.getBoolean("archived") != true }.mapNotNull {')
-    s = s.replace('db.collection("posts").document(postId).delete().await()', 'db.collection("posts").document(postId).update(mapOf("archived" to true, "archivedAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())).await()')
+    start = s.index("    suspend fun deletePost(postId: String): Result<Unit> {")
+    end = s.index("\n    suspend fun togglePostReaction(", start)
+    replacement = '''    suspend fun deletePost(postId: String): Result<Unit> {
+        val path = "posts/$postId"
+        return try {
+            requireUserId()
+            val ref = db.collection("posts").document(postId)
+            db.runTransaction { tx ->
+                val snap = tx.get(ref)
+                check(snap.exists()) { "Post not found." }
+                val originalVisibility = snap.getString("visibility") ?: "PUBLIC"
+                tx.update(ref, mapOf(
+                    "archived" to true,
+                    "archivedAt" to FieldValue.serverTimestamp(),
+                    "archivedOriginalVisibility" to originalVisibility,
+                    "visibility" to "ONLY_ME",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+'''
+    s = s[:start] + replacement + s[end:]
     return s
 edit("app/src/main/java/com/example/data/repository/FeedRepository.kt", feed)
 
