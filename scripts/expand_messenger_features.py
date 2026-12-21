@@ -229,17 +229,6 @@ new = "'mediaUrl', 'mediaType', 'fileName', 'replyToMessageId'"
 if new not in s:
     if old not in s: raise SystemExit("Firestore message allowed keys anchor missing")
     s = s.replace(old, new, 1)
-old = "(!('mediaUrl' in resource.data) ||\n                         request.resource.data.mediaUrl == resource.data.mediaUrl) &&"
-new = old + "\n                       (!('fileName' in resource.data) ||\n                         request.resource.data.fileName == resource.data.fileName) &&"
-if new not in s:
-    if old in s:
-        s = s.replace(old, new, 1)
-    else:
-        media_line = "request.resource.data.mediaUrl == resource.data.mediaUrl) &&"
-        file_line = "                       (!('fileName' in resource.data) ||\n                         request.resource.data.fileName == resource.data.fileName) &&"
-        if media_line not in s:
-            raise SystemExit("Firestore immutable media insertion anchor missing")
-        s = s.replace(media_line, media_line + "\n" + file_line, 1)
 rules.write_text(s)
 
 assert "fun sendFileMessage(" in vm.read_text()
