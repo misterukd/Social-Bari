@@ -757,7 +757,7 @@ service cloud.firestore {
                             'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'
                           ])) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'updatedAt']) &&
-                          incoming().likesCount == existing().likesCount &&
+                          incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
                           incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
                           incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1) ||
                          (('pageId' in existing()) && incoming().pageId == existing().pageId &&
