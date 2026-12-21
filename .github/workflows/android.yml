@@ -791,18 +791,12 @@ jobs:
               raise SystemExit("Bottom navigation top spacing verification failed")
           print("Verified: 32dp icon-only navigation with 8dp top breathing room; compact Home composer, Stories and feed spacing.")
 
-          # Match the approved reference: larger outlined icons on a charcoal navigation bar.
+          # Match the approved reference icon size and outline glyphs while preserving the app's existing colors.
           nav_start = source.index("bottomBar = {")
           nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
           nav = source[nav_start:nav_end]
           nav = nav.replace("modifier = Modifier.height(76.dp)", "modifier = Modifier.height(82.dp)")
-          nav = nav.replace("containerColor = MaterialTheme.colorScheme.surface", "containerColor = androidx.compose.ui.graphics.Color(0xFF202124)")
           nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(32.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(42.dp)")
-          nav = nav.replace("selectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1)", "selectedIconColor = androidx.compose.ui.graphics.Color(0xFFFFFFFF)")
-          nav = nav.replace("selectedTextColor = androidx.compose.ui.graphics.Color(0xFF1746D1)", "selectedTextColor = androidx.compose.ui.graphics.Color(0xFFFFFFFF)")
-          nav = nav.replace("indicatorColor = androidx.compose.ui.graphics.Color(0xFFDCE7FF)", "indicatorColor = androidx.compose.ui.graphics.Color(0xFF202124)")
-          nav = nav.replace("unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1)", "unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9AA0A6)")
-          nav = nav.replace("unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF1746D1)", "unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF9AA0A6)")
           nav = nav.replace("Modifier.padding(top = 8.dp).testTag", "Modifier.testTag")
           if "Modifier.size(42.dp)" not in nav or "Color(0xFF202124)" not in nav or "Color(0xFFFFFFFF)" not in nav:
               raise SystemExit("Reference-style bottom navigation patch failed")
