@@ -34,7 +34,7 @@ def main(s):
     if "import com.example.ui.archive.ArchiveScreen" not in s:
         s = s.replace("import com.example.ui.ai.SocialBariAiScreen", "import com.example.ui.archive.ArchiveScreen\nimport com.example.ui.ai.SocialBariAiScreen")
     if "composable(SocialBariRoutes.ARCHIVE)" not in s:
-        anchor = '                    composable("admin_revenue") {'
+        anchor = "                    composable(SocialBariRoutes.MARKETPLACE) {"
         if anchor not in s: raise SystemExit("Archive navigation anchor missing")
         s = s.replace(anchor, '                    composable(SocialBariRoutes.ARCHIVE) {\n                        ArchiveScreen(onBack = { navController.popBackStack() })\n                    }\n' + anchor)
     return s
