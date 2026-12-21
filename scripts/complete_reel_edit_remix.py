@@ -7,7 +7,7 @@ if 'fun remixReel(' not in s:
     anchor='    fun trackReelView(reelId: String) {'
     method='''    fun remixReel(source: ReelItem, creator: UserProfile) {
         viewModelScope.launch {
-            if (source.visibility != "PUBLIC" || source.isDraft || source.archived) {
+            if (source.visibility != "PUBLIC" || source.isDraft) {
                 _actionMessage.value = "Only public active Reels can be remixed"
                 return@launch
             }
