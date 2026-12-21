@@ -77,6 +77,8 @@ worker = base / "ui/community/ReelPublishWorker.kt"
 worker.write_text('''package com.example.ui.community
 
 import android.content.Context
+import androidx.work.Constraints
+import androidx.work.NetworkType
 import androidx.work.CoroutineWorker
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -132,6 +134,7 @@ object ReelPublishScheduler {
     fun enqueue(context: Context, draftId: String, creatorId: String, scheduledAtMillis: Long) {
         val delay = (scheduledAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<ReelPublishWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInputData(workDataOf(
                 ReelPublishWorker.KEY_DRAFT_ID to draftId,
                 ReelPublishWorker.KEY_CREATOR_ID to creatorId
@@ -161,7 +164,15 @@ if "val scheduleContext = LocalContext.current" not in s:
 
 old = '''                            Button(onClick = { communityViewModel.publishReelDraft(draft.id) }) { Text("Publish") }
                             TextButton(onClick = { communityViewModel.deleteReelDraft(draft.id) }) { Text("Delete") }'''
-new = '''                            Button(onClick = { communityViewModel.publishReelDraft(draft.id) }) { Text("Publish now") }
+new = '''                            if (draft.isScheduled && draft.scheduledAtMillis != null) {
+                                Text(
+                                    "Scheduled: " + java.text.SimpleDateFormat(
+                                        "MMM d, yyyy h:mm a", java.util.Locale.getDefault()
+                                    ).format(java.util.Date(draft.scheduledAtMillis)),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Button(onClick = { communityViewModel.publishReelDraft(draft.id) }) { Text("Publish now") }
                             TextButton(onClick = {
                                 val now = java.util.Calendar.getInstance()
                                 DatePickerDialog(
