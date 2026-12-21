@@ -239,6 +239,7 @@ service cloud.firestore {
       return isValidId(data.userId) && isValidId(data.itemId) &&
              data.itemType in ['POST', 'REEL', 'LISTING'] &&
              (!('titlePreview' in data) || (data.titlePreview is string && data.titlePreview.size() <= 160)) &&
+             (!('collectionName' in data) || (data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 32)) &&
              isValidTimestamp(data.createdAt);
     }
 
@@ -790,10 +791,15 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        saveId == incoming().userId + '_' + incoming().itemId &&
                        incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'createdAt']) &&
-                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'collectionName', 'createdAt']) &&
                        isValidSavedItem(incoming());
 
-      allow update: if false;
+      allow update: if isSignedIn() && isValidId(saveId) &&
+                       existing().userId == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionName']) &&
+                       request.resource.data.collectionName is string &&
+                       request.resource.data.collectionName.size() >= 1 &&
+                       request.resource.data.collectionName.size() <= 32;
       allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
     }
 
