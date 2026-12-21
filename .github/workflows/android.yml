@@ -794,7 +794,7 @@ jobs:
           grep -Fq 'modifier = Modifier.height(76.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'modifier = Modifier.size(32.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'contentWindowInsets = WindowInsets(0, 0, 0, 0)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
-          grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
+          grep -Fq 'contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
 
       - name: Keep Messenger composer above the keyboard
         run: |
