@@ -1,14 +1,6 @@
-// Social-Bari Firestore Rules — Part 2 of 5
-// Join all five parts in order; publish only the complete combined rules.
-             (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
-             (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
-             (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
-             data.typingUserIds is list && data.typingUserIds.size() <= 50 &&
-             data.typingUserIds.hasOnly(data.participantIds) &&
-             data.unreadUserIds is list && data.unreadUserIds.size() <= 50 &&
-             data.unreadUserIds.hasOnly(data.participantIds) &&
-             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
-    }
+SOCIAL-BARI FIRESTORE RULES — PART 2 OF 5
+Source: firestore.rules on premium-ui-redesign branch.
+IMPORTANT: These are consecutive pieces of ONE rules file. Paste/concatenate Part 1, 2, 3, 4, then 5 in order. Do not paste the headers; remove the first 3 header lines from each part before combining.
 
     // Firestore arrays are ordered; participant membership must be compared as a set.
     // This permits legacy messages whose participantIds contain the same members
@@ -65,12 +57,10 @@
              data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
              (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
              (!('mediaUrl' in data) || isValidUrl(data.mediaUrl)) &&
-             data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE'] &&
+             data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE', 'FILE'] &&
+             (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160)) &&
              (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
              (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
-
-// Social-Bari Firestore Rules — Part 2 of 4
-// Copy all four parts in order into Firebase Rules.
              data.deliveredToIds is list && data.deliveredToIds.size() <= 50 &&
              data.deliveredToIds.hasOnly(data.participantIds) &&
              data.readByIds is list && data.readByIds.size() <= 50 &&
@@ -85,9 +75,11 @@
              data.privacy in ['PUBLIC', 'PRIVATE'] &&
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
              (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
+             (!('rules' in data) || (data.rules is string && data.rules.size() <= 3000)) &&
+             (!('membershipApprovalRequired' in data) || data.membershipApprovalRequired is bool) &&
              isValidId(data.creatorId) &&
-             isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
-             isBoundedStringList(data.moderatorIds, 20, 128) &&
+             data.adminIds is list && data.adminIds.size() >= 1 && data.adminIds.size() <= 20 &&
+             data.moderatorIds is list && data.moderatorIds.size() <= 20 &&
              data.membersCount is int && data.membersCount >= 0 &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
@@ -95,7 +87,7 @@
     function isValidGroupMember(data) {
       return isValidId(data.groupId) &&
              data.groupPrivacy in ['PUBLIC', 'PRIVATE'] &&
-             isBoundedStringList(data.groupAdminIds, 20, 128) &&
+             data.groupAdminIds is list && data.groupAdminIds.size() <= 20 &&
              isValidId(data.userId) &&
              data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60 &&
              (!('userPhotoUrl' in data) || isValidUrl(data.userPhotoUrl)) &&
@@ -111,12 +103,21 @@
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
              (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
              isValidId(data.ownerId) &&
-             isBoundedStringList(data.adminIds, 20, 128) && data.adminIds.size() >= 1 &&
+             data.adminIds is list && data.adminIds.size() >= 1 && data.adminIds.size() <= 20 &&
+             (!('moderatorIds' in data) || (data.moderatorIds is list && data.moderatorIds.size() <= 50)) &&
              data.audience == 'PUBLIC' &&
              data.followersCount is int && data.followersCount >= 0 &&
              data.likesCount is int && data.likesCount >= 0 &&
              data.postsCount is int && data.postsCount >= 0 &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isPageOwnerOrAdmin(pageId) {
+      let page = get(/databases/$(database)/documents/pages/$(pageId)).data;
+      return page.ownerId == request.auth.uid ||
+             (('adminIds' in page) && request.auth.uid in page.adminIds) ||
+             (('moderatorIds' in page) && request.auth.uid in page.moderatorIds) ||
+             isAdmin();
     }
 
     function isValidPageFollower(data) {
@@ -128,14 +129,21 @@
       return isValidId(data.creatorId) &&
              data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
              (!('creatorPhotoUrl' in data) || isValidUrl(data.creatorPhotoUrl)) &&
+             (!('sourceReelId' in data) || isValidId(data.sourceReelId)) &&
              isValidUrl(data.videoUrl) && data.videoUrl.size() >= 5 &&
              (!('caption' in data) || (data.caption is string && data.caption.size() <= 500)) &&
              isBoundedStringList(data.hashtags, 10, 40) &&
              data.visibility in ['PUBLIC', 'FRIENDS'] &&
+             (!('isDraft' in data) || data.isDraft is bool) &&
+             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&
+             (!('isScheduled' in data) || data.isScheduled is bool) &&
              data.likesCount is int && data.likesCount >= 0 &&
              data.commentsCount is int && data.commentsCount >= 0 &&
              data.sharesCount is int && data.sharesCount >= 0 &&
              data.viewsCount is int && data.viewsCount >= 0 &&
+             (!('archived' in data) || data.archived is bool) &&
+             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&
+             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS']) &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
 
@@ -172,7 +180,7 @@
              data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
              data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 100 &&
              isBoundedStringList(data.photoUrls, 6, 500) &&
-             data.status in ['ACTIVE', 'SOLD', 'REMOVED'] &&
+             data.status in ['ACTIVE', 'PAUSED', 'SOLD', 'REMOVED'] &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
 
@@ -212,7 +220,7 @@
                        incoming().keys().hasOnly([
                          'userId', 'fullName', 'username', 'bio', 'city',
                          'photoUrl', 'coverUrl', 'profileVisibility',
-                         'friendRequestPrivacy', 'onlineVisible', 'accountStatus',
+                         'friendRequestPrivacy', 'onlineVisible', 'isOnline', 'lastSeenAt', 'accountStatus',
                          'friendsCount', 'followersCount', 'followingCount',
                          'onboardingComplete', 'createdAt', 'updatedAt'
                        ]) &&
@@ -231,7 +239,7 @@
                           incoming().diff(existing()).affectedKeys().hasOnly([
                             'fullName', 'username', 'bio', 'city', 'photoUrl', 'coverUrl',
                             'profileVisibility', 'friendRequestPrivacy', 'onlineVisible',
-                            'onboardingComplete', 'updatedAt'
+                            'isOnline', 'lastSeenAt', 'onboardingComplete', 'updatedAt'
                           ]) &&
                           (incoming().username == existing().username || (
                             existsAfter(/databases/$(database)/documents/usernames/$(incoming().username)) &&
@@ -286,3 +294,29 @@
       allow list: if isOwner();
       // Only the fixed Owner UID may grant or revoke staff roles.
       allow create, update: if isOwner() && isValidId(userId) &&
+        incoming().userId == userId &&
+        incoming().role in ['ADMIN', 'MODERATOR'] &&
+        incoming().active is bool &&
+        incoming().keys().hasOnly(['userId', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().createdBy == request.auth.uid;
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+    // Owner-only, append-only audit trail for the Spark Admin Panel.
+    match /admin_audit_logs/{logId} {
+      allow get, list: if isOwner();
+      allow create: if isOwner() && isValidId(logId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().action is string && incoming().action.size() <= 80 &&
+        incoming().targetUid is string && incoming().targetUid.size() <= 128 &&
+        (!('details' in incoming()) || (incoming().details is string && incoming().details.size() <= 300)) &&
+        incoming().createdAt == request.time &&
+        incoming().keys().hasOnly(['actorUid', 'action', 'targetUid', 'details', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // --- 2. PHASE 3: FRIENDS, FOLLOWS, BLOCKS ---
+    match /friend_requests/{requestId} {
+      // The app checks deterministic IDs before creating a request. Allow only
+      // the signed-in user's own absent-ID existence checks.
+      allow get: if isSignedIn() && isValidId(requestId) && (
