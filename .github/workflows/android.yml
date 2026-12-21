@@ -796,10 +796,10 @@ jobs:
           nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
           nav = source[nav_start:nav_end]
           nav = nav.replace("modifier = Modifier.height(76.dp)", "modifier = Modifier.height(82.dp)")
-          nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(38.dp)")
+          nav = nav.replace("if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)", "tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(24.dp)")
           nav = nav.replace("Modifier.padding(top = 8.dp).testTag", "Modifier.testTag")
-          if "Modifier.size(38.dp)" not in nav:
-              raise SystemExit("38dp bottom navigation icon size patch failed")
+          if "Modifier.size(24.dp)" not in nav:
+              raise SystemExit("24dp Facebook-sized bottom navigation icon patch failed")
           if "containerColor = androidx.compose.ui.graphics.Color(0xFF202124)" in nav:
               raise SystemExit("Bottom navigation background color must remain unchanged")
           if "selectedIconColor = androidx.compose.ui.graphics.Color(0xFFFFFFFF)" in nav or "unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9AA0A6)" in nav:
