@@ -132,7 +132,7 @@ repo = root / "app/src/main/java/com/example/data/repository/MessengerRepository
 if repo.exists():
     r = repo.read_text()
     if "import android.util.Log" not in r:
-        r = r.replace("package com.example.data.repository\\n", "package com.example.data.repository\\n\\nimport android.util.Log\\n", 1)
+        r = r.replace("package com.example.data.repository\n", "package com.example.data.repository\n\nimport android.util.Log\n", 1)
     r = r.replace(
         "                stream?.use { it.readBytes() }",
         """                val responseBody = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -140,7 +140,7 @@ if repo.exists():
         1
     )
     r = r.replace(
-        "            } catch (_: Exception) {\\n                // Push is best-effort; never fail an already committed chat message.",
+        "            } catch (_: Exception) {\n                // Push is best-effort; never fail an already committed chat message.",
         """            } catch (e: Exception) {
                 Log.e("SocialBariPush", "Worker request failed", e)
                 // Push is best-effort; never fail an already committed chat message.""",
@@ -152,7 +152,7 @@ else:
 
 # Log whether Android permits notifications.
 if 'Log.i(TAG, "Notification state enabled=' not in s:
-    needle = "        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager\\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\\n            val channel = NotificationChannel("
+    needle = "        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\n            val channel = NotificationChannel("
     replacement = """        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         Log.i(TAG, "Notification state enabled=${manager.areNotificationsEnabled()}")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
