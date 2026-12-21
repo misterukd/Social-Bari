@@ -252,11 +252,11 @@ if new not in s:
 if "import androidx.compose.foundation.lazy.rememberLazyListState" not in s:
     s = s.replace("import androidx.compose.foundation.lazy.items", "import androidx.compose.foundation.lazy.items\nimport androidx.compose.foundation.lazy.rememberLazyListState", 1)
 if "val chatListState = rememberLazyListState()" not in s:
-    s = s.replace("val visibleMessages = remember(ui.data, messageSearchQuery) {", "val chatListState = rememberLazyListState()\n                        val imeBottom = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(LocalDensity.current)\n                        val visibleMessages = remember(ui.data, messageSearchQuery) {", 1)
+    s = s.replace("val visibleMessages = remember(ui.data, messageSearchQuery) {", "val chatListState = rememberLazyListState()\n                        val visibleMessages = remember(ui.data, messageSearchQuery) {", 1)
 if "state = chatListState" not in s:
     s = s.replace("modifier = Modifier.weight(1f).fillMaxWidth(),\n                            contentPadding = PaddingValues(14.dp),", "modifier = Modifier.weight(1f).fillMaxWidth(),\n                            state = chatListState,\n                            contentPadding = PaddingValues(14.dp),", 1)
 if "LaunchedEffect(visibleMessages.size, messageSearchQuery)" not in s:
-    s = s.replace("if (visibleMessages.isEmpty()) {", "LaunchedEffect(visibleMessages.size, messageSearchQuery, imeBottom) {\n                            if (messageSearchQuery.isBlank() && visibleMessages.isNotEmpty()) {\n                                chatListState.animateScrollToItem(visibleMessages.lastIndex)\n                            }\n                        }\n                        if (visibleMessages.isEmpty()) {", 1)
+    s = s.replace("if (visibleMessages.isEmpty()) {", "LaunchedEffect(visibleMessages.size, messageSearchQuery) {\n                            if (messageSearchQuery.isBlank() && visibleMessages.isNotEmpty()) {\n                                chatListState.animateScrollToItem(visibleMessages.lastIndex)\n                            }\n                        }\n                        if (visibleMessages.isEmpty()) {", 1)
 screen.write_text(s)
 
 s = rules.read_text()
