@@ -236,3 +236,18 @@ assert '"FILE" -> Row(' in screen.read_text()
 assert "Search in this conversation" in screen.read_text()
 assert "'FILE'" in rules.read_text()
 print("Messenger live search and authenticated document attachments integrated.")
+
+
+# Show newest Messenger messages first (top of the conversation).
+# Firestore observeMessages intentionally returns ASCENDING timestamps; reverse
+# only the rendered copy so storage, read receipts, search, and reply semantics stay intact.
+screen = root / "app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+s = screen.read_text()
+old = "items(visibleMessages, key = { it.id }) { msg ->"
+new = "items(visibleMessages.asReversed(), key = { it.id }) { msg ->"
+if old in s:
+    s = s.replace(old, new, 1)
+if new not in s:
+    raise SystemExit("Messenger message list order anchor missing")
+screen.write_text(s)
+print("Messenger newest-first visual order applied; Firestore chronological storage preserved.")
