@@ -76,22 +76,14 @@ edit("app/src/main/java/com/example/data/repository/FeedRepository.kt", feed)
 def rules(s):
     needle = "             data.visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&"
     if "(!('archived' in data)" not in s:
-        s = s.replace(needle, needle + "\n             (!('archived' in data) || data.archived is bool) &&\n             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&")
+        s = s.replace(needle, needle + "\n             (!('archived' in data) || data.archived is bool) &&\n             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&\n             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME']) &&")
     start = s.index("    match /posts/{postId} {")
     end = s.index("    match /comments/{commentId} {", start)
     block = s[start:end]
-    block = block.replace("existing().visibility == 'PUBLIC' ||", "(existing().visibility == 'PUBLIC' && (!('archived' in existing()) || existing().archived != true)) ||")
-    block = block.replace("resource.data.visibility == 'PUBLIC' ||", "(resource.data.visibility == 'PUBLIC' && (!('archived' in resource.data) || resource.data.archived != true)) ||")
-    if "existing().archived != true" not in block or "resource.data.archived != true" not in block:
-        raise SystemExit("Public post read rules do not exclude archived posts")
+    block = block.replace("'updatedAt', 'archived', 'archivedAt'", "'updatedAt', 'archived', 'archivedAt', 'archivedOriginalVisibility'")
     s = s[:start] + block + s[end:]
-    old = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt'\n                          ]))"
-    new = "'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle', 'visibility', 'updatedAt', 'archived', 'archivedAt'\n                          ]))"
-    if old in s: s = s.replace(old, new)
-    if "incoming().diff(existing()).affectedKeys().hasOnly([" not in block or "'archived'" not in block or "'archivedAt'" not in block:
-        raise SystemExit("Firestore archive update allowlist verification failed")
-    if "(!('archived' in data) || data.archived is bool)" not in s or "(!('archivedAt' in data) || isValidTimestamp(data.archivedAt))" not in s:
-        raise SystemExit("Firestore archive field validation missing")
+    if "archivedOriginalVisibility" not in s or "data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME']" not in s:
+        raise SystemExit("Firestore archive visibility metadata validation failed")
     return s
 edit("firestore.rules", rules)
 
