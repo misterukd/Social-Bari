@@ -12,11 +12,10 @@ def once(old: str, new: str, label: str) -> None:
 
 # The extracted project uses a GroupAdd action in the inbox TopAppBar.
 if "import androidx.compose.material.icons.rounded.MoreVert" not in s:
-    once(
-        "import androidx.compose.material.icons.rounded.GroupAdd\n",
-        "import androidx.compose.material.icons.rounded.GroupAdd\nimport androidx.compose.material.icons.rounded.MoreVert\n",
-        "MoreVert icon import"
-    )
+    import_anchor = next((line for line in s.splitlines(keepends=True) if line.startswith("import ")), None)
+    if import_anchor is None:
+        raise SystemExit("Messenger import section missing")
+    s = s.replace(import_anchor, import_anchor + "import androidx.compose.material.icons.rounded.MoreVert\\n", 1)
 
 state = "    var showNewGroupDialog by remember { mutableStateOf(false) }"
 if "var showMessengerMenu by remember" not in s:
@@ -26,12 +25,9 @@ if "var showMessengerMenu by remember" not in s:
         "Messenger menu state"
     )
 
-import re
-group_action = re.compile(
-    r'IconButton\(onClick = \{ showNewGroupDialog = true \}\)\s*\{\s*'
-    r'Icon\(Icons\.Rounded\.GroupAdd, contentDescription = stringResource\(R\.string\.chat_new_group\)\)\s*\}',
-    re.S
-)
+# The call integration may replace the inbox TopAppBar actions before this
+# patch runs. Insert the overflow menu into the actual MessengerInboxScreen
+# actions block instead of depending on a particular legacy action.
 menu_action = """Box {
                         IconButton(onClick = { showMessengerMenu = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = "Messenger menu")
@@ -52,9 +48,17 @@ menu_action = """Box {
                         }
                     }"""
 if "Icons.Rounded.MoreVert" not in s:
-    s, count = group_action.subn(menu_action, s, count=1)
-    if count != 1:
-        raise SystemExit("Messenger inbox patch anchor missing: GroupAdd action inside TopAppBar")
+    start = s.find("fun MessengerInboxScreen(")
+    if start < 0:
+        raise SystemExit("MessengerInboxScreen declaration missing")
+    top = s.find("TopAppBar(", start)
+    if top < 0:
+        raise SystemExit("Messenger inbox TopAppBar missing")
+    actions = s.find("actions = {", top)
+    if actions < 0:
+        raise SystemExit("Messenger inbox TopAppBar actions block missing")
+    insert_at = actions + len("actions = {")
+    s = s[:insert_at] + "\\n                    " + menu_action + s[insert_at:]
 
 
 # Keep the inbox avatar at a medium, balanced size.
