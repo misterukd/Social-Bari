@@ -23,7 +23,7 @@ jobs:
           mkdir -p source
           unzip -q Social-Bari-Premium-Completee.zip -d source
           test -d source/socialbari_work/app/src/main/java
-          find source/socialbari_work/app/src/main/java -type f -name '*.kt' -o -name '*.java' | sort > source-files.txt
+          find source/socialbari_work/app/src/main/java -type f \( -name '*.kt' -o -name '*.java' \) | sort > source-files.txt
           {
             echo "# Social-Bari Android source audit"
             echo
@@ -34,13 +34,17 @@ jobs:
             echo "## Compose and UI-related files"
             grep -Ei '(ui|screen|theme|navigation|activity|component|feed|profile|messenger|reel|setting|admin)' source-files.txt || true
           } > PREMIUM_UI_SOURCE_AUDIT.md
+          cd source
+          zip -qr ../Social-Bari-Extracted-Android-Source.zip socialbari_work
+          cd ..
           cat PREMIUM_UI_SOURCE_AUDIT.md
 
-      - name: Upload source inventory
+      - name: Upload source inventory and extracted source
         uses: actions/upload-artifact@v4
         with:
           name: social-bari-ui-source-audit
           path: |
             PREMIUM_UI_SOURCE_AUDIT.md
             source-files.txt
+            Social-Bari-Extracted-Android-Source.zip
           retention-days: 14
