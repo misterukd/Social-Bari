@@ -80,10 +80,10 @@ def rules(s):
  new="'name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'moderatorIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt'"
  if old not in s: raise SystemExit("Page create field allowlist anchor missing")
  s=s.replace(old,new,1)
- old2="['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'adminIds', 'postsCount', 'updatedAt']"
- new2="['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'adminIds', 'moderatorIds', 'postsCount', 'updatedAt']"
- if old2 not in s: raise SystemExit("Page update allowlist anchor missing")
- s=s.replace(old2,new2,1)
+ owner_branch="((request.auth.uid in existing().adminIds || isAdmin()) &&"
+ owner_new="(request.auth.uid == existing().ownerId && incoming().diff(existing()).affectedKeys().hasOnly(['moderatorIds', 'updatedAt'])) ||\n                         ((request.auth.uid in existing().adminIds || isAdmin()) &&"
+ if owner_branch not in s: raise SystemExit("Page owner-only moderator rule anchor missing")
+ s=s.replace(owner_branch,owner_new,1)
  return s
 edit("firestore.rules",rules)
 print("Page moderator management integrated")
