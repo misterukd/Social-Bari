@@ -1053,6 +1053,8 @@ jobs:
 
       - name: Add Messenger document attachments and in-chat search
         run: python3 scripts/expand_messenger_features.py source/socialbari_work
+      - name: Add Messenger Sent, Delivered, Seen receipts and animated typing
+        run: python3 scripts/add_messenger_receipts_and_typing.py
 
       - name: Separate Page followers and likes counters
         run: |
