@@ -402,16 +402,18 @@ jobs:
           old = '                                    label = { Text(label) },\n                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'
           new = '''                                    label = { Text(label) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.secondary,
-                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        selectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1),
+                                        selectedTextColor = androidx.compose.ui.graphics.Color(0xFF1746D1),
+                                        indicatorColor = androidx.compose.ui.graphics.Color(0xFFDCE7FF),
+                                        unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1),
+                                        unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF1746D1)
                                     ),
                                     modifier = Modifier.testTag("nav_bar_${tab.route}")'''
           if old not in s:
               raise SystemExit("Navigation bar item anchor missing; refusing to build with partial theme")
           s = s.replace(old, new, 1)
+          if "selectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1)" not in s or "unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1)" not in s:
+              raise SystemExit("Bottom navigation icons are not consistently Royal Blue")
           s = s.replace(
               'containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars',
               'containerColor = MaterialTheme.colorScheme.primaryContainer,\n                            windowInsets = WindowInsets.navigationBars',
