@@ -325,6 +325,28 @@ if "clip(androidx.compose.foundation.shape.CircleShape)" not in c:
 controller.write_text(c)
 print("Incoming call cancellation, stale answer guard, and caller profile/avatar resolution applied.")
 
+# Keep the pre-answer listener alive when the callee accepts. ACCEPTED is a
+# successful transition, not a terminal state; the call-document listener takes
+# over after acceptIncoming writes the SDP answer.
+old = '''                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {'''
+new = '''                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")
+                        ) {'''
+if old in c:
+    c = c.replace(old, new, 1)
+else:
+    print("Pre-answer listener pattern already updated or not found")
+# ACCEPTED must not dismiss the incoming UI before the answer is negotiated.
+c = c.replace(
+    'liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")',
+    'liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")', 1
+)
+# Caller-side state listener must also treat caller cancellation as terminal.
+c = c.replace('"REJECTED", "ENDED" -> {', '"REJECTED", "ENDED", "CANCELLED" -> {', 1)
+controller.write_text(c)
+
 # Ensure the caller photo modifier has its Compose extension import.
 controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
 c = controller.read_text()
