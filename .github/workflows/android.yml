@@ -1073,6 +1073,13 @@ jobs:
           grep -Fq 'Approve new members' source/socialbari_work/app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt
           echo 'Verified Group rules editor and membership approval controls.'
 
+      - name: Complete Group moderator permissions
+        run: |
+          python3 scripts/complete_group_moderation.py source/socialbari_work
+          grep -Fq 'val canModerate = isAdmin || isModerator' source/socialbari_work/app/src/main/java/com/example/ui/community/GroupsAndPagesScreens.kt
+          grep -Fq 'function isGroupModerator(groupId)' source/socialbari_work/firestore.rules
+          echo "Verified Group moderator approval/removal UI and Firestore authorization."
+
       - name: Add Page owner-managed moderator roles
         run: |
           python3 scripts/add_page_moderator_roles.py source/socialbari_work
