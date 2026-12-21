@@ -7,7 +7,7 @@ service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagin
 s = service.read_text()
 
 # Android notification-channel settings are immutable after first creation.
-s, channel_replacements = re.subn(r'"socialbari_alerts_v\d+"', '"socialbari_alerts_v5"', s, count=1)
+s, channel_replacements = re.subn(r'"socialbari_alerts_v\d+"', '"socialbari_alerts_v6"', s, count=1)
 if channel_replacements == 0 and '"socialbari_alerts_v5"' not in s:
     raise SystemExit("Could not locate the message notification channel ID")
 
