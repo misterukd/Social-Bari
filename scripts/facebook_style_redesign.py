@@ -19,6 +19,7 @@ tokens = {
     "val BariTealLight = Color(0xFF9ABEFF)": "val BariTealLight = Color(0xFFA9C4FF)",
     "val BariTealContainerLight = Color(0xFFE8EEFF)": "val BariTealContainerLight = Color(0xFFE8EEFF)",
     "val LightBackground = Color(0xFFF5F7FF)": "val LightBackground = Color(0xFFF5F7FF)",
+    "val LightBackground = Color(0xFFEAF2FF)": "val LightBackground = Color(0xFFF5F7FF)",
     "val LightSurfaceVariant = Color(0xFFEAF0FF)": "val LightSurfaceVariant = Color(0xFFEAF0FF)",
     "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFF101B36)",
     "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFF53627D)",
