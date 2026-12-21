@@ -175,4 +175,30 @@ fun ArchiveScreen(onBack: () -> Unit) {
     }
 }
 ''')
+# Apply privacy-preserving restore behavior to both existing and newly-created archive screens.
+archive_source = screen.read_text()
+archive_source = archive_source.replace(
+    "private data class ArchivedPost(val id: String, val text: String, val mediaType: String, val archivedAt: String)",
+    "private data class ArchivedPost(val id: String, val text: String, val mediaType: String, val archivedAt: String, val originalVisibility: String)"
+)
+archive_source = archive_source.replace(
+    'd.getTimestamp("archivedAt")?.toDate()?.toString() ?: "")',
+    'd.getTimestamp("archivedAt")?.toDate()?.toString() ?: "", d.getString("archivedOriginalVisibility") ?: "PUBLIC")'
+)
+archive_source = archive_source.replace(
+    'Text("Archive & Recently Deleted",',
+    'Text("Post Archive",'
+)
+archive_source = archive_source.replace(
+    "আর্কাইভ করা পোস্ট শুধু আপনিই দেখতে পারবেন। ফিরিয়ে আনলে পোস্টটি আগের audience অনুযায়ী আবার দেখা যাবে।",
+    "আর্কাইভ করা পোস্ট শুধু আপনিই দেখতে পারবেন। ফিরিয়ে আনলে পোস্টটি আগের audience অনুযায়ী আবার দেখা যাবে।"
+)
+archive_source = archive_source.replace(
+    'mapOf("archived" to false, "archivedAt" to FieldValue.delete(), "updatedAt" to FieldValue.serverTimestamp())',
+    'mapOf("archived" to false, "archivedAt" to FieldValue.delete(), "archivedOriginalVisibility" to FieldValue.delete(), "visibility" to post.originalVisibility, "updatedAt" to FieldValue.serverTimestamp())'
+)
+if "originalVisibility: String" not in archive_source or '"visibility" to post.originalVisibility' not in archive_source:
+    raise SystemExit("Archive restore does not reinstate the original post audience")
+screen.write_text(archive_source)
+print("Archive feature patch verified: private archive, audience-preserving restore, permanent delete, Firestore validation.")
 print("Archive feature patch verified: route, menu, reversible delete, restore, permanent delete, Firestore rules.")
