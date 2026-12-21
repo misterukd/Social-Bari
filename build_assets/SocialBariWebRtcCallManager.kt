@@ -1,4 +1,11 @@
 package com.example.ui.messenger
+import com.example.R
+import com.example.MainActivity
+import androidx.compose.ui.draw.clip
+import androidx.core.app.NotificationCompat
+import android.content.Intent
+import android.app.PendingIntent
+import android.app.NotificationChannel
 
 import android.os.Handler
 import android.os.Looper
@@ -228,7 +235,7 @@ class SocialBariWebRtcCallManager(
                         return@addSnapshotListener
                     }
                     val liveStatus = liveDoc?.getString("status")
-                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("REJECTED", "ENDED")) {
+                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("ACCEPTED", "REJECTED", "ENDED", "CANCELLED")) {
                         stopRingbackTone()
                         cancelIncomingCallNotification(id)
                         cleanup()
