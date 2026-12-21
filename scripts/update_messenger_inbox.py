@@ -26,13 +26,13 @@ if "var showMessengerMenu by remember" not in s:
         "Messenger menu state"
     )
 
-old_actions = """                actions = {
-                    IconButton(onClick = { showNewGroupDialog = true }) {
-                        Icon(Icons.Rounded.GroupAdd, contentDescription = stringResource(R.string.chat_new_group))
-                    }
-                }"""
-new_actions = """                actions = {
-                    Box {
+import re
+group_action = re.compile(
+    r'IconButton\\(onClick = \\{ showNewGroupDialog = true \\}\\)\\s*\\{\\s*'
+    r'Icon\\(Icons\\.Rounded\\.GroupAdd, contentDescription = stringResource\\(R\\.string\\.chat_new_group\\)\\)\\s*\\}',
+    re.S
+)
+menu_action = """Box {
                         IconButton(onClick = { showMessengerMenu = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = "Messenger menu")
                         }
@@ -50,10 +50,12 @@ new_actions = """                actions = {
                                 showMessengerSettings = true
                             })
                         }
-                    }
-                }"""
+                    }"""
 if "Icons.Rounded.MoreVert" not in s:
-    once(old_actions, new_actions, "inbox TopAppBar actions")
+    s, count = group_action.subn(menu_action, s, count=1)
+    if count != 1:
+        raise SystemExit("Messenger inbox patch anchor missing: GroupAdd action inside TopAppBar")
+
 
 # Keep the inbox avatar at a medium, balanced size.
 s = s.replace(
