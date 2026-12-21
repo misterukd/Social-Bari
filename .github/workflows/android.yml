@@ -1119,7 +1119,10 @@ jobs:
       - name: Complete Reel editing and attributed remix
         run: |
           python3 scripts/complete_reel_edit_remix.py source/socialbari_work
+          python3 scripts/fix_reel_edit_remix_compile.py source/socialbari_work
           grep -Fq 'EditReelDialog' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelsScreen.kt
+          grep -Fq 'fun updateReelCaption(' source/socialbari_work/app/src/main/java/com/example/ui/community/CommunityViewModel.kt
+          grep -Fq 'sourceReelId: String? = null' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
           grep -Fq 'Remix Reel' source/socialbari_work/app/src/main/java/com/example/ui/community/ReelsScreen.kt
           grep -Fq 'fun remixReel(' source/socialbari_work/app/src/main/java/com/example/ui/community/CommunityViewModel.kt
           echo "Verified owner Reel editing and public attributed remix."
