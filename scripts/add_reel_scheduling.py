@@ -226,7 +226,7 @@ if "(!('scheduledAtMillis' in data) || data.scheduledAtMillis is int)" not in re
     if marker not in reel_block: raise SystemExit("isValidReel draft validator anchor missing")
     reel_block = reel_block.replace(
         marker,
-        marker + "\\n             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&\\n             (!('isScheduled' in data) || data.isScheduled is bool)",
+        marker + "\n             (!('scheduledAtMillis' in data) || data.scheduledAtMillis is int) &&\n             (!('isScheduled' in data) || data.isScheduled is bool)",
         1
     )
     r = r[:reel_start] + reel_block + r[reel_end:]
