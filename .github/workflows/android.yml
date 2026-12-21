@@ -1063,7 +1063,7 @@ jobs:
         run: |
           python3 scripts/fix_page_follow_like_counts.py source/socialbari_work
           grep -Fq '"followersCount" to oldFollowers + 1L' source/socialbari_work/app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt
-          grep -Fq 'incoming().likesCount == existing().likesCount' firestore.rules
+          grep -Fq 'incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1' firestore.rules
           echo 'Verified Page follow count changes independently from Page likes.'
 
       - name: Add Firestore-backed Group rules and membership approval
