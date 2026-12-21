@@ -110,4 +110,77 @@ r=r.replace("'caption', 'hashtags', 'visibility', 'updatedAt'","'caption', 'hash
 if "('isDraft' in data)" not in r: raise SystemExit('Reel draft rules verification failed')
 p.write_text(r)
 (root/'firestore.rules').write_text(r)
-print('Verified Reel draft creation, hiding drafts from public feed, owner publish action and Firestore rules.')
+# Owner-only draft manager: publish or delete saved drafts.
+p=base/'ui/community/ReelsScreen.kt'; s=p.read_text()
+for imp in [
+    'import androidx.compose.foundation.verticalScroll',
+    'import androidx.compose.foundation.rememberScrollState',
+    'import androidx.compose.foundation.layout.heightIn',
+    'import androidx.compose.material3.SmallFloatingActionButton'
+]:
+    if imp not in s: s=s.replace('import androidx.compose.foundation.layout.height\n', 'import androidx.compose.foundation.layout.height\n'+imp+'\n',1)
+if 'var showDraftsDialog by remember' not in s:
+    s=s.replace('''    var showCreateReelDialog by remember { mutableStateOf(false) }
+    var commentsReel by remember { mutableStateOf<ReelItem?>(null) }''','''    var showCreateReelDialog by remember { mutableStateOf(false) }
+    var showDraftsDialog by remember { mutableStateOf(false) }
+    var commentsReel by remember { mutableStateOf<ReelItem?>(null) }''',1)
+if 'val ownDrafts = ' not in s:
+    s=s.replace('''    val savedIds = feedData?.savedItemIds.orEmpty()
+''','''    val savedIds = feedData?.savedItemIds.orEmpty()
+    val ownDrafts = (reelsState as? UiState.Success)?.data.orEmpty()
+        .filter { it.creatorId == currentProfile.userId && it.isDraft }
+''',1)
+old='''        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateReelDialog = true },
+                modifier = Modifier.testTag("reels_upload_fab")
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.reels_upload_title))
+            }
+        }'''
+new='''        floatingActionButton = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ownDrafts.isNotEmpty()) {
+                    SmallFloatingActionButton(onClick = { showDraftsDialog = true }) {
+                        Icon(Icons.Rounded.Folder, contentDescription = "Reel drafts")
+                    }
+                }
+                FloatingActionButton(
+                    onClick = { showCreateReelDialog = true },
+                    modifier = Modifier.testTag("reels_upload_fab")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.reels_upload_title))
+                }
+            }
+        }'''
+if new not in s:
+    if old not in s: raise SystemExit('Reels FAB anchor missing')
+    s=s.replace(old,new,1)
+if 'if (showDraftsDialog)' not in s:
+    anchor='''    if (showCreateReelDialog) {
+        UploadReelDialog('''
+    dialog='''    if (showDraftsDialog) {
+        AlertDialog(
+            onDismissRequest = { showDraftsDialog = false },
+            title = { Text("Reel drafts") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ownDrafts.forEach { draft ->
+                        Text(draft.caption.orEmpty().ifBlank { "Untitled Reel" }, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { communityViewModel.publishReelDraft(draft.id) }) { Text("Publish") }
+                            TextButton(onClick = { communityViewModel.deleteReel(draft.id) }) { Text("Delete") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDraftsDialog = false }) { Text(stringResource(R.string.action_done)) } }
+        )
+    }
+
+'''
+    if anchor not in s: raise SystemExit('Reel create dialog anchor missing')
+    s=s.replace(anchor,dialog+anchor,1)
+p.write_text(s)
+print('Verified Reel drafts: save, owner-only manager, publish and delete actions.')
