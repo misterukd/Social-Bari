@@ -81,8 +81,19 @@ if "settings_chat_bubbles" not in s:
             }
 
 """
-    if marker not in s: raise SystemExit("Settings language section anchor missing")
-    s = s.replace(marker, bubble + marker, 1)
+    if marker in s:
+        insert_at = s.index(marker)
+    else:
+        # Source ZIP revisions may format the language card differently.
+        # Insert immediately before the language setting card using its stable icon anchor.
+        language_icon = "Icon(Icons.Rounded.Language"
+        icon_at = s.find(language_icon)
+        if icon_at < 0:
+            raise SystemExit("Settings language icon anchor missing")
+        insert_at = s.rfind("            Card(", 0, icon_at)
+        if insert_at < 0:
+            raise SystemExit("Settings language card container missing")
+    s = s[:insert_at] + bubble + s[insert_at:]
     settings.write_text(s)
 
 # Add localized settings labels.
