@@ -470,7 +470,7 @@ service cloud.firestore {
              data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
              data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 100 &&
              isBoundedStringList(data.photoUrls, 6, 500) &&
-             data.status in ['ACTIVE', 'SOLD', 'REMOVED'] &&
+             data.status in ['ACTIVE', 'PAUSED', 'SOLD', 'REMOVED'] &&
              isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
     }
 
