@@ -1,44 +1,7 @@
-// Social-Bari Firestore Rules — Part 4 of 5
-// Join all five parts in order; publish only the complete combined rules.
-                       incoming().actorId == request.auth.uid &&
-                       incoming().read == false &&
-                       incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'message', 'read', 'createdAt']) &&
-                       incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'actorPhotoUrl', 'type', 'targetId', 'message', 'read', 'createdAt']) &&
-                       isValidNotification(incoming());
+SOCIAL-BARI FIRESTORE RULES — PART 4 OF 5
+Source: firestore.rules on premium-ui-redesign branch.
+IMPORTANT: These are consecutive pieces of ONE rules file. Paste/concatenate Part 1, 2, 3, 4, then 5 in order. Do not paste the headers; remove the first 3 header lines from each part before combining.
 
-      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
-                       existing().recipientId == request.auth.uid &&
-                       incoming().recipientId == existing().recipientId &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
-
-      allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
-    }
-
-    match /conversations/{conversationId} {
-      // A user may check a deterministic direct-chat document before it exists.
-      // Once it exists, only its participants may read it.
-      allow get: if isSignedIn() && isValidId(conversationId) && (
-        (resource != null && request.auth.uid in resource.data.participantIds) ||
-        (resource == null && (
-          conversationId.matches('^direct_' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
-          conversationId.matches('^direct_[A-Za-z0-9_-]+_' + request.auth.uid + '$')
-        ))
-      );
-      allow list: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-
-      // Direct chats use a strict, deterministic two-person document shape.
-      // This avoids coupling direct-chat creation to the broader group-conversation validator.
-      allow create: if isSignedIn() && isValidId(conversationId) && (
-        (
-          incoming().type == 'DIRECT' &&
-          incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().participantIds is list && incoming().participantIds.size() == 2 &&
-          incoming().participantIds[0] is string && isValidId(incoming().participantIds[0]) &&
-          incoming().participantIds[1] is string && isValidId(incoming().participantIds[1]) &&
-          incoming().participantIds[0] != incoming().participantIds[1] &&
-          incoming().participantIds[0] < incoming().participantIds[1] &&
           request.auth.uid in incoming().participantIds &&
           conversationId == 'direct_' + incoming().participantIds[0] + '_' + incoming().participantIds[1] &&
           incoming().adminIds == incoming().participantIds &&
@@ -129,7 +92,7 @@
                        incoming().participantIds is list && incoming().participantIds.size() == 2 &&
                        incoming().participantIds.hasAll([incoming().callerId, incoming().calleeId]) &&
                        incoming().callType in ['AUDIO', 'VIDEO'] &&
-                       incoming().status == 'RINGING' &&
+                       incoming().status == 'CALLING' &&
                        incoming().offerSdp is string && incoming().offerSdp.size() <= 20000 &&
                        (!('answerSdp' in incoming()) || incoming().answerSdp == '') &&
                        isValidTimestamp(incoming().createdAt) &&
@@ -140,13 +103,13 @@
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'status', 'answerSdp', 'updatedAt'
                        ]) &&
-                       incoming().status in ['ACCEPTED', 'REJECTED', 'ENDED'] &&
+                       incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED'] &&
                        (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
                          (request.auth.uid == existing().calleeId &&
                           incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
                        (
                          (request.auth.uid == existing().calleeId &&
-                          incoming().status in ['ACCEPTED', 'REJECTED']) ||
+                          incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED']) ||
                          (request.auth.uid in [existing().callerId, existing().calleeId] &&
                           incoming().status == 'ENDED')
                        ) &&
@@ -183,7 +146,7 @@
                        incoming().senderId == request.auth.uid &&
                        request.auth.uid in incoming().participantIds &&
                        incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'fileName', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
@@ -202,6 +165,8 @@
                        request.resource.data.createdAt == resource.data.createdAt &&
                        (!('mediaUrl' in resource.data) ||
                          request.resource.data.mediaUrl == resource.data.mediaUrl) &&
+                       (!('fileName' in resource.data) ||
+                         request.resource.data.fileName == resource.data.fileName) &&
                        (!('replyToMessageId' in resource.data) ||
                          request.resource.data.replyToMessageId == resource.data.replyToMessageId) &&
                        (!('replyPreview' in resource.data) ||
@@ -219,9 +184,6 @@
                            request.resource.data.deleted == resource.data.deleted
                          ) ||
                          (
-
-// Social-Bari Firestore Rules — Part 4 of 4
-// Copy all four parts in order into Firebase Rules.
                            resource.data.senderId == request.auth.uid &&
                            request.resource.data.deliveredToIds == resource.data.deliveredToIds &&
                            request.resource.data.readByIds == resource.data.readByIds &&
@@ -244,6 +206,7 @@
         existing().privacy == 'PUBLIC' ||
         existing().creatorId == request.auth.uid ||
         request.auth.uid in existing().adminIds ||
+        request.auth.uid in existing().moderatorIds ||
         exists(/databases/$(database)/documents/group_members/$(groupId + '_' + request.auth.uid)) ||
         isAdmin()
       );
@@ -251,6 +214,7 @@
         resource.data.privacy == 'PUBLIC' ||
         resource.data.creatorId == request.auth.uid ||
         request.auth.uid in resource.data.adminIds ||
+        request.auth.uid in resource.data.moderatorIds ||
         isAdmin()
       );
 
@@ -258,7 +222,7 @@
                        incoming().creatorId == request.auth.uid &&
                        request.auth.uid in incoming().adminIds &&
                        incoming().keys().hasAll(['name', 'privacy', 'creatorId', 'adminIds', 'moderatorIds', 'membersCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'creatorId', 'adminIds', 'moderatorIds', 'membersCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'creatorId', 'adminIds', 'moderatorIds', 'rules', 'membershipApprovalRequired', 'membersCount', 'createdAt', 'updatedAt']) &&
                        incoming().membersCount == 1 &&
                        isValidGroup(incoming());
 
@@ -266,7 +230,7 @@
                        incoming().creatorId == existing().creatorId &&
                        incoming().createdAt == existing().createdAt && (
                          ((request.auth.uid in existing().adminIds || isAdmin()) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'adminIds', 'moderatorIds', 'membersCount', 'updatedAt'])) ||
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'privacy', 'photoUrl', 'coverUrl', 'adminIds', 'moderatorIds', 'rules', 'membershipApprovalRequired', 'membersCount', 'updatedAt'])) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['membersCount', 'updatedAt']) &&
                           incoming().membersCount >= existing().membersCount - 1 && incoming().membersCount <= existing().membersCount + 1)
                        );
@@ -279,10 +243,52 @@
         existing().userId == request.auth.uid ||
         existing().groupPrivacy == 'PUBLIC' ||
         request.auth.uid in existing().groupAdminIds ||
+        isGroupModerator(existing().groupId) ||
         isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.userId == request.auth.uid ||
         resource.data.groupPrivacy == 'PUBLIC' ||
         request.auth.uid in resource.data.groupAdminIds ||
+        isGroupModerator(resource.data.groupId) ||
         isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(membershipId) &&
+                       membershipId == incoming().groupId + '_' + incoming().userId &&
+                       incoming().keys().hasAll(['groupId', 'groupPrivacy', 'groupAdminIds', 'userId', 'userName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['groupId', 'groupPrivacy', 'groupAdminIds', 'userId', 'userName', 'userPhotoUrl', 'role', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidGroupMember(incoming()) && (
+                         (incoming().userId == request.auth.uid && incoming().role == 'MEMBER' && incoming().status in ['ACTIVE', 'PENDING']) ||
+                         (request.auth.uid in incoming().groupAdminIds)
+                       );
+
+      allow update: if isSignedIn() && isValidId(membershipId) && isValidGroupMember(incoming()) &&
+                       incoming().groupId == existing().groupId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (request.auth.uid in existing().groupAdminIds &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])) ||
+                         (isGroupModerator(existing().groupId) && existing().role == 'MEMBER' && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid && existing().status == 'INVITED' && incoming().status == 'ACTIVE' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(membershipId) && (
+        existing().userId == request.auth.uid || request.auth.uid in existing().groupAdminIds || isAdmin() || (isGroupModerator(existing().groupId) && existing().role == 'MEMBER')
+      );
+    }
+
+    match /pages/{pageId} {
+      allow get: if isSignedIn() && isValidId(pageId);
+      allow list: if isSignedIn() && (resource.data.audience == 'PUBLIC' || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(pageId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().adminIds &&
+                       incoming().keys().hasAll(['name', 'category', 'ownerId', 'adminIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'category', 'bio', 'photoUrl', 'coverUrl', 'ownerId', 'adminIds', 'moderatorIds', 'audience', 'followersCount', 'likesCount', 'postsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().followersCount == 0 && incoming().likesCount == 0 && incoming().postsCount == 0 &&
+                       isValidPage(incoming());
+
+      allow update: if isSignedIn() && isValidId(pageId) && isValidPage(incoming()) &&
