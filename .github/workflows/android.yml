@@ -742,9 +742,51 @@ jobs:
 
           if "modifier = Modifier.height(76.dp)" not in nav:
               raise SystemExit("Bottom navigation height verification failed")
+          # Add breathing room above each icon inside the fixed-height bottom bar.
+          nav = nav.replace(
+              'modifier = Modifier.testTag("nav_bar_${tab.route}")',
+              'modifier = Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")'
+          )
           if "modifier = Modifier.size(32.dp)" not in nav:
               raise SystemExit("Bottom navigation icon size verification failed")
-          print("Verified: icon-only bottom navigation uses 32dp icons in a 72dp bar; Home top inset and card spacing are compact.")
+          if 'Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")' not in nav:
+              raise SystemExit("Bottom navigation icon top spacing verification failed")
+          source = source[:nav_start] + nav + source[nav_end:]
+          main.write_text(source)
+
+          # Tighten Home composer and Stories card rhythm without removing actions or changing story behavior.
+          composer = root / "ui/components/SocialBariComponents.kt"
+          cs = composer.read_text()
+          cs = cs.replace("Column(modifier = Modifier.padding(12.dp)) {", "Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {", 1)
+          cs = cs.replace("Spacer(modifier = Modifier.height(12.dp))", "Spacer(modifier = Modifier.height(8.dp))", 1)
+          cs = cs.replace("Spacer(modifier = Modifier.height(8.dp))", "Spacer(modifier = Modifier.height(6.dp))", 1)
+          cs = cs.replace(".height(48.dp)", ".height(44.dp)", 1)
+          composer.write_text(cs)
+
+          stories = root / "ui/stories/StoriesComponents.kt"
+          ss = stories.read_text()
+          ss = ss.replace("Column(modifier = Modifier.padding(vertical = 8.dp)) {", "Column(modifier = Modifier.padding(vertical = 4.dp)) {", 1)
+          ss = ss.replace("modifier = Modifier.padding(horizontal = 16.dp)", "modifier = Modifier.padding(horizontal = 14.dp)", 1)
+          ss = ss.replace("Spacer(modifier = Modifier.height(6.dp))", "Spacer(modifier = Modifier.height(4.dp))", 1)
+          ss = ss.replace("contentPadding = PaddingValues(horizontal = 16.dp)", "contentPadding = PaddingValues(horizontal = 14.dp)", 1)
+          ss = ss.replace("horizontalArrangement = Arrangement.spacedBy(12.dp)", "horizontalArrangement = Arrangement.spacedBy(10.dp)", 1)
+          ss = ss.replace(".width(84.dp)", ".width(76.dp)")
+          ss = ss.replace(".size(66.dp)", ".size(60.dp)")
+          ss = ss.replace(".size(56.dp)", ".size(52.dp)")
+          stories.write_text(ss)
+
+          # Slightly reduce feed gutters and section gaps for a denser, balanced layout.
+          home = root / "ui/home/HomeScreen.kt"
+          feed = home.read_text()
+          feed = feed.replace("contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)", "contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)")
+          feed = feed.replace("verticalArrangement = Arrangement.spacedBy(6.dp)", "verticalArrangement = Arrangement.spacedBy(4.dp)")
+          home.write_text(feed)
+
+          if "modifier = Modifier.height(76.dp)" not in nav:
+              raise SystemExit("Bottom navigation height verification failed")
+          if 'Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")' not in nav:
+              raise SystemExit("Bottom navigation top spacing verification failed")
+          print("Verified: 32dp icon-only navigation with 8dp top breathing room; compact Home composer, Stories and feed spacing.")
           PY
           grep -Fq 'modifier = Modifier.height(76.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           grep -Fq 'modifier = Modifier.size(32.dp)' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
