@@ -341,11 +341,16 @@ for imp in [
     "import android.app.PendingIntent",
     "import android.content.Intent",
     "import androidx.core.app.NotificationCompat",
+    "import androidx.compose.ui.draw.clip",
     "import com.example.MainActivity",
     "import com.example.R"
 ]:
     if imp not in c:
-        c = c.replace("package com.example.ui.messenger\\n", "package com.example.ui.messenger\\n" + imp + "\\n", 1)
+        package_line = "package com.example.ui.messenger"
+        package_end = c.find("\\n", c.find(package_line))
+        if package_end < 0:
+            raise SystemExit("Call manager package header missing")
+        c = c[:package_end + 1] + imp + "\\n" + c[package_end + 1:]
 if "private fun recordMissedIncomingCall" not in c:
     anchor = "    fun listenForIncomingCalls() {"
     helper = '''    private fun recordMissedIncomingCall(id: String, callerId: String, callerName: String, callerAvatarUrl: String?, video: Boolean) {
