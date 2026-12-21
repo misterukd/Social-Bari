@@ -331,3 +331,126 @@ c = controller.read_text()
 if "import androidx.compose.ui.draw.clip" not in c:
     c = c.replace("import androidx.compose.ui.Modifier\\n", "import androidx.compose.ui.Modifier\\nimport androidx.compose.ui.draw.clip\\n", 1)
 controller.write_text(c)
+
+
+# Persist missed incoming calls and show an Android missed-call alert.
+controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
+c = controller.read_text()
+for imp in [
+    "import android.app.NotificationChannel",
+    "import android.app.PendingIntent",
+    "import android.content.Intent",
+    "import androidx.core.app.NotificationCompat",
+    "import com.example.MainActivity",
+    "import com.example.R"
+]:
+    if imp not in c:
+        c = c.replace("package com.example.ui.messenger\\n", "package com.example.ui.messenger\\n" + imp + "\\n", 1)
+if "private fun recordMissedIncomingCall" not in c:
+    anchor = "    fun listenForIncomingCalls() {"
+    helper = '''    private fun recordMissedIncomingCall(id: String, callerId: String, callerName: String, callerAvatarUrl: String?, video: Boolean) {
+        val history = mapOf(
+            "callId" to id,
+            "callerId" to callerId,
+            "callerName" to callerName.take(80),
+            "callerAvatarUrl" to (callerAvatarUrl ?: "").take(500),
+            "callType" to if (video) "VIDEO" else "AUDIO",
+            "direction" to "INCOMING",
+            "status" to "MISSED",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection("users").document(uid).collection("callHistory").document(id)
+            .set(history)
+            .addOnFailureListener { Log.w(TAG, "Could not save missed-call history", it) }
+        runCatching {
+            val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channelId = "socialbari_missed_calls_v1"
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                manager.createNotificationChannel(NotificationChannel(
+                    channelId, "Missed calls", NotificationManager.IMPORTANCE_HIGH
+                ))
+            }
+            val openApp = PendingIntent.getActivity(
+                appContext, id.hashCode(), Intent(appContext, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            manager.notify(id.hashCode(), NotificationCompat.Builder(appContext, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("Missed call")
+                .setContentText("Missed call from " + callerName.take(80))
+                .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+                .setAutoCancel(true)
+                .setContentIntent(openApp)
+                .build())
+        }.onFailure { Log.w(TAG, "Could not display missed-call notification", it) }
+    }
+
+'''
+    if anchor not in c: raise SystemExit("incoming listener insertion point missing")
+    c = c.replace(anchor, helper + anchor, 1)
+# In both listeners, record only caller cancellation, never callee rejection or a completed call.
+old = '''                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {
+                            stopRingbackTone()'''
+new = '''                        if (liveStatus == "CANCELLED") {
+                            val incoming = _state.value as? SocialBariCallState.Incoming
+                            if (incoming?.callId == incomingId) {
+                                recordMissedIncomingCall(incomingId, remoteUid.orEmpty(), incoming.callerName, incoming.callerAvatarUrl, incoming.video)
+                            }
+                        }
+                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {
+                            stopRingbackTone()'''
+if old in c: c = c.replace(old,new,1)
+old = '''                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")) {
+                        stopRingbackTone()'''
+new = '''                    if (liveStatus == "CANCELLED") {
+                        val incoming = _state.value as? SocialBariCallState.Incoming
+                        if (incoming?.callId == id) {
+                            recordMissedIncomingCall(id, caller, incoming.callerName, incoming.callerAvatarUrl, incoming.video)
+                        }
+                    }
+                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")) {
+                        stopRingbackTone()'''
+if old in c: c = c.replace(old,new,1)
+controller.write_text(c)
+
+rules = root / "firestore.rules"
+r = rules.read_text()
+if "match /callHistory/{callId}" not in r:
+    anchor = "      match /private/{docId} {"
+    block = '''      match /callHistory/{callId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && request.auth.uid == userId &&
+          isValidId(callId) &&
+          incoming().keys().hasOnly(['callId', 'callerId', 'callerName', 'callerAvatarUrl', 'callType', 'direction', 'status', 'createdAt']) &&
+          incoming().callId == callId &&
+          incoming().callerId is string && isValidId(incoming().callerId) &&
+          incoming().callerName is string && incoming().callerName.size() <= 80 &&
+          incoming().callerAvatarUrl is string && incoming().callerAvatarUrl.size() <= 500 &&
+          incoming().callType in ['AUDIO', 'VIDEO'] &&
+          incoming().direction == 'INCOMING' && incoming().status == 'MISSED' &&
+          isValidTimestamp(incoming().createdAt);
+        allow update, delete: if false;
+      }
+
+'''
+    if anchor not in r: raise SystemExit("users private rules anchor missing")
+    r = r.replace(anchor, block + anchor, 1)
+old = "incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED']"
+new = "incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED', 'CANCELLED']"
+if old in r: r = r.replace(old,new,1)
+old = '''                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
+                          incoming().status == 'ENDED')'''
+new = '''                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
+                          incoming().status == 'ENDED') ||
+                         (request.auth.uid == existing().callerId &&
+                          incoming().status == 'CANCELLED' &&
+                          existing().status in ['CALLING', 'RINGING'])'''
+if old in r: r = r.replace(old,new,1)
+rules.write_text(r)
+if "match /callHistory/{callId}" not in rules.read_text() or "incoming().status == 'CANCELLED'" not in rules.read_text():
+    raise SystemExit("Missed-call Firestore security rules patch failed")
+print("Missed-call history persistence, alert, and caller-only CANCELLED status rules applied.")
