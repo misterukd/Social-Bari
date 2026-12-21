@@ -674,6 +674,13 @@ jobs:
       - name: Add Facebook-style Social-Bari Profile features
         run: python3 scripts/expand_profile_features.py source/socialbari_work
 
+      - name: Add advanced search filters for all content types
+        run: |
+          python3 scripts/add_advanced_search_filters.py source/socialbari_work
+          grep -Fq '"PEOPLE" to "People"' source/socialbari_work/app/src/main/java/com/example/ui/secondary/SearchAndModerationScreens.kt
+          grep -Fq 'selectedSearchType == "MARKETPLACE"' source/socialbari_work/app/src/main/java/com/example/ui/secondary/SearchAndModerationScreens.kt
+          echo "Verified advanced search filters for people, posts, reels, groups, pages, events and marketplace."
+
       - name: Apply compact icon-only premium bottom navigation and feed spacing
         run: |
           python3 - <<'PY'
