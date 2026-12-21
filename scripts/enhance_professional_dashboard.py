@@ -51,9 +51,9 @@ fun DashboardScreen(onSubscribeClick: () -> Unit) {
     var days by remember { mutableStateOf(30) }
     var metrics by remember { mutableStateOf<ProfessionalMetrics?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }\n    var refresh by remember { mutableStateOf(0) }
 
-    LaunchedEffect(days) {
+    LaunchedEffect(days, refresh) {
         loading = true
         error = null
         try {
@@ -113,7 +113,7 @@ fun DashboardScreen(onSubscribeClick: () -> Unit) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("ডেটা লোড করা যায়নি", style = MaterialTheme.typography.titleMedium)
                         Text(error ?: "")
-                        OutlinedButton(onClick = { days = days }) { Text("আবার চেষ্টা করুন") }
+                        OutlinedButton(onClick = { refresh++ }) { Text("আবার চেষ্টা করুন") }
                     }
                 }
             }
