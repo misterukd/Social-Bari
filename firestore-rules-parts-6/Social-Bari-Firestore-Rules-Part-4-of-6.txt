@@ -1,3 +1,4 @@
+    match /posts/{postId} {
       allow get: if isSignedIn() && isValidId(postId) && (
         existing().authorId == request.auth.uid ||
         existing().visibility == 'PUBLIC' ||
@@ -188,4 +189,3 @@
       allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
     }
 
-    match /conversations/{conversationId} {
