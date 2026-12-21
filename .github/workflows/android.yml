@@ -687,6 +687,7 @@ jobs:
           grep -Fq 'val collectionName: String = "Saved"' source/socialbari_work/app/src/main/java/com/example/data/model/FeedAndStoriesModels.kt
           grep -Fq 'suspend fun updateSavedItemCollection' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
           grep -Fq 'Favorites' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt
+          grep -Fq "affectedKeys().hasOnly(['collectionName'])" source/socialbari_work/firestore.rules
           echo "Verified Saved Collections persistence and UI."
 
       - name: Add marketplace price and newest sorting
