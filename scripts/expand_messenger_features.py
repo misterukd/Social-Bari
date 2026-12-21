@@ -92,8 +92,7 @@ if 'contentDescription = "Search messages"' not in s:
 anchor = '''            if (uploadProgress != null) {
                 LinearProgressIndicator(progress = { uploadProgress!! }, modifier = Modifier.fillMaxWidth())
             }
-
-            when (val ui = messagesState) {'''
+'''
 rep = '''            if (uploadProgress != null) {
                 LinearProgressIndicator(progress = { uploadProgress!! }, modifier = Modifier.fillMaxWidth())
             }
@@ -112,8 +111,7 @@ rep = '''            if (uploadProgress != null) {
                     }
                 )
             }
-
-            when (val ui = messagesState) {'''
+'''
 if "Search in this conversation" not in s:
     if anchor not in s: raise SystemExit("message search insertion anchor missing")
     s = s.replace(anchor, rep, 1)
