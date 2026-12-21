@@ -677,12 +677,12 @@ jobs:
           )
           if "import androidx.compose.foundation.layout.size" not in source:
               source = source.replace(
-                  "import androidx.compose.foundation.layout.padding\\n",
-                  "import androidx.compose.foundation.layout.padding\\nimport androidx.compose.foundation.layout.size\\n",
+                  "import androidx.compose.foundation.layout.padding\n",
+                  "import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.size\n",
                   1
               )
               nav_start = source.index("bottomBar = {")
-              nav_end = source.index("\\n                }\\n            ) { innerPadding ->", nav_start)
+              nav_end = source.index("\n                }\n            ) { innerPadding ->", nav_start)
               nav = source[nav_start:nav_end]
           nav = nav.replace(
               "icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },",
@@ -707,13 +707,13 @@ jobs:
           # Disable the nested Home Scaffold's duplicate safe-drawing inset to remove the blank top gap.
           if "import androidx.compose.foundation.layout.WindowInsets" not in feed:
               feed = feed.replace(
-                  "import androidx.compose.foundation.layout.Row\\n",
-                  "import androidx.compose.foundation.layout.Row\\nimport androidx.compose.foundation.layout.WindowInsets\\n",
+                  "import androidx.compose.foundation.layout.Row\n",
+                  "import androidx.compose.foundation.layout.Row\nimport androidx.compose.foundation.layout.WindowInsets\n",
                   1
               )
           feed = feed.replace(
-              "modifier = modifier.fillMaxSize(),\\n        snackbarHost",
-              "modifier = modifier.fillMaxSize(),\\n        contentWindowInsets = WindowInsets(0, 0, 0, 0),\\n        snackbarHost",
+              "modifier = modifier.fillMaxSize(),\n        snackbarHost",
+              "modifier = modifier.fillMaxSize(),\n        contentWindowInsets = WindowInsets(0, 0, 0, 0),\n        snackbarHost",
               1
           )
           if "contentWindowInsets = WindowInsets(0, 0, 0, 0)" not in feed:
