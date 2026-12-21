@@ -28,8 +28,8 @@ if "var showMessengerMenu by remember" not in s:
 
 import re
 group_action = re.compile(
-    r'IconButton\\(onClick = \\{ showNewGroupDialog = true \\}\\)\\s*\\{\\s*'
-    r'Icon\\(Icons\\.Rounded\\.GroupAdd, contentDescription = stringResource\\(R\\.string\\.chat_new_group\\)\\)\\s*\\}',
+    r'IconButton\(onClick = \{ showNewGroupDialog = true \}\)\s*\{\s*'
+    r'Icon\(Icons\.Rounded\.GroupAdd, contentDescription = stringResource\(R\.string\.chat_new_group\)\)\s*\}',
     re.S
 )
 menu_action = """Box {
