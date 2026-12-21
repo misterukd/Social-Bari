@@ -399,7 +399,7 @@ jobs:
               nl = chr(10)
               s = s.replace("import androidx.compose.material3.NavigationBarItem" + nl,
                             "import androidx.compose.material3.NavigationBarItem" + nl + "import androidx.compose.material3.NavigationBarItemDefaults" + nl, 1)
-          old = '                                    label = { Text(label) },\n                                    modifier = Modifier.testTag("nav_bar_${tab.route}")'
+          old = '                                    label = { Text(label) },\n                                    modifier = Modifier.padding(top = 8.dp).testTag("nav_bar_${tab.route}")'
           new = '''                                    label = { Text(label) },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1),
@@ -414,6 +414,8 @@ jobs:
           s = s.replace(old, new, 1)
           if "selectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1)" not in s or "unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF1746D1)" not in s:
               raise SystemExit("Bottom navigation icons are not consistently Royal Blue")
+          if "Modifier.padding(top = 8.dp).testTag(\"nav_bar_${tab.route}\")" not in s:
+              raise SystemExit("Bottom navigation top spacing was not applied")
           s = s.replace(
               'containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars',
               'containerColor = MaterialTheme.colorScheme.primaryContainer,\n                            windowInsets = WindowInsets.navigationBars',
