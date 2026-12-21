@@ -699,8 +699,8 @@ jobs:
               raise SystemExit("Compact bottom navigation height patch failed")
           if "label = { Text(label) }" in nav:
               raise SystemExit("Bottom navigation text labels remain")
-          source = source[:nav_start] + nav + source[nav_end:]
-          main.write_text(source)
+          # Keep the original source slice intact until all nav edits are complete.
+          # Splicing here and again below used stale offsets and duplicated closing braces.
 
           home = root / "ui/home/HomeScreen.kt"
           feed = home.read_text()
