@@ -712,14 +712,14 @@ service cloud.firestore {
     match /posts/{postId} {
       allow get: if isSignedIn() && isValidId(postId) && (
         existing().authorId == request.auth.uid ||
-        ((!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||
+        existing().visibility == 'PUBLIC' ||
         (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
         isAdmin()
       );
 
       allow list: if isSignedIn() && (
         resource.data.authorId == request.auth.uid ||
-        ((!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||
+        resource.data.visibility == 'PUBLIC' ||
         isAdmin()
       );
 
@@ -1237,13 +1237,13 @@ service cloud.firestore {
     match /reels/{reelId} {
       allow get: if isSignedIn() && isValidId(reelId) && (
         existing().creatorId == request.auth.uid ||
-        ((!('archived' in existing()) || existing().archived != true) && existing().visibility == 'PUBLIC') ||
+        ((!('archived' in existing()) || existing().archived != true) && (!('isDraft' in existing()) || existing().isDraft != true) && existing().visibility == 'PUBLIC') ||
         (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().creatorId)) ||
         isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.creatorId == request.auth.uid ||
-        ((!('archived' in resource.data) || resource.data.archived != true) && resource.data.visibility == 'PUBLIC') ||
+        ((!('archived' in resource.data) || resource.data.archived != true) && (!('isDraft' in resource.data) || resource.data.isDraft != true) && resource.data.visibility == 'PUBLIC') ||
         isAdmin()
       );
 
