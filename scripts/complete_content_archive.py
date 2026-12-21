@@ -250,3 +250,211 @@ if "originalVisibility: String" not in archive_source or '"visibility" to row.or
 screen.write_text(archive_source)
 print("Archive feature patch verified: private archive, audience-preserving restore, permanent delete, Firestore validation.")
 print("Archive feature patch verified: route, menu, reversible delete, restore, permanent delete, Firestore rules.")
+
+
+# Extend Recently Deleted to Reels as well as posts. Deletes are reversible for 30 days.
+reels_repo = root / "app/src/main/java/com/example/data/repository/ReelsGroupsPagesRepository.kt"
+reels_source = reels_repo.read_text()
+old_delete_reel = """    suspend fun deleteReel(reelId: String): Result<Unit> {
+        return try {
+            requireUserId()
+            db.collection("reels").document(reelId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "reels/$reelId")
+            Result.failure(e)
+        }
+    }"""
+new_delete_reel = """    suspend fun deleteReel(reelId: String): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("reels").document(reelId)
+            db.runTransaction { tx ->
+                val snap = tx.get(ref)
+                check(snap.exists() && snap.getString("creatorId") == uid) { "Reel not found or not yours." }
+                tx.update(ref, mapOf(
+                    "archived" to true,
+                    "archivedAt" to FieldValue.serverTimestamp(),
+                    "archivedOriginalVisibility" to (snap.getString("visibility") ?: "PUBLIC"),
+                    "visibility" to "FRIENDS",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "reels/$reelId")
+            Result.failure(e)
+        }
+    }"""
+if old_delete_reel in reels_source:
+    reels_source = reels_source.replace(old_delete_reel, new_delete_reel, 1)
+elif new_delete_reel not in reels_source:
+    raise SystemExit("deleteReel implementation anchor missing")
+reels_repo.write_text(reels_source)
+
+rules_path = root / "firestore.rules"
+rules_source = rules_path.read_text()
+reel_validator = """             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEvent(data)"""
+reel_validator_new = """             (!('archived' in data) || data.archived is bool) &&
+             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&
+             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS']) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEvent(data)"""
+# Apply only to the Reel validator.
+reel_start = rules_source.index("    function isValidReel(data)")
+reel_end = rules_source.index("    function isValidEvent(data)", reel_start)
+reel_block = rules_source[reel_start:reel_end]
+if "archivedOriginalVisibility" not in reel_block:
+    old_tail = "             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);\n    }\n\n"
+    if old_tail not in reel_block:
+        raise SystemExit("Reel validator tail anchor missing")
+    reel_block = reel_block.replace(old_tail, """             (!('archived' in data) || data.archived is bool) &&
+             (!('archivedAt' in data) || isValidTimestamp(data.archivedAt)) &&
+             (!('archivedOriginalVisibility' in data) || data.archivedOriginalVisibility in ['PUBLIC', 'FRIENDS']) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+""", 1)
+    rules_source = rules_source[:reel_start] + reel_block + rules_source[reel_end:]
+
+reel_start = rules_source.index("    match /reels/{reelId} {")
+reel_end = rules_source.index("    match /events/{eventId} {", reel_start)
+reel_rules = rules_source[reel_start:reel_end]
+reel_rules = reel_rules.replace(
+    "existing().creatorId == request.auth.uid ||\n        existing().visibility == 'PUBLIC' ||",
+    "existing().creatorId == request.auth.uid ||\n        ((!('archived' in existing()) || existing().archived != true) && existing().visibility == 'PUBLIC') ||",
+    1
+)
+reel_rules = reel_rules.replace(
+    "resource.data.creatorId == request.auth.uid ||\n        resource.data.visibility == 'PUBLIC' ||",
+    "resource.data.creatorId == request.auth.uid ||\n        ((!('archived' in resource.data) || resource.data.archived != true) && resource.data.visibility == 'PUBLIC') ||",
+    1
+)
+old_owner_update = """(existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'hashtags', 'visibility', 'updatedAt'])) ||"""
+new_owner_update = """(existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'hashtags', 'visibility', 'updatedAt'])) ||
+                         (existing().creatorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'archivedAt', 'archivedOriginalVisibility', 'updatedAt'])) ||"""
+if "archivedOriginalVisibility" not in reel_rules:
+    if old_owner_update not in reel_rules:
+        raise SystemExit("Reel owner update rule anchor missing")
+    reel_rules = reel_rules.replace(old_owner_update, new_owner_update, 1)
+rules_source = rules_source[:reel_start] + reel_rules + rules_source[reel_end:]
+rules_path.write_text(rules_source)
+
+# Replace the post-only archive page with a mixed Posts + Reels recovery list.
+screen.write_text(r'''package com.example.ui.archive
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
+
+private data class ArchivedContentRow(
+    val id: String,
+    val collection: String,
+    val text: String,
+    val type: String,
+    val date: String,
+    val originalVisibility: String
+)
+
+@Composable
+fun ArchiveScreen(onBack: () -> Unit) {
+    var rows by remember { mutableStateOf<List<ArchivedContentRow>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var deleting by remember { mutableStateOf<ArchivedContentRow?>(null) }
+
+    LaunchedEffect(refresh) {
+        loading = true
+        errorText = null
+        try {
+            val uid = FirebaseAuth.getInstance().currentUser?.uid ?: error("সাইন ইন করুন")
+            val db = FirebaseFirestore.getInstance()
+            val postSnap = db.collection("posts").whereEqualTo("authorId", uid).whereEqualTo("archived", true).get().await()
+            val reelSnap = db.collection("reels").whereEqualTo("creatorId", uid).whereEqualTo("archived", true).get().await()
+            val posts = postSnap.documents.map { d ->
+                ArchivedContentRow(d.id, "posts", d.getString("text") ?: "মিডিয়া পোস্ট",
+                    d.getString("mediaType") ?: "POST", d.getTimestamp("archivedAt")?.toDate()?.toString() ?: "",
+                    d.getString("archivedOriginalVisibility") ?: "PUBLIC")
+            }
+            val reels = reelSnap.documents.map { d ->
+                ArchivedContentRow(d.id, "reels", d.getString("caption") ?: "ভিডিও রিল",
+                    "REEL", d.getTimestamp("archivedAt")?.toDate()?.toString() ?: "",
+                    d.getString("archivedOriginalVisibility") ?: "PUBLIC")
+            }
+            rows = (posts + reels).sortedByDescending { it.date }
+        } catch (e: Exception) {
+            errorText = e.localizedMessage ?: "Recently Deleted লোড করা যায়নি"
+        } finally {
+            loading = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Archive & Recently Deleted", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onBack) { Text("ফিরে যান") }
+        }
+        Text("পোস্ট ও রিল এখানে ব্যক্তিগতভাবে রাখা হয়। মুছে ফেলার পর ৩০ দিনের মধ্যে ফিরিয়ে আনুন; স্থায়ীভাবে মুছলে আর ফেরানো যাবে না।",
+            style = MaterialTheme.typography.bodySmall)
+        if (loading) CircularProgressIndicator()
+        errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (!loading && errorText == null && rows.isEmpty()) Text("এখানে কোনো আর্কাইভ করা পোস্ট বা রিল নেই।")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(rows, key = { "${it.collection}_${it.id}" }) { row ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(row.text, style = MaterialTheme.typography.bodyLarge)
+                        Text("${row.type} · ${row.date}", style = MaterialTheme.typography.labelSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                FirebaseFirestore.getInstance().collection(row.collection).document(row.id)
+                                    .update(mapOf("archived" to false, "archivedAt" to FieldValue.delete(),
+                                        "visibility" to row.originalVisibility,
+                                        "archivedOriginalVisibility" to FieldValue.delete(),
+                                        "updatedAt" to FieldValue.serverTimestamp()))
+                                    .addOnSuccessListener { refresh++ }
+                                    .addOnFailureListener { errorText = it.localizedMessage }
+                            }) { Text("ফিরিয়ে আনুন") }
+                            OutlinedButton(onClick = { deleting = row }) { Text("স্থায়ীভাবে মুছুন") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    deleting?.let { row ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text("স্থায়ীভাবে মুছবেন?") },
+            text = { Text("এই কনটেন্ট আর ফিরিয়ে আনা যাবে না।") },
+            confirmButton = { TextButton(onClick = {
+                FirebaseFirestore.getInstance().collection(row.collection).document(row.id).delete()
+                    .addOnSuccessListener { refresh++ }
+                    .addOnFailureListener { errorText = it.localizedMessage }
+                deleting = null
+            }) { Text("মুছুন") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("বাতিল") } })
+    }
+}
+''')
+print("Added reversible Reel archiving and mixed Posts/Reels Recently Deleted UI with Firestore owner-only updates.")
