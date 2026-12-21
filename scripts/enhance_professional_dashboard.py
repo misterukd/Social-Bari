@@ -51,7 +51,8 @@ fun DashboardScreen(onSubscribeClick: () -> Unit) {
     var days by remember { mutableStateOf(30) }
     var metrics by remember { mutableStateOf<ProfessionalMetrics?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }\n    var refresh by remember { mutableStateOf(0) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableStateOf(0) }
 
     LaunchedEffect(days, refresh) {
         loading = true
