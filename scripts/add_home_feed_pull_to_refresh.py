@@ -93,7 +93,14 @@ if pull_import not in s:
     anchor = "import androidx.compose.material3.Text\n"
     if anchor not in s:
         raise SystemExit("HomeScreen Material 3 import anchor not found")
-    s = s.replace(anchor, anchor + pull_import + "\n", 1)
+    s = s.replace(anchor, anchor + "import androidx.compose.material3.ExperimentalMaterial3Api\n" + pull_import + "\n", 1)
+if "import androidx.compose.material3.ExperimentalMaterial3Api" not in s:
+    raise SystemExit("ExperimentalMaterial3Api import verification failed")
+if "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nfun HomeScreen(" not in s:
+    anchor = "@Composable\nfun HomeScreen("
+    if anchor not in s:
+        raise SystemExit("HomeScreen composable annotation anchor not found")
+    s = s.replace(anchor, "@OptIn(ExperimentalMaterial3Api::class)\n" + anchor, 1)
 state_line = "    val isLoadingMore by feedViewModel.isLoadingMore.collectAsStateWithLifecycle()\n"
 if "val isRefreshing by feedViewModel.isRefreshing.collectAsStateWithLifecycle()" not in s:
     if state_line not in s:
