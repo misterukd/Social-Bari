@@ -6,7 +6,7 @@ const {
 const { test } = require("node:test");
 const fs = require("node:fs");
 const { ref, uploadBytes } = require("firebase/storage");
-const { serverTimestamp } = require("firebase/firestore");
+const { serverTimestamp, deleteField } = require("firebase/firestore");
 
 async function labeled(label, operation) {
   try { return await operation(); }
@@ -74,6 +74,20 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       }));
     console.log("RULE_TEST_STAGE: private_profile_details_passed");
 
+    // Legacy public profile fields remain hidden from other users and staff until owner migration.
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection("users").doc("alice_123").set({
+        userId: "alice_123", fullName: "Alice Rahman", username: "alice_bari",
+        profileVisibility: "PUBLIC", nickname: "Ali", birthDate: "1990-01-01",
+        friendsCount: 0, followersCount: 0, followingCount: 0, onboardingComplete: true,
+        createdAt: now, updatedAt: now,
+      });
+    });
+    await assertFails(bob.collection("users").doc("alice_123").get());
+    await assertFails(owner.collection("users").doc("alice_123").get());
+
+    // Per-field privacy: each value has an independently enforced read policy.
+
     // Per-field privacy: each value has an independently enforced read policy.
     const aliceFields = alice.collection("users").doc("alice_123").collection("profileFields");
     await assertSucceeds(aliceFields.doc("nickname").set({ ownerId: "alice_123", fieldId: "nickname", value: "Ali", visibility: "PUBLIC", updatedAt: now }));
@@ -91,6 +105,17 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "PUBLIC").get());
     await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
     await assertFails(charlieFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
+    // Only the owner can create the completion marker; after that, legacy values can be deleted.
+    const migrationMarker = aliceFields.doc("_migration");
+    await assertSucceeds(migrationMarker.set({ ownerId: "alice_123", fieldId: "_migration", status: "COMPLETE", version: 1, updatedAt: now }));
+    await assertFails(bobFields.doc("_migration").set({ ownerId: "alice_123", fieldId: "_migration", status: "COMPLETE", version: 1, updatedAt: now }));
+    await assertSucceeds(alice.collection("users").doc("alice_123").update({
+      nickname: deleteField(), birthDate: deleteField(),
+      fieldVisibility: { nickname: "PUBLIC", birthDate: "ONLY_ME" },
+      updatedAt: now,
+    }));
+    await assertSucceeds(owner.collection("users").doc("alice_123").get());
+    await assertSucceeds(bob.collection("users").doc("alice_123").get());
     console.log("RULE_TEST_STAGE: per_field_profile_privacy_passed");
 
     // Saved Collections: owner can move a saved item between collections, but
