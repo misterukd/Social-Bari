@@ -694,6 +694,14 @@ jobs:
           grep -Fq 'favoriteBook' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
           echo "Verified extended profile fields are editable and written to Firestore."
 
+      - name: Add Social-Bari profile QR code
+        run: |
+          python3 scripts/add_profile_qr_code.py source/socialbari_work
+          grep -Fq 'profile_qr_button' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          grep -Fq 'QRCodeWriter()' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          grep -Fq 'com.google.zxing:core:3.5.3' source/socialbari_work/app/build.gradle.kts
+          echo "Verified profile QR code generation and sharing integration."
+
       - name: Add advanced search filters for all content types
         run: |
           python3 scripts/add_advanced_search_filters.py source/socialbari_work
