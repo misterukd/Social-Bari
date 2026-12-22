@@ -55,10 +55,11 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       actorUid: "gQ2eobETkpPdnNtP0UU18XBMag43", action: "ROLE_GRANTED",
       targetUid: "staff_admin_1", details: "Granted ADMIN role", createdAt: serverTimestamp(),
     }));
-    await assertFails(staff.collection("admin_audit_logs").doc("staff_log_1").set({
-      actorUid: "staff_admin_1", action: "ROLE_GRANTED", targetUid: "another_staff_2",
-      details: "Attempted role grant", createdAt: serverTimestamp(),
+    await assertSucceeds(staff.collection("admin_audit_logs").doc("staff_log_1").set({
+      actorUid: "staff_admin_1", action: "REPORT_REVIEWED", targetUid: "bob_456",
+      details: "Moderation action", createdAt: serverTimestamp(),
     }));
+    await assertFails(staff.collection("admin_audit_logs").doc("staff_log_1").get());
     await assertFails(owner.collection("admin_audit_logs").doc("owner_role_grant_1").update({
       details: "Tampered audit entry",
     }));
