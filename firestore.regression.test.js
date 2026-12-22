@@ -74,6 +74,25 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       }));
     console.log("RULE_TEST_STAGE: private_profile_details_passed");
 
+    // Per-field privacy: each value has an independently enforced read policy.
+    const aliceFields = alice.collection("users").doc("alice_123").collection("profileFields");
+    await assertSucceeds(aliceFields.doc("nickname").set({ ownerId: "alice_123", fieldId: "nickname", value: "Ali", visibility: "PUBLIC", updatedAt: now }));
+    await assertSucceeds(aliceFields.doc("workplace").set({ ownerId: "alice_123", fieldId: "workplace", value: "Private office", visibility: "FRIENDS", updatedAt: now }));
+    await assertSucceeds(aliceFields.doc("birthDate").set({ ownerId: "alice_123", fieldId: "birthDate", value: "1990-01-01", visibility: "ONLY_ME", updatedAt: now }));
+    const bobFields = bob.collection("users").doc("alice_123").collection("profileFields");
+    const charlieFields = charlie.collection("users").doc("alice_123").collection("profileFields");
+    await assertSucceeds(bobFields.doc("nickname").get());
+    await assertFails(bobFields.doc("workplace").get());
+    await assertFails(bobFields.doc("birthDate").get());
+    await assertFails(charlieFields.doc("nickname").set({ ownerId: "alice_123", fieldId: "nickname", value: "Tamper", visibility: "PUBLIC", updatedAt: now }));
+    await assertSucceeds(alice.collection("friendships").doc("alice_123_bob_456").set({ userA: "alice_123", userB: "bob_456", userIds: ["alice_123", "bob_456"], createdAt: now }));
+    await assertSucceeds(bobFields.doc("workplace").get());
+    await assertFails(charlieFields.doc("workplace").get());
+    await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "PUBLIC").get());
+    await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
+    await assertFails(charlieFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
+    console.log("RULE_TEST_STAGE: per_field_profile_privacy_passed");
+
     // Saved Collections: owner can move a saved item between collections, but
     // another signed-in user cannot change or read that saved record.
     await assertSucceeds(alice.collection("saved_posts").doc("alice_123_post_1").set({
