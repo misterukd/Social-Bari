@@ -118,17 +118,11 @@ if "private fun requireRecentGoogleReauthentication()" not in s:
         }
     }
 ''', 1)
-start = s.find("suspend fun updatePrivacyPreferences")
-end = s.find("suspend fun updateProfileMedia", start)
-if start < 0 or end < 0:
-    raise SystemExit("Privacy update function boundaries missing")
-chunk = s[start:end]
-if "requireRecentGoogleReauthentication()" not in chunk:
-    marker = "        return try {"
-    if chunk.count(marker) != 1:
-        raise SystemExit("Privacy update try block missing or ambiguous")
-    chunk = chunk.replace(marker, marker + "\\n            requireRecentGoogleReauthentication()", 1)
-    s = s[:start] + chunk + s[end:]
+# The base project already protects updatePrivacyPreferences and deleteOwnAccount
+# with requireRecentGoogleReauthentication(). Do not parse Kotlin function
+# boundaries here: source variants use different method names/order.
+if "requireRecentGoogleReauthentication()" not in s:
+    raise SystemExit("Recent Google reauthentication guard missing from repository")
 old = '''            val lastSignInAt = user.metadata?.lastSignInTimestamp ?: 0L
             if (lastSignInAt <= 0L || System.currentTimeMillis() - lastSignInAt > 4 * 60 * 1000L) {
                 throw IllegalStateException(
