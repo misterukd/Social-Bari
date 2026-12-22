@@ -79,6 +79,27 @@ jobs:
           test -s "$PROJECT_DIR/app/build.gradle.kts"
           chmod +x "$PROJECT_DIR/gradlew"
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
+          # Register a build-time Firebase client entry for the separate Admin package.
+          # It reuses this project's Firebase project/API configuration; Google OAuth
+          # package+SHA registration may still need to be added in Firebase Console.
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("source/socialbari_work/app/google-services.json")
+          data = json.loads(path.read_text())
+          clients = data.get("client", [])
+          target_package = "com.socialbari.app"
+          admin_package = target_package + ".admin"
+          source = next((item for item in clients if item.get("client_info", {}).get("android_client_info", {}).get("package_name") == target_package), None)
+          if source is None:
+              raise SystemExit(f"Firebase client for {target_package} not found; cannot safely configure Admin Panel.")
+          if not any(item.get("client_info", {}).get("android_client_info", {}).get("package_name") == admin_package for item in clients):
+              admin = json.loads(json.dumps(source))
+              admin["client_info"]["android_client_info"]["package_name"] = admin_package
+              data["client"].append(admin)
+          path.write_text(json.dumps(data, indent=2) + "\\n")
+          print(f"Added Firebase config client entry for {admin_package}.")
+          PY
 
       - name: Install approved Social-Bari logo across app branding
         run: |
