@@ -59,7 +59,14 @@ if "val context = LocalContext.current" not in s:
 if "val credentialManager = remember(context)" not in s:
     s = s.replace("    val settingsScope = rememberCoroutineScope()", "    val settingsScope = rememberCoroutineScope()\\n    val credentialManager = remember(context) { CredentialManager.create(context) }\\n    var reauthBusy by remember { mutableStateOf(false) }\\n    var reauthMessage by remember { mutableStateOf<String?>(null) }", 1)
 if "settings_google_reauthenticate_button" not in s:
-    if anchor not in s: raise SystemExit("Google recovery Settings anchor missing")
+    anchor = """                    TextButton(
+                        onClick = { uriHandler.openUri("https://accounts.google.com/signin/recovery") },
+                        modifier = Modifier.fillMaxWidth().testTag("settings_google_account_recovery")
+                    ) {
+                        Text(stringResource(R.string.settings_google_recovery))
+                    }"""
+    if anchor not in s:
+        raise SystemExit("Google recovery Settings anchor missing; refusing to insert the reauthentication action at an unknown location")
     s = s.replace(anchor, anchor + '''
                     OutlinedButton(
                         enabled = !reauthBusy,
