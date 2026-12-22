@@ -800,12 +800,13 @@ service cloud.firestore {
     }
 
     match /posts/{postId} {
-      allow get: if isSignedIn() && isValidId(postId) && (
-        existing().authorId == request.auth.uid ||
-        existing().visibility == 'PUBLIC' ||
-        (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
-        isAdmin()
-      );
+      allow get: if isSignedIn() && isValidId(postId) &&
+        !isBlockedEitherWay(request.auth.uid, existing().authorId) && (
+          existing().authorId == request.auth.uid ||
+          existing().visibility == 'PUBLIC' ||
+          (existing().visibility == 'FRIENDS' && areFriends(request.auth.uid, existing().authorId)) ||
+          isAdmin()
+        );
 
       allow list: if isSignedIn() && (
         resource.data.authorId == request.auth.uid ||
@@ -849,6 +850,7 @@ service cloud.firestore {
 
     match /comments/{commentId} {
       allow get: if isSignedIn() && isValidId(commentId) &&
+                    !isBlockedEitherWay(request.auth.uid, existing().authorId) &&
                     (existing().authorId == request.auth.uid || existing().audience == 'PUBLIC' || isAdmin());
       allow list: if isSignedIn() &&
                      (resource.data.authorId == request.auth.uid || resource.data.audience == 'PUBLIC' || isAdmin());
