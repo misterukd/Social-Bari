@@ -1222,6 +1222,8 @@ jobs:
       - name: Apply compact Facebook-style Comments UI
         run: |
           python3 scripts/compact_comments_ui.py source/socialbari_work
+          python3 scripts/fix_comments_loading.py source/socialbari_work
+          grep -Fq '_activeComments.value = UiState.Error(message)' source/socialbari_work/app/src/main/java/com/example/ui/home/FeedViewModel.kt
           grep -Fq 'DialogProperties(usePlatformDefaultWidth = false)' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt
           ! sed -n '/fun CommentsDialog(/,/private fun CommentItemBlock(/p' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt | grep -Fq 'confirmButton'
           echo "Verified compact comments sheet, persistent composer and existing comment actions."
