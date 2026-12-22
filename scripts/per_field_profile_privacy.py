@@ -24,22 +24,19 @@ method='''    /** Owner-only migration: move legacy public/private profile value
         val privateRef = userRef.collection("private").document("profileDetails")
         val fieldIds = listOf("nickname", "occupation", "workplace", "education", "website", "interests", "birthDate", "gender", "maritalStatus", "bloodGroup", "permanentAddress", "favoriteQuote", "familyInfo", "skills", "languages", "favoriteSong", "favoriteMovie", "favoriteBook")
         db.runTransaction { tx ->
+            val markerRef = userRef.collection("profileFields").document("_migration")
+            if (tx.get(markerRef).exists()) return@runTransaction null
             val publicSnapshot = tx.get(userRef)
             val privateSnapshot = tx.get(privateRef)
-            val fieldRefs = fieldIds.associateWith { userRef.collection("profileFields").document(it) }
-            val fieldSnapshots = fieldRefs.mapValues { (_, ref) -> tx.get(ref) }
             if (!publicSnapshot.exists()) return@runTransaction null
             val oldPrivacy = publicSnapshot.get("fieldVisibility") as? Map<*, *>
             val overall = publicSnapshot.getString("profileVisibility") ?: "PUBLIC"
             val writes = mutableListOf<Pair<com.google.firebase.firestore.DocumentReference, Map<String, Any>>>()
             fieldIds.forEach { key ->
-                val existingField = fieldSnapshots[key]
-                val oldValue = publicSnapshot.getString(key) ?: privateSnapshot.getString(key)
-                val existingValue = existingField?.getString("value")
-                val value = existingValue ?: oldValue
+                val value = publicSnapshot.getString(key) ?: privateSnapshot.getString(key)
                 if (!value.isNullOrBlank()) {
                     val defaultVisibility = if (key in listOf("birthDate", "gender", "maritalStatus", "bloodGroup", "permanentAddress")) "ONLY_ME" else when (overall) { "FRIENDS" -> "FRIENDS"; "PRIVATE" -> "ONLY_ME"; else -> "PUBLIC" }
-                    val visibility = (oldPrivacy?.get(key) as? String)?.takeIf { it in listOf("PUBLIC", "FRIENDS", "ONLY_ME") } ?: existingField?.getString("visibility") ?: defaultVisibility
+                    val visibility = (oldPrivacy?.get(key) as? String)?.takeIf { it in listOf("PUBLIC", "FRIENDS", "ONLY_ME") } ?: defaultVisibility
                     writes += fieldRefs.getValue(key) to mapOf("ownerId" to userId, "fieldId" to key, "value" to value, "visibility" to visibility, "updatedAt" to FieldValue.serverTimestamp())
                 }
             }
