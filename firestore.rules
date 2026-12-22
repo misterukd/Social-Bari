@@ -500,22 +500,22 @@ service cloud.firestore {
     // --- 1. USERS & PRIVATE ACCOUNT INFO ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (
-        request.auth.uid == userId || isAdmin() || (
+        request.auth.uid == userId || (
           !('nickname' in existing()) && !('occupation' in existing()) && !('workplace' in existing()) &&
           !('education' in existing()) && !('website' in existing()) && !('interests' in existing()) &&
           !('birthDate' in existing()) && !('gender' in existing()) && !('maritalStatus' in existing()) &&
           !('bloodGroup' in existing()) && !('permanentAddress' in existing()) &&
           !('favoriteQuote' in existing()) && !('familyInfo' in existing()) && !('skills' in existing()) &&
           !('languages' in existing()) && !('favoriteSong' in existing()) && !('favoriteMovie' in existing()) && !('favoriteBook' in existing()) &&
-          (existing().profileVisibility == 'PUBLIC' ||
+          (isAdmin() || existing().profileVisibility == 'PUBLIC' ||
            (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId)))
         )
       );
 
       allow list: if isSignedIn() && (
-        resource.data.userId == request.auth.uid || isAdmin() || (
+        resource.data.userId == request.auth.uid || (
           !resource.data.keys().hasAny(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook']) &&
-          resource.data.profileVisibility == 'PUBLIC'
+          (isAdmin() || resource.data.profileVisibility == 'PUBLIC')
         )
       );
 
