@@ -92,16 +92,30 @@ jobs:
           fi
           echo "Permanent signing key verified: $ACTUAL_SHA1"
 
+      - name: Diagnose Kotlin Compose plugin resolution
+        run: |
+          echo '--- Root Gradle plugins ---'
+          sed -n '1,100p' source/socialbari_work/build.gradle.kts
+          echo '--- Plugin repositories ---'
+          sed -n '1,160p' source/socialbari_work/settings.gradle.kts
+          echo '--- Compose plugin marker availability ---'
+          for URL in \
+            https://plugins.gradle.org/m2/org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin/2.4.21/org.jetbrains.kotlin.plugin.compose.gradle.plugin-2.4.21.pom \
+            https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin/2.4.21/org.jetbrains.kotlin.plugin.compose.gradle.plugin-2.4.21.pom; do
+            echo "$URL"
+            curl -sSIL --max-time 20 "$URL" | head -n 5 || true
+          done
+
       # The project's existing Robolectric test has an unrelated SDK-provider failure
       # on the hosted runner. Report it, but do not block the APK packaging step.
       - name: Run Android unit tests (non-blocking)
         working-directory: source/socialbari_work
         continue-on-error: true
-        run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest
+        run: ./gradlew --no-daemon --max-workers=2 --info testDebugUnitTest
 
       - name: Build Admin Panel APK
         working-directory: source/socialbari_work
-        run: ./gradlew --no-daemon --max-workers=2 assembleDebug
+        run: ./gradlew --no-daemon --max-workers=2 --info assembleDebug
 
       - name: Verify APK
         run: |
