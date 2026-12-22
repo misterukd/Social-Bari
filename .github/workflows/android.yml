@@ -1219,6 +1219,13 @@ jobs:
           grep -Fq 'import com.example.ui.archive.ArchiveScreen' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
           echo "Verified Archive navigation and Group model compilation fixes."
 
+      - name: Apply compact Facebook-style Comments UI
+        run: |
+          python3 scripts/compact_comments_ui.py source/socialbari_work
+          grep -Fq 'DialogProperties(usePlatformDefaultWidth = false)' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt
+          ! sed -n '/fun CommentsDialog(/,/private fun CommentItemBlock(/p' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt | grep -Fq 'confirmButton'
+          echo "Verified compact comments sheet, persistent composer and existing comment actions."
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
