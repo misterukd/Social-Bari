@@ -41,6 +41,39 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
 
+    // Sensitive profile details live only in the owner's private subdocument.
+    const alicePrivateProfile = alice.collection("users").doc("alice_123")
+      .collection("private").doc("profileDetails");
+    await assertSucceeds(alicePrivateProfile.set({
+      userId: "alice_123",
+      birthDate: "1990-01-01",
+      gender: "Not specified",
+      maritalStatus: "Private",
+      bloodGroup: "O+",
+      permanentAddress: "Private address",
+      updatedAt: now,
+    }));
+    await assertSucceeds(alicePrivateProfile.get());
+    await assertFails(bob.collection("users").doc("alice_123")
+      .collection("private").doc("profileDetails").get());
+    await assertFails(charlie.collection("users").doc("alice_123")
+      .collection("private").doc("profileDetails").get());
+    await assertSucceeds(alicePrivateProfile.update({
+      permanentAddress: "Updated private address",
+      updatedAt: new Date(Date.now() - 500),
+    }));
+    await assertFails(alicePrivateProfile.update({
+      publicEmail: "leak@example.invalid",
+      updatedAt: new Date(Date.now() - 400),
+    }));
+    await assertFails(bob.collection("users").doc("alice_123")
+      .collection("private").doc("profileDetails").set({
+        userId: "alice_123",
+        bloodGroup: "A+",
+        updatedAt: now,
+      }));
+    console.log("RULE_TEST_STAGE: private_profile_details_passed");
+
     // Saved Collections: owner can move a saved item between collections, but
     // another signed-in user cannot change or read that saved record.
     await assertSucceeds(alice.collection("saved_posts").doc("alice_123_post_1").set({
