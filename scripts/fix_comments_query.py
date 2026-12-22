@@ -4,6 +4,25 @@ import sys
 root = Path(sys.argv[1])
 p = root / "app/src/main/java/com/example/data/repository/FeedRepository.kt"
 s = p.read_text(encoding="utf-8")
+
+if "observeBlockedUserIds(uid)" in s and "fun observeComments(targetId:" in s:
+    s = s.replace(
+        '.orderBy("createdAt", Query.Direction.ASCENDING)\n                    .limit(100L)',
+        '.limit(100L)',
+        1
+    )
+    old = ".filter { it.authorId !in blockedIds }"
+    new = """.filter { it.authorId !in blockedIds }.sortedWith(
+                    compareBy<PostComment> { it.createdAt?.seconds ?: Long.MIN_VALUE }
+                        .thenBy { it.createdAt?.nanoseconds ?: 0 }
+                        .thenBy { it.id }
+                )"""
+    if old in s and "compareBy<PostComment>" not in s:
+        s = s.replace(old, new, 1)
+    p.write_text(s, encoding="utf-8")
+    print("Updated blocked-aware comments query; comments are sorted locally without a composite index.")
+    raise SystemExit(0)
+
 old = """    fun observeComments(targetId: String): Flow<List<PostComment>> = flow {
         requireUserId()
         val path = "comments"
