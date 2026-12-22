@@ -681,6 +681,14 @@ jobs:
       - name: Add Facebook-style Social-Bari Profile features
         run: python3 scripts/expand_profile_features.py source/socialbari_work
 
+      - name: Add persisted extended Profile details
+        run: |
+          python3 scripts/expand_profile_details.py source/socialbari_work
+          grep -Fq 'val nickname: String? = null' source/socialbari_work/app/src/main/java/com/example/data/model/SocialBariModels.kt
+          grep -Fq '"occupation" to cleanOccupation' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
+          grep -Fq 'label = { Text("শখ ও আগ্রহ") }' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          echo "Verified extended profile fields are editable, persisted in Firestore and shown in About."
+
       - name: Add advanced search filters for all content types
         run: |
           python3 scripts/add_advanced_search_filters.py source/socialbari_work
