@@ -128,7 +128,10 @@ rules.write_text(r, encoding="utf-8")
 
 # Verify the public write no longer includes sensitive values and private reads are owner-only.
 repo_text = repo.read_text(encoding="utf-8")
-assert '"birthDate" to cleanBirthDate' not in repo_text
+public_update = repo_text.split("batch.update(", 1)[1].split("batch.set(", 1)[0]
+assert '"birthDate" to cleanBirthDate' not in public_update
+assert '"bloodGroup" to cleanBloodGroup' not in public_update
+assert '"permanentAddress" to cleanPermanentAddress' not in public_update
 assert 'document("profileDetails")' in repo_text
 assert 'auth.currentUser?.uid != userId' in repo_text
 assert "docId == 'profileDetails'" in r
