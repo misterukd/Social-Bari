@@ -135,7 +135,7 @@ if "profileOpenRequest: Pair<String, Long>?" not in sig:
         raise SystemExit("SocialBariAppShell signature anchor missing")
 
 if "LaunchedEffect(profileOpenRequest?.second)" not in s:
-    anchor = "    val navController = rememberNavController()"
+    anchor = "    val backStackEntry by navController.currentBackStackEntryAsState()"
     effect = """    LaunchedEffect(profileOpenRequest?.second) {
         val userId = profileOpenRequest?.first
         if (!userId.isNullOrBlank()) {
