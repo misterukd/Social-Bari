@@ -691,7 +691,7 @@ service cloud.firestore {
         incoming().action is string && incoming().action.size() <= 80 &&
         incoming().targetUid is string && incoming().targetUid.size() <= 128 &&
         (!('details' in incoming()) || (incoming().details is string && incoming().details.size() <= 300)) &&
-        incoming().createdAt == request.time &&
+        isValidTimestamp(incoming().createdAt) &&
         incoming().keys().hasOnly(['actorUid', 'action', 'targetUid', 'details', 'createdAt']);
       allow update, delete: if false;
     }
