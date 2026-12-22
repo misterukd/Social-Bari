@@ -695,6 +695,9 @@ jobs:
           python3 scripts/strict_admin_role_check.py source/socialbari_work
           python3 scripts/enable_staff_audit_events.py source/socialbari_work
           python3 scripts/log_moderation_actions.py source/socialbari_work
+          python3 scripts/add_owner_admin_audit_view.py source/socialbari_work
+          grep -Fq 'observeOwnerAdminAuditLogs()' source/socialbari_work/app/src/main/java/com/example/data/repository/EventsMarketplaceModerationRepository.kt
+          grep -Fq 'Activity & Roles' source/socialbari_work/app/src/main/java/com/example/ui/secondary/SearchAndModerationScreens.kt
           grep -Fq 'admin_audit_logs' source/socialbari_work/app/src/main/java/com/example/data/repository/EventsMarketplaceModerationRepository.kt
           grep -Fq 'role.getBoolean("active") == true' source/socialbari_work/app/src/main/java/com/example/data/repository/EventsMarketplaceModerationRepository.kt
           grep -Fq 'observeBlockedUserIds(uid)' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
