@@ -68,9 +68,9 @@ jobs:
           }'''
           if "pluginManagement {" in settings_text:
               if "org.jetbrains.kotlin.plugin.compose" not in settings_text:
-                  settings_text = settings_text.replace("pluginManagement {", "pluginManagement {\\n    " + strategy, 1)
+                  settings_text = settings_text.replace("pluginManagement {", "pluginManagement {\n    " + strategy, 1)
           else:
-              settings_text = "pluginManagement {\\n    repositories { google(); mavenCentral(); gradlePluginPortal() }\\n    " + strategy + "\\n}\\n\\n" + settings_text
+              settings_text = "pluginManagement {\n    repositories { google(); mavenCentral(); gradlePluginPortal() }\n    " + strategy + "\n}\n\n" + settings_text
           settings.write_text(settings_text)
           print("Compose plugin resolution mapped directly to Maven Central artifact.")
           PY
