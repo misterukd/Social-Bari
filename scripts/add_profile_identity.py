@@ -15,7 +15,7 @@ helper = """private fun stableSocialBariProfileId(userId: String): String {
 
 """
 if "private fun stableSocialBariProfileId(" not in source:
-    anchor = "private fun AboutRow(label: String, value: String) {"
+    anchor = "@Composable\\nprivate fun AboutRow(label: String, value: String) {"
     if source.count(anchor) != 1:
         raise SystemExit("Profile ID insertion anchor missing or ambiguous")
     source = source.replace(anchor, helper + anchor, 1)
