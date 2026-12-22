@@ -47,7 +47,7 @@ replace_once(repo,
 replace_once(repo,
 '''        val cleanCity = city?.trim()?.take(80) ?: ""
 
-        var path = "users/\${currentProfile.userId}"''',
+        var path = "users/${currentProfile.userId}"''',
 '''        val cleanCity = city?.trim()?.take(80) ?: ""
         val cleanNickname = nickname?.trim()?.take(40) ?: ""
         val cleanOccupation = occupation?.trim()?.take(80) ?: ""
@@ -56,7 +56,7 @@ replace_once(repo,
         val cleanWebsite = website?.trim()?.take(200) ?: ""
         val cleanInterests = interests?.trim()?.take(240) ?: ""
 
-        var path = "users/\${currentProfile.userId}"''')
+        var path = "users/${currentProfile.userId}"''')
 replace_once(repo,
 '''                    "city" to cleanCity,
                     "profileVisibility" to visibility.name,''',
