@@ -15,6 +15,7 @@ on:
   push:
     branches:
       - main
+      - premium-ui-redesign
     paths:
       - "Social-Bari-Premium-Completee.zip"
       - "google-services.json"
