@@ -62,8 +62,7 @@ replace_once(repo,
                     "bloodGroup" to cleanBloodGroup,
                     "permanentAddress" to cleanPermanentAddress,
                     "updatedAt" to FieldValue.serverTimestamp()
-                ),
-                SetOptions.merge()
+                )
             )
             batch.commit().await()
             Result.success(Unit)''')
