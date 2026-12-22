@@ -97,7 +97,7 @@ jobs:
               admin = json.loads(json.dumps(source))
               admin["client_info"]["android_client_info"]["package_name"] = admin_package
               data["client"].append(admin)
-          path.write_text(json.dumps(data, indent=2) + "\\n")
+          path.write_text(json.dumps(data, indent=2) + "\n")
           print(f"Added Firebase config client entry for {admin_package}.")
           PY
 
