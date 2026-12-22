@@ -693,7 +693,6 @@ jobs:
           python3 scripts/add_email_verification_security.py source/socialbari_work
           python3 scripts/filter_blocked_social_surfaces.py source/socialbari_work
           python3 scripts/strict_admin_role_check.py source/socialbari_work
-          python3 scripts/enable_staff_audit_events.py source/socialbari_work
           python3 scripts/log_moderation_actions.py source/socialbari_work
           python3 scripts/add_owner_admin_audit_view.py source/socialbari_work
           grep -Fq 'observeOwnerAdminAuditLogs()' source/socialbari_work/app/src/main/java/com/example/data/repository/EventsMarketplaceModerationRepository.kt
