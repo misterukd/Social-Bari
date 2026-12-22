@@ -6,19 +6,25 @@ p = root / "app/src/main/java/com/example/data/repository/FeedRepository.kt"
 s = p.read_text(encoding="utf-8")
 
 if "observeBlockedUserIds(uid)" in s and "fun observeComments(targetId:" in s:
-    s = s.replace(
+    start = s.index("    fun observeComments(targetId:")
+    end = s.find("\n    fun ", start + 8)
+    if end < 0:
+        end = s.rfind("\n}")
+    fn = s[start:end]
+    fn = fn.replace(
         '.orderBy("createdAt", Query.Direction.ASCENDING)\n                    .limit(100L)',
         '.limit(100L)',
         1
     )
-    old = ".filter { it.authorId !in blockedIds }"
-    new = """.filter { it.authorId !in blockedIds }.sortedWith(
+    old_filter = ".filter { it.authorId !in blockedIds }"
+    new_filter = """.filter { it.authorId !in blockedIds }.sortedWith(
                     compareBy<PostComment> { it.createdAt?.seconds ?: Long.MIN_VALUE }
                         .thenBy { it.createdAt?.nanoseconds ?: 0 }
                         .thenBy { it.id }
                 )"""
-    if old in s and "compareBy<PostComment>" not in s:
-        s = s.replace(old, new, 1)
+    if old_filter in fn and "compareBy<PostComment>" not in fn:
+        fn = fn.replace(old_filter, new_filter, 1)
+    s = s[:start] + fn + s[end:]
     p.write_text(s, encoding="utf-8")
     print("Updated blocked-aware comments query; comments are sorted locally without a composite index.")
     raise SystemExit(0)
