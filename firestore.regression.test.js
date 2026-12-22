@@ -227,6 +227,15 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       createdAt: now, updatedAt: now,
     }));
     await assertFails(bob.collection("messages").doc("blocked_pair_old_message").get());
+    // Reports are private to their reporter and approved moderators/Owner.
+    await assertSucceeds(charlie.collection("reports").doc("charlie_report_1").set({
+      reporterId: "charlie_789", targetType: "USER", targetId: "bob_456",
+      reason: "Harassment", details: "Regression test report", status: "PENDING",
+      createdAt: now, updatedAt: now,
+    }));
+    await assertSucceeds(charlie.collection("reports").doc("charlie_report_1").get());
+    await assertFails(bob.collection("reports").doc("charlie_report_1").get());
+    await assertSucceeds(owner.collection("reports").doc("charlie_report_1").get());
     console.log("RULE_TEST_STAGE: mutual_block_enforcement_passed");
 
     console.log("RULE_TEST_STAGE: friend_requests");
