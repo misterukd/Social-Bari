@@ -16,9 +16,9 @@ assert s.count(anchor)==1
 s=s.replace(anchor,replace,1)
 repo.write_text(s)
 r=rules.read_text()
-anchor='''                          getAfter(/databases/$(database)/documents/users/$(userId)/private/profileDetails).data.userId == request.auth.uid)
+old='''                          getAfter(/databases/$(database)/documents/users/$(userId)/private/profileDetails).data.userId == request.auth.uid)
                        );'''
-replace='''                          getAfter(/databases/$(database)/documents/users/$(userId)/private/profileDetails).data.userId == request.auth.uid) ||
+new='''                          getAfter(/databases/$(database)/documents/users/$(userId)/private/profileDetails).data.userId == request.auth.uid) ||
                          (request.auth.uid == userId &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook', 'fieldVisibility', 'updatedAt']) &&
                           !('nickname' in incoming()) && !('occupation' in incoming()) && !('workplace' in incoming()) &&
@@ -32,24 +32,11 @@ replace='''                          getAfter(/databases/$(database)/documents/u
                           getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.status == 'COMPLETE')
                        );'''
 if "private/profileDetails)" in r:
-    if r.count(anchor) != 1: raise SystemExit("Legacy migration rule ending missing/ambiguous")
-    r = r.replace(anchor, replace, 1)
+    if r.count(old)!=1: raise SystemExit("Legacy migration rule ending missing/ambiguous")
+    r=r.replace(old,new,1)
 else:
-    raise SystemExit("Expected legacy private migration branch was not found.")replace='''                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])) ||
-                         (request.auth.uid == userId &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook', 'fieldVisibility', 'updatedAt']) &&
-                          !('nickname' in incoming()) && !('occupation' in incoming()) && !('workplace' in incoming()) &&
-                          !('education' in incoming()) && !('website' in incoming()) && !('interests' in incoming()) &&
-                          !('birthDate' in incoming()) && !('gender' in incoming()) && !('maritalStatus' in incoming()) &&
-                          !('bloodGroup' in incoming()) && !('permanentAddress' in incoming()) &&
-                          !('favoriteQuote' in incoming()) && !('familyInfo' in incoming()) && !('skills' in incoming()) &&
-                          !('languages' in incoming()) && !('favoriteSong' in incoming()) && !('favoriteMovie' in incoming()) && !('favoriteBook' in incoming()) &&
-                          existsAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration) &&
-                          getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.ownerId == userId &&
-                          getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.status == 'COMPLETE')
-                       );'''
-assert r.count(anchor)==1
-r=r.replace(anchor,replace,1)
+    # Some rule snapshots already have the new per-field migration branch.
+    if "profileFields/_migration" not in r: raise SystemExit("No migration rule branch found")
 anchor='''        allow create, update: if isSignedIn() && request.auth.uid == userId &&
           request.resource.data.keys().hasOnly(['ownerId', 'fieldId', 'value', 'visibility', 'updatedAt']) &&
           request.resource.data.ownerId == userId && request.resource.data.fieldId == fieldId &&
@@ -69,7 +56,9 @@ replace='''        allow create, update: if isSignedIn() && request.auth.uid == 
            request.resource.data.visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&
            request.resource.data.updatedAt is timestamp)
         );'''
-assert r.count(anchor)==1
-r=r.replace(anchor,replace,1)
+if anchor in r:
+    r=r.replace(anchor,replace,1)
+elif "fieldId == '_migration'" not in r:
+    raise SystemExit("Profile field rule anchor missing/ambiguous")
 rules.write_text(r)
 print("Owner-only migration marker and post-write Firestore cleanup guard applied.")
