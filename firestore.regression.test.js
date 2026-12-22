@@ -38,6 +38,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const alice = env.authenticatedContext("alice_123").firestore();
     const bob = env.authenticatedContext("bob_456").firestore();
     const charlie = env.authenticatedContext("charlie_789").firestore();
+    const friend = env.authenticatedContext("friend_999").firestore();
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
     const staff = env.authenticatedContext("staff_admin_1").firestore();
@@ -132,7 +133,13 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertFails(bobFields.doc("workplace").get());
     await assertFails(bobFields.doc("birthDate").get());
     await assertFails(charlieFields.doc("nickname").set({ ownerId: "alice_123", fieldId: "nickname", value: "Tamper", visibility: "PUBLIC", updatedAt: now }));
-    await assertSucceeds(aliceFields.doc("workplace").get());
+    await assertSucceeds(alice.collection("friendships").doc("alice_123_friend_999").set({
+      userA: "alice_123", userB: "friend_999",
+      userIds: ["alice_123", "friend_999"], createdAt: now,
+    }));
+    const friendFields = friend.collection("users").doc("alice_123").collection("profileFields");
+    await assertSucceeds(friendFields.doc("workplace").get());
+        await assertSucceeds(aliceFields.doc("workplace").get());
     await assertFails(charlieFields.doc("workplace").get());
     await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "PUBLIC").get());
     await assertFails(charlieFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
