@@ -2,20 +2,14 @@ name: Deploy Social-Bari Firestore and Storage Rules (Spark)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, premium-ui-redesign]
-    paths:
-      - "firestore.rules"
-      - "storage.rules"
-      - "firebase.json"
-      - "firestore.indexes.json"
-      - ".github/workflows/deploy-firestore-rules.yml"
+  # Production deployment is manual only. Feature-branch pushes must never deploy rules.
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
