@@ -690,6 +690,9 @@ jobs:
           python3 scripts/per_field_profile_privacy.py source/socialbari_work
           python3 scripts/finalize_per_field_privacy.py source/socialbari_work
           python3 scripts/secure_profile_migration_marker.py source/socialbari_work
+          python3 scripts/add_email_verification_security.py source/socialbari_work
+          grep -Fq 'refreshEmailVerification()' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
+          grep -Fq 'settings_send_verification_button' source/socialbari_work/app/src/main/java/com/example/ui/settings/SettingsScreen.kt
           grep -Fq "migrateLegacyProfileDetails(userId)" source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
           grep -Fq 'profileFields").document(fieldId)' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
           grep -Fq 'ProfileFieldPrivacySelector("জন্মতারিখ"' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
