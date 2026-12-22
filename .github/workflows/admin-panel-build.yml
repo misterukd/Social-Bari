@@ -159,6 +159,21 @@ jobs:
         continue-on-error: true
         run: ./gradlew --no-daemon --max-workers=2 --info testDebugUnitTest
 
+      - name: Set a separate Admin Panel application ID
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/socialbari_work/app/build.gradle.kts")
+          content = path.read_text()
+          marker = "defaultConfig {"
+          if marker not in content:
+              raise SystemExit("Could not find app defaultConfig block; refusing to build with a shared application ID.")
+          if 'applicationIdSuffix = ".admin"' not in content:
+              content = content.replace(marker, marker + '\n        applicationIdSuffix = ".admin"', 1)
+          path.write_text(content)
+          print("Admin Panel will use a distinct application ID suffix: .admin")
+          PY
+
       - name: Build Admin Panel APK
         working-directory: source/socialbari_work
         run: ./gradlew --no-daemon --max-workers=2 --info assembleDebug
