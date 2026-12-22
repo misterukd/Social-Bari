@@ -2,9 +2,8 @@
 name: Build Social Bari Premium APK
 # Rebuild with Messenger delivery receipts and typing indicator.
 # Retry after correcting Kotlin import placement in Messenger typing animation.
-# Re-run with resilient package declaration detection.
+# Re-run with resilient package declaration detection and stable QR-only identity payload.
 # Rebuild after allowing signed-in users to check absent deterministic post-reaction docs.
-# Rebuild after hardening Social-Bari profile QR deep-link navigation.
 
 on:
   workflow_dispatch:
@@ -703,14 +702,6 @@ jobs:
           grep -Fq 'com.google.zxing:core:3.5.3' source/socialbari_work/app/build.gradle.kts
           echo "Verified profile QR code generation and sharing integration."
 
-      - name: Add QR-to-profile deep link navigation
-        run: |
-          python3 scripts/add_profile_deep_links.py source/socialbari_work
-          grep -Fq 'android:scheme="socialbari" android:host="profile"' source/socialbari_work/app/src/main/AndroidManifest.xml
-          grep -Fq 'socialbari://profile/${profile.userId}' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
-          grep -Fq 'captureProfileOpenIntent' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          grep -Fq 'profileOpenRequest = profileOpenRequest' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
-          echo "Verified QR profile links route to the matching in-app profile."
 
       - name: Add advanced search filters for all content types
         run: |
