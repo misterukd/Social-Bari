@@ -37,7 +37,7 @@ method='''    /** Owner-only migration: move legacy public/private profile value
                 if (!value.isNullOrBlank()) {
                     val defaultVisibility = if (key in listOf("birthDate", "gender", "maritalStatus", "bloodGroup", "permanentAddress")) "ONLY_ME" else when (overall) { "FRIENDS" -> "FRIENDS"; "PRIVATE" -> "ONLY_ME"; else -> "PUBLIC" }
                     val visibility = (oldPrivacy?.get(key) as? String)?.takeIf { it in listOf("PUBLIC", "FRIENDS", "ONLY_ME") } ?: defaultVisibility
-                    writes += fieldRefs.getValue(key) to mapOf("ownerId" to userId, "fieldId" to key, "value" to value, "visibility" to visibility, "updatedAt" to FieldValue.serverTimestamp())
+                    writes += userRef.collection("profileFields").document(key) to mapOf("ownerId" to userId, "fieldId" to key, "value" to value, "visibility" to visibility, "updatedAt" to FieldValue.serverTimestamp())
                 }
             }
             writes.forEach { (ref, data) -> tx.set(ref, data, com.google.firebase.firestore.SetOptions.merge()) }
