@@ -9,6 +9,8 @@ on:
       - "build_assets/AdminControlScreen.kt"
       - "build_assets/VerifiedBadge.kt"
       - "build_assets/integrate_admin.py"
+      - "build_assets/social_bari_logo.b64"
+      - "build_assets/AuthScreen.kt"
       - ".github/workflows/admin-panel-build.yml"
   push:
     branches:
@@ -77,6 +79,33 @@ jobs:
           chmod +x "$PROJECT_DIR/gradlew"
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
 
+      - name: Install approved Social-Bari logo across app branding
+        run: |
+          PROJECT_DIR="source/socialbari_work"
+          RESOURCE_DIR="$PROJECT_DIR/app/src/main/res/drawable"
+          AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
+          RES_DIR="$PROJECT_DIR/app/src/main/res"
+          test -s build_assets/social_bari_logo.b64
+          test -s build_assets/AuthScreen.kt
+          command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
+          mkdir -p "$RESOURCE_DIR" "$AUTH_DIR"
+          base64 -d build_assets/social_bari_logo.b64 > "$RESOURCE_DIR/social_bari_logo.jpg"
+          test -s "$RESOURCE_DIR/social_bari_logo.jpg"
+          convert "$RESOURCE_DIR/social_bari_logo.jpg" "$RESOURCE_DIR/social_bari_logo.png"
+          rm "$RESOURCE_DIR/social_bari_logo.jpg"
+          cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
+          grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
+          # Use the same approved S mark for launcher icons at every density.
+          convert "$RESOURCE_DIR/social_bari_logo.png" -resize 432x432 "$RESOURCE_DIR/ic_socialbari_foreground.png"
+          for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density="${spec%%:*}"; pixels="${spec##*:}"
+            mkdir -p "$RES_DIR/mipmap-$density"
+            convert "$RESOURCE_DIR/social_bari_logo.png" -resize "${pixels}x${pixels}" "$RES_DIR/mipmap-$density/ic_launcher.png"
+            cp "$RES_DIR/mipmap-$density/ic_launcher.png" "$RES_DIR/mipmap-$density/ic_launcher_round.png"
+          done
+          test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
+          echo "Approved Social-Bari logo installed in login and launcher resources."
+          
       - name: Integrate mobile Admin Control dashboard
         run: |
           PROJECT_DIR="source/socialbari_work"
