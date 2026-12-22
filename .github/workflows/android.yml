@@ -702,6 +702,15 @@ jobs:
           grep -Fq 'com.google.zxing:core:3.5.3' source/socialbari_work/app/build.gradle.kts
           echo "Verified profile QR code generation and sharing integration."
 
+      - name: Add QR-to-profile deep link navigation
+        run: |
+          python3 scripts/add_profile_deep_links.py source/socialbari_work
+          grep -Fq 'android:scheme="socialbari" android:host="profile"' source/socialbari_work/app/src/main/AndroidManifest.xml
+          grep -Fq 'socialbari://profile/${profile.userId}' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          grep -Fq 'captureProfileOpenIntent' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'profileOpenRequest = profileOpenRequest' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          echo "Verified QR profile links route to the matching in-app profile."
+
       - name: Add advanced search filters for all content types
         run: |
           python3 scripts/add_advanced_search_filters.py source/socialbari_work
