@@ -265,10 +265,15 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
                                 check(target != OWNER_UID) { "Staff accounts do not need a subscription." }
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
                                 val profile = db.collection("users").document(target).get().await()
-                                check(profile.exists()) { "User profile not found. Check the UID." }
+                                check(profile.exists()) { "User profile not found. The account must finish profile setup first." }
+                                val staffGrant = db.collection("admins").document(target).get().await()
+                                check(!(staffGrant.getBoolean("active") == true && staffGrant.getString("role") in listOf("ADMIN", "MODERATOR"))) {
+                                    "Staff accounts keep their staff badge and cannot receive a subscriber badge."
+                                }
                                 val expires = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L))
                                 val batch = db.batch()
                                 batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to true, "plan" to "ADMIN_30_DAY", "expiresAt" to expires, "grantedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
@@ -282,10 +287,15 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         OutlinedButton(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
+                                val existingBadge = db.collection("verified_badges").document(target).get().await()
                                 val batch = db.batch()
                                 batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to false, "revokedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
-                                batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to false, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                // Never overwrite or deactivate an ADMIN/MODERATOR badge when revoking a subscription.
+                                if (existingBadge.getString("badgeType") == "SUBSCRIBER") {
+                                    batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to false, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                }
                                 batch.set(db.collection("admin_audit_logs").document(), audit("SUBSCRIPTION_REVOKED", target))
                                 batch.commit().await()
                                 notice = "Subscription revoked"; targetUid = ""
