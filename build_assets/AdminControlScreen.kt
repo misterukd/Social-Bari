@@ -200,13 +200,20 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
                                 check(target != OWNER_UID) { "Owner role cannot be changed." }
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
+                                val profile = db.collection("users").document(target).get().await()
+                                check(profile.exists()) { "User profile not found. Check the UID." }
+                                val adminRef = db.collection("admins").document(target)
+                                val previousGrant = adminRef.get().await()
+                                val previousRole = previousGrant.getString("role")
                                 val stamp = FieldValue.serverTimestamp()
                                 val batch = db.batch()
-                                batch.set(db.collection("admins").document(target), mapOf("userId" to target, "role" to staffRole, "active" to true, "createdBy" to uid, "createdAt" to stamp, "updatedAt" to stamp), SetOptions.merge())
+                                batch.set(adminRef, mapOf("userId" to target, "role" to staffRole, "active" to true, "createdBy" to uid, "createdAt" to stamp, "updatedAt" to stamp), SetOptions.merge())
                                 batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to staffRole, "role" to staffRole, "active" to true, "updatedAt" to stamp), SetOptions.merge())
-                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_ASSIGNED", target, staffRole))
+                                val action = if (previousGrant.getBoolean("active") == true && previousRole != staffRole) "STAFF_ROLE_CHANGED" else "STAFF_ROLE_ASSIGNED"
+                                batch.set(db.collection("admin_audit_logs").document(), audit(action, target, "$previousRole -> $staffRole"))
                                 batch.commit().await()
                                 targetUid = ""; notice = "$staffRole assigned"; refresh()
                             } catch (t: Throwable) { problem = t.message ?: "Assign failed" }
@@ -215,12 +222,21 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         OutlinedButton(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
                                 check(target != OWNER_UID) { "Owner role cannot be removed." }
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
+                                val adminRef = db.collection("admins").document(target)
+                                val existingGrant = adminRef.get().await()
+                                check(existingGrant.exists()) { "No staff role exists for this UID." }
+                                val badgeRef = db.collection("verified_badges").document(target)
+                                val existingBadge = badgeRef.get().await()
                                 val batch = db.batch()
-                                batch.delete(db.collection("admins").document(target))
-                                batch.delete(db.collection("verified_badges").document(target))
-                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_REMOVED", target))
+                                batch.delete(adminRef)
+                                // Preserve a subscriber or other non-staff badge when staff access is revoked.
+                                if (existingBadge.getString("badgeType") in listOf("ADMIN", "MODERATOR")) {
+                                    batch.delete(badgeRef)
+                                }
+                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_REMOVED", target, existingGrant.getString("role").orEmpty()))
                                 batch.commit().await()
                                 targetUid = ""; notice = "Staff role removed"; refresh()
                             } catch (t: Throwable) { problem = t.message ?: "Remove failed" }
