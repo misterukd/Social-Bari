@@ -1,10 +1,11 @@
 # Security implementation status
 
-- [x] Add an owner-only, idempotent legacy profile-field migration to private storage, with Firestore post-write validation before legacy-field deletion.
-- [ ] Add per-field Public / Friends / Only Me policy storage, UI controls, and read enforcement.
-- [ ] Complete login hardening and Firebase Authentication multi-factor enrollment/challenge.
-- [ ] Verify block/report enforcement across all social surfaces.
+- [x] Add an owner-only, idempotent legacy profile migration into individually protected profile-field documents. A migration marker is written atomically before legacy values are deleted.
+- [x] Add per-field Public / Friends / Only Me policy metadata, profile-editor controls, and Firestore read enforcement for each field.
+- [x] Add regression coverage for public, friend-only, private fields, legacy-document read blocking, and migration-marker-gated cleanup. Firestore Rules emulator tests passed in the latest successful security test run.
+- [ ] Complete login hardening: email verification UX/state, re-authentication before sensitive account changes, and recovery/session guidance.
+- [ ] Verify block/report enforcement across friend requests, profile discovery, feed, comments, messaging, and notifications.
 - [ ] Complete admin activity and role-permission audit coverage.
-- [ ] Pass Firestore Rules emulator, migration, Auth, and Android build tests before deployment.
+- [ ] Complete Android build/APK verification and device runtime smoke tests for profile editing, owner/friend/unrelated-user reads, and migration on existing accounts.
 
-No production Firestore Rules deployment is performed by this commit.
+No production Firestore Rules deployment is performed by this phase. SMS-based Firebase Auth MFA remains excluded from Spark-only implementation; do not label ordinary SMS sign-in as MFA.
