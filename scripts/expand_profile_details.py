@@ -159,15 +159,18 @@ replace_once(screen,
                                 visibility = visibility''')
 
 # Show the additional details in the existing About tab without changing navigation.
-needle = '''                        if (!profile.city.isNullOrBlank()) AboutRow("City", profile.city)
+needle = '''                            if (!profile.city.isNullOrBlank()) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                AboutRow(stringResource(R.string.setup_city), profile.city)
+                            }
 '''
 if needle in screen.read_text():
-    replace_once(screen, needle, needle + '''                        if (!profile.nickname.isNullOrBlank()) AboutRow("Nickname", profile.nickname)
-                        if (!profile.occupation.isNullOrBlank()) AboutRow("Occupation", profile.occupation)
-                        if (!profile.workplace.isNullOrBlank()) AboutRow("Workplace", profile.workplace)
-                        if (!profile.education.isNullOrBlank()) AboutRow("Education", profile.education)
-                        if (!profile.website.isNullOrBlank()) AboutRow("Website", profile.website)
-                        if (!profile.interests.isNullOrBlank()) AboutRow("Interests", profile.interests)
+    replace_once(screen, needle, needle + '''                            if (!profile.nickname.isNullOrBlank()) AboutRow("Nickname", profile.nickname)
+                            if (!profile.occupation.isNullOrBlank()) AboutRow("Occupation", profile.occupation)
+                            if (!profile.workplace.isNullOrBlank()) AboutRow("Workplace", profile.workplace)
+                            if (!profile.education.isNullOrBlank()) AboutRow("Education", profile.education)
+                            if (!profile.website.isNullOrBlank()) AboutRow("Website", profile.website)
+                            if (!profile.interests.isNullOrBlank()) AboutRow("Interests", profile.interests)
 ''')
 
 print("Profile details patch applied.")
