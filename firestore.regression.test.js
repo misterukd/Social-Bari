@@ -42,7 +42,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
     const staff = env.authenticatedContext("staff_admin_1").firestore();
     const inactiveStaff = env.authenticatedContext("inactive_staff_2").firestore();
-    // Only the fixed Owner can grant staff roles or append immutable admin audit events.
+    // Only the fixed Owner can grant staff roles; active staff may append immutable audit events.
     await assertSucceeds(owner.collection("admins").doc("staff_admin_1").set({
       userId: "staff_admin_1", role: "ADMIN", active: true,
       createdBy: "gQ2eobETkpPdnNtP0UU18XBMag43", createdAt: now, updatedAt: now,
