@@ -691,6 +691,10 @@ jobs:
           python3 scripts/finalize_per_field_privacy.py source/socialbari_work
           python3 scripts/secure_profile_migration_marker.py source/socialbari_work
           python3 scripts/add_email_verification_security.py source/socialbari_work
+          python3 scripts/filter_blocked_social_surfaces.py source/socialbari_work
+          grep -Fq 'observeBlockedUserIds(uid)' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
+          grep -Fq 'conversation.participantIds.filterNot' source/socialbari_work/app/src/main/java/com/example/data/repository/MessengerRepository.kt
+          grep -Fq 'it.actorId !in blockedIds' source/socialbari_work/app/src/main/java/com/example/data/repository/StoriesAndNotificationsRepository.kt
           grep -Fq 'refreshEmailVerification()' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
           grep -Fq 'settings_send_verification_button' source/socialbari_work/app/src/main/java/com/example/ui/settings/SettingsScreen.kt
           grep -Fq "migrateLegacyProfileDetails(userId)" source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
