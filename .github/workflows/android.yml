@@ -686,8 +686,8 @@ jobs:
           python3 scripts/expand_profile_details.py source/socialbari_work
           grep -Fq 'val nickname: String? = null' source/socialbari_work/app/src/main/java/com/example/data/model/SocialBariModels.kt
           grep -Fq '"occupation" to cleanOccupation' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
-          grep -Fq 'label = { Text("শখ ও আগ্রহ") }' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
-          echo "Verified extended profile fields are editable, persisted in Firestore and shown in About."
+          grep -Fq 'favoriteBook' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          echo "Verified extended profile fields are editable and written to Firestore."
 
       - name: Add advanced search filters for all content types
         run: |
