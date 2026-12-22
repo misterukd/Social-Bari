@@ -40,6 +40,29 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const charlie = env.authenticatedContext("charlie_789").firestore();
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
+    const staff = env.authenticatedContext("staff_admin_1").firestore();
+    // Only the fixed Owner can grant staff roles or append immutable admin audit events.
+    await assertSucceeds(owner.collection("admins").doc("staff_admin_1").set({
+      userId: "staff_admin_1", role: "ADMIN", active: true,
+      createdBy: "gQ2eobETkpPdnNtP0UU18XBMag43", createdAt: now, updatedAt: now,
+    }));
+    await assertSucceeds(staff.collection("admins").doc("staff_admin_1").get());
+    await assertFails(staff.collection("admins").doc("another_staff_2").set({
+      userId: "another_staff_2", role: "MODERATOR", active: true,
+      createdBy: "staff_admin_1", createdAt: now, updatedAt: now,
+    }));
+    await assertSucceeds(owner.collection("admin_audit_logs").doc("owner_role_grant_1").set({
+      actorUid: "gQ2eobETkpPdnNtP0UU18XBMag43", action: "ROLE_GRANTED",
+      targetUid: "staff_admin_1", details: "Granted ADMIN role", createdAt: now,
+    }));
+    await assertFails(staff.collection("admin_audit_logs").doc("staff_log_1").set({
+      actorUid: "staff_admin_1", action: "ROLE_GRANTED", targetUid: "another_staff_2",
+      details: "Attempted role grant", createdAt: now,
+    }));
+    await assertFails(owner.collection("admin_audit_logs").doc("owner_role_grant_1").update({
+      details: "Tampered audit entry",
+    }));
+
 
     // Sensitive profile details live only in the owner's private subdocument.
     const alicePrivateProfile = alice.collection("users").doc("alice_123")
