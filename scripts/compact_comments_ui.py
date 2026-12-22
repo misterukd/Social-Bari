@@ -146,11 +146,12 @@ fun CommentsDialog(
                                 replyingTo = null
                             }
                             draft = ""
-                        },
-                        contentAlignment = Alignment.Center
+                        }
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = stringResource(R.string.feed_comment_btn),
-                            tint = if (draft.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = stringResource(R.string.feed_comment_btn),
+                                tint = if (draft.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
