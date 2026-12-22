@@ -16,9 +16,26 @@ assert s.count(anchor)==1
 s=s.replace(anchor,replace,1)
 repo.write_text(s)
 r=rules.read_text()
-anchor='''                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt']))
+anchor='''                          getAfter(/databases/$(database)/documents/users/$(userId)/private/profileDetails).data.userId == request.auth.uid)
                        );'''
-replace='''                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])) ||
+replace='''                          getAfter(/databases/$(database)/documents/users/$(userId)/private/profileDetails).data.userId == request.auth.uid) ||
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook', 'fieldVisibility', 'updatedAt']) &&
+                          !('nickname' in incoming()) && !('occupation' in incoming()) && !('workplace' in incoming()) &&
+                          !('education' in incoming()) && !('website' in incoming()) && !('interests' in incoming()) &&
+                          !('birthDate' in incoming()) && !('gender' in incoming()) && !('maritalStatus' in incoming()) &&
+                          !('bloodGroup' in incoming()) && !('permanentAddress' in incoming()) &&
+                          !('favoriteQuote' in incoming()) && !('familyInfo' in incoming()) && !('skills' in incoming()) &&
+                          !('languages' in incoming()) && !('favoriteSong' in incoming()) && !('favoriteMovie' in incoming()) && !('favoriteBook' in incoming()) &&
+                          existsAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration) &&
+                          getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.ownerId == userId &&
+                          getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.status == 'COMPLETE')
+                       );'''
+if "private/profileDetails)" in r:
+    if r.count(anchor) != 1: raise SystemExit("Legacy migration rule ending missing/ambiguous")
+    r = r.replace(anchor, replace, 1)
+else:
+    raise SystemExit("Expected legacy private migration branch was not found.")replace='''                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])) ||
                          (request.auth.uid == userId &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook', 'fieldVisibility', 'updatedAt']) &&
                           !('nickname' in incoming()) && !('occupation' in incoming()) && !('workplace' in incoming()) &&
