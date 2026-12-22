@@ -1309,6 +1309,17 @@ jobs:
           grep -Fq 'lastCursor = null' source/socialbari_work/app/src/main/java/com/example/ui/home/FeedViewModel.kt
           echo "Verified Home Feed pull-to-refresh, server reload and pagination reset."
 
+      - name: Enable Pull-to-refresh across data pages
+        run: |
+          python3 scripts/add_all_pages_pull_to_refresh.py source/socialbari_work
+          grep -Fq 'ScreenPullToRefresh(' source/socialbari_work/app/src/main/java/com/example/MainActivity.kt
+          grep -Fq 'fun refreshData()' source/socialbari_work/app/src/main/java/com/example/ui/friends/FriendsViewModel.kt
+          grep -Fq 'fun refreshData()' source/socialbari_work/app/src/main/java/com/example/ui/community/CommunityViewModel.kt
+          grep -Fq 'fun refreshData()' source/socialbari_work/app/src/main/java/com/example/ui/stories/StoriesAndAlertsViewModel.kt
+          grep -Fq 'fun refreshData()' source/socialbari_work/app/src/main/java/com/example/ui/secondary/CommerceAndModerationViewModel.kt
+          grep -Fq 'fun refreshInbox()' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerViewModel.kt
+          echo "Verified pull-to-refresh hooks for all data-page groups."
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
