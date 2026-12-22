@@ -10,7 +10,7 @@ anchor='''            val uid = user.uid
 replacement='''            val uid = user.uid
             path = "users/$uid"
             val lastSignInAt = user.metadata?.lastSignInTimestamp ?: 0L
-            if (lastSignInAt <= 0L || System.currentTimeMillis() - lastSignInAt > 5 * 60 * 1000L) {
+            if (lastSignInAt <= 0L || System.currentTimeMillis() - lastSignInAt > 4 * 60 * 1000L) {
                 throw IllegalStateException(
                     "For security, sign out and sign in with Google again before deleting your account."
                 )
