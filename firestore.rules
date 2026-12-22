@@ -686,7 +686,7 @@ service cloud.firestore {
     // Owner-only, append-only audit trail for the Spark Admin Panel.
     match /admin_audit_logs/{logId} {
       allow get, list: if isOwner();
-      allow create: if isOwner() && isValidId(logId) &&
+      allow create: if isAdmin() && isValidId(logId) &&
         incoming().actorUid == request.auth.uid &&
         incoming().action is string && incoming().action.size() <= 80 &&
         incoming().targetUid is string && incoming().targetUid.size() <= 128 &&
