@@ -72,7 +72,7 @@ new='''                        if (publicProfile == null) null else {
                             try {
                                 val fieldDocs = if (isOwner) fieldsRef.get().await().documents else {
                                     val publicDocs = fieldsRef.whereEqualTo("ownerId", userId).whereEqualTo("visibility", "PUBLIC").get().await().documents
-                                    val friendDocs = try { fieldsRef.whereEqualTo("ownerId", userId).whereEqualTo("visibility", "FRIENDS").get().await().documents } catch (_: Exception) { emptyList() }
+                                    val friendDocs = try { fieldsRef.whereEqualTo("ownerId", userId).whereEqualTo("visibility", "FRIENDS").get().await().documents } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                                     publicDocs + friendDocs
                                 }
                                 fieldDocs.forEach { doc -> doc.getString("value")?.let { values[doc.id] = it } }
