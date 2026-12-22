@@ -299,7 +299,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
 
     console.log("RULE_TEST_STAGE: posts_passed");
     // A reaction transaction also adjusts the public post counter by exactly one.
-    const reactionPost = alice.collection("posts").doc("photo_post_1");
+    const reactionPost = bob.collection("posts").doc("photo_post_1");
     await assertSucceeds(bob.collection("posts").doc("photo_post_1").set({
       authorId: "bob_456",
       authorName: "Bob Karim",
