@@ -500,28 +500,35 @@ service cloud.firestore {
     // --- 1. USERS & PRIVATE ACCOUNT INFO ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (
-        request.auth.uid == userId ||
-        existing().profileVisibility == 'PUBLIC' ||
-        (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId)) ||
-        isAdmin()
+        request.auth.uid == userId || isAdmin() || (
+          !('nickname' in existing()) && !('occupation' in existing()) && !('workplace' in existing()) &&
+          !('education' in existing()) && !('website' in existing()) && !('interests' in existing()) &&
+          !('birthDate' in existing()) && !('gender' in existing()) && !('maritalStatus' in existing()) &&
+          !('bloodGroup' in existing()) && !('permanentAddress' in existing()) &&
+          !('favoriteQuote' in existing()) && !('familyInfo' in existing()) && !('skills' in existing()) &&
+          !('languages' in existing()) && !('favoriteSong' in existing()) && !('favoriteMovie' in existing()) && !('favoriteBook' in existing()) &&
+          (existing().profileVisibility == 'PUBLIC' ||
+           (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId)))
+        )
       );
 
       allow list: if isSignedIn() && (
-        resource.data.userId == request.auth.uid ||
-        resource.data.profileVisibility == 'PUBLIC' ||
-        isAdmin()
+        resource.data.userId == request.auth.uid || isAdmin() || (
+          !resource.data.keys().hasAny(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook']) &&
+          resource.data.profileVisibility == 'PUBLIC'
+        )
       );
 
       allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll([
-                         'userId', 'fullName', 'username', 'profileVisibility',
+                         'userId', 'fullName', 'username', 'profileVisibility', 'fieldVisibility',
                          'friendsCount', 'followersCount', 'followingCount',
                          'onboardingComplete', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'fullName', 'username', 'bio', 'city',
-                         'photoUrl', 'coverUrl', 'profileVisibility',
+                         'photoUrl', 'coverUrl', 'profileVisibility', 'fieldVisibility',
                          'friendRequestPrivacy', 'onlineVisible', 'isOnline', 'lastSeenAt', 'accountStatus',
                          'friendsCount', 'followersCount', 'followingCount',
                          'onboardingComplete', 'createdAt', 'updatedAt'
@@ -540,7 +547,7 @@ service cloud.firestore {
                          (request.auth.uid == userId &&
                           incoming().diff(existing()).affectedKeys().hasOnly([
                             'fullName', 'username', 'bio', 'city', 'photoUrl', 'coverUrl',
-                            'profileVisibility', 'friendRequestPrivacy', 'onlineVisible',
+                            'profileVisibility', 'fieldVisibility', 'friendRequestPrivacy', 'onlineVisible',
                             'isOnline', 'lastSeenAt', 'onboardingComplete', 'updatedAt'
                           ]) &&
                           (incoming().username == existing().username || (
@@ -551,10 +558,53 @@ service cloud.firestore {
                           incoming().friendsCount >= existing().friendsCount - 1 && incoming().friendsCount <= existing().friendsCount + 1 &&
                           incoming().followersCount >= existing().followersCount - 1 && incoming().followersCount <= existing().followersCount + 1 &&
                           incoming().followingCount >= existing().followingCount - 1 && incoming().followingCount <= existing().followingCount + 1) ||
-                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt']))
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook', 'fieldVisibility', 'updatedAt']) &&
+                          !('nickname' in incoming()) && !('occupation' in incoming()) && !('workplace' in incoming()) &&
+                          !('education' in incoming()) && !('website' in incoming()) && !('interests' in incoming()) &&
+                          !('birthDate' in incoming()) && !('gender' in incoming()) && !('maritalStatus' in incoming()) &&
+                          !('bloodGroup' in incoming()) && !('permanentAddress' in incoming()) &&
+                          !('favoriteQuote' in incoming()) && !('familyInfo' in incoming()) && !('skills' in incoming()) &&
+                          !('languages' in incoming()) && !('favoriteSong' in incoming()) && !('favoriteMovie' in incoming()) && !('favoriteBook' in incoming()) &&
+                          existsAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration) &&
+                          getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.ownerId == userId &&
+                          getAfter(/databases/$(database)/documents/users/$(userId)/profileFields/_migration).data.status == 'COMPLETE')
                        );
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /profileFields/{fieldId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(fieldId) && (
+          request.auth.uid == userId ||
+          (exists(/databases/$(database)/documents/users/$(userId)/profileFields/$(fieldId)) &&
+           resource.data.ownerId == userId && (
+             resource.data.visibility == 'PUBLIC' ||
+             (resource.data.visibility == 'FRIENDS' && areFriends(request.auth.uid, userId))
+           ))
+        );
+        allow list: if isSignedIn() && (
+          request.auth.uid == userId ||
+          (resource.data.ownerId == userId && (
+            resource.data.visibility == 'PUBLIC' ||
+            (resource.data.visibility == 'FRIENDS' && areFriends(request.auth.uid, userId))
+          ))
+        );
+        allow create, update: if isSignedIn() && request.auth.uid == userId && (
+          (fieldId == '_migration' &&
+           request.resource.data.keys().hasOnly(['ownerId', 'fieldId', 'status', 'version', 'updatedAt']) &&
+           request.resource.data.ownerId == userId && request.resource.data.fieldId == '_migration' &&
+           request.resource.data.status == 'COMPLETE' && request.resource.data.version == 1 &&
+           request.resource.data.updatedAt is timestamp) ||
+          (fieldId != '_migration' &&
+           request.resource.data.keys().hasOnly(['ownerId', 'fieldId', 'value', 'visibility', 'updatedAt']) &&
+           request.resource.data.ownerId == userId && request.resource.data.fieldId == fieldId &&
+           request.resource.data.value is string && request.resource.data.value.size() <= 500 &&
+           request.resource.data.visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&
+           request.resource.data.updatedAt is timestamp)
+        );
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
 
       match /private/{docId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
