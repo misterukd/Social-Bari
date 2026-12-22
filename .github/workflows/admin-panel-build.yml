@@ -54,6 +54,23 @@ jobs:
               raise SystemExit("Could not safely remove Foojay resolver plugin.")
           settings.write_text("".join(kept))
           print("Using preinstalled Java 17; Foojay resolver plugin removed.")
+          # Resolve the Compose plugin implementation directly from Maven Central,
+          # bypassing a failing/missing Gradle plugin-marker lookup on hosted runners.
+          settings_text = settings.read_text()
+          strategy = '''resolutionStrategy {
+              eachPlugin {
+                  if (requested.id.id == "org.jetbrains.kotlin.plugin.compose") {
+                      useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
+                  }
+              }
+          }'''
+          if "pluginManagement {" in settings_text:
+              if "org.jetbrains.kotlin.plugin.compose" not in settings_text:
+                  settings_text = settings_text.replace("pluginManagement {", "pluginManagement {\\n    " + strategy, 1)
+          else:
+              settings_text = "pluginManagement {\\n    repositories { google(); mavenCentral(); gradlePluginPortal() }\\n    " + strategy + "\\n}\\n\\n" + settings_text
+          settings.write_text(settings_text)
+          print("Compose plugin resolution mapped directly to Maven Central artifact.")
           PY
           test -s "$PROJECT_DIR/gradlew"
           test -s "$PROJECT_DIR/app/build.gradle.kts"
