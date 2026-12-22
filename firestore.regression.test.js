@@ -49,6 +49,8 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       createdBy: "gQ2eobETkpPdnNtP0UU18XBMag43", createdAt: now, updatedAt: now,
     }));
     await assertSucceeds(staff.collection("admins").doc("staff_admin_1").get());
+    await assertSucceeds(owner.collection("admins").get());
+    await assertFails(staff.collection("admins").get());
     await assertSucceeds(owner.collection("admins").doc("inactive_staff_2").set({
       userId: "inactive_staff_2", role: "MODERATOR", active: false,
       createdBy: "gQ2eobETkpPdnNtP0UU18XBMag43", createdAt: now, updatedAt: now,
