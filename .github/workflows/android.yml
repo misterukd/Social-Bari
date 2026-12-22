@@ -1,6 +1,7 @@
 
 name: Build Social Bari Premium APK
 # Rebuild with Messenger delivery receipts and typing indicator.
+# User-app rebuild requested 2026-12-22; keep the public user APK artifact separate from the Admin Panel APK.
 # Retry after correcting Kotlin import placement in Messenger typing animation.
 # Re-run with resilient package declaration detection and stable QR-only identity payload.
 # Rebuild after allowing signed-in users to check absent deterministic post-reaction docs.
