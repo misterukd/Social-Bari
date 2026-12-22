@@ -6,7 +6,7 @@ p = root / "app/src/main/java/com/example/ui/home/PostComposerAndCards.kt"
 s = p.read_text(encoding="utf-8")
 if "import androidx.compose.ui.window.Dialog" not in s:
     anchor = "import androidx.compose.ui.unit.dp\n"
-    s = s.replace(anchor, anchor + "import androidx.compose.foundation.layout.fillMaxSize\\n", 1)
+    s = s.replace(anchor, anchor + "import androidx.compose.foundation.layout.fillMaxSize\n", 1)
     if anchor not in s:
         raise SystemExit("Compose unit import anchor missing")
     s = s.replace(anchor, anchor + "import androidx.compose.ui.window.Dialog\nimport androidx.compose.ui.window.DialogProperties\n", 1)
