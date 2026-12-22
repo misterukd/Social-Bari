@@ -198,7 +198,27 @@ replace_once(screen,
     var favoriteBook by remember(profile.userId) { mutableStateOf(profile.favoriteBook ?: "") }
     var visibility by remember(profile.userId) { mutableStateOf(profile.visibilityEnum) }''')
 replace_once(screen,
-'''                    Text("ব্যক্তিগত ও পছন্দের তথ্য", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+'''                    OutlinedTextField(
+                        value = city,
+                        onValueChange = { if (it.length <= 80) city = it },
+                        label = { Text(stringResource(R.string.setup_city)) },
+                        leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_city_input")
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(''',
+'''                    OutlinedTextField(
+                        value = city,
+                        onValueChange = { if (it.length <= 80) city = it },
+                        label = { Text(stringResource(R.string.setup_city)) },
+                        leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_city_input")
+                    )
+
+                    Text("ব্যক্তিগত ও পছন্দের তথ্য", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = birthDate, onValueChange = { if (it.length <= 10) birthDate = it }, label = { Text("জন্মতারিখ (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = gender, onValueChange = { if (it.length <= 40) gender = it }, label = { Text("Gender") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = maritalStatus, onValueChange = { if (it.length <= 40) maritalStatus = it }, label = { Text("Marital Status") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -213,35 +233,8 @@ replace_once(screen,
                     OutlinedTextField(value = favoriteBook, onValueChange = { if (it.length <= 120) favoriteBook = it }, label = { Text("প্রিয় বই") }, modifier = Modifier.fillMaxWidth())
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(''',
-'''                    Text("অতিরিক্ত প্রোফাইল তথ্য", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = nickname, onValueChange = { if (it.length <= 40) nickname = it },
-                        label = { Text("ডাকনাম") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = occupation, onValueChange = { if (it.length <= 80) occupation = it },
-                        label = { Text("পেশা") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = workplace, onValueChange = { if (it.length <= 100) workplace = it },
-                        label = { Text("কর্মস্থল") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = education, onValueChange = { if (it.length <= 120) education = it },
-                        label = { Text("শিক্ষাগত যোগ্যতা") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = website, onValueChange = { if (it.length <= 200) website = it },
-                        label = { Text("ওয়েবসাইট") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = interests, onValueChange = { if (it.length <= 240) interests = it },
-                        label = { Text("শখ ও আগ্রহ") }, maxLines = 3, modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilterChip(''')
+
 replace_once(screen,
 '''                                bio = bio,
                                 city = city,
