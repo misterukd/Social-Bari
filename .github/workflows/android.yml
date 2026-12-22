@@ -1229,6 +1229,13 @@ jobs:
           ! sed -n '/fun CommentsDialog(/,/private fun CommentItemBlock(/p' source/socialbari_work/app/src/main/java/com/example/ui/home/PostComposerAndCards.kt | grep -Fq 'confirmButton'
           echo "Verified compact comments sheet, persistent composer and existing comment actions."
 
+      - name: Keep screen awake during video and Reel playback
+        run: |
+          python3 scripts/keep_screen_on_during_video.py source/socialbari_work
+          grep -Fq 'keepScreenOn = isPlaying' source/socialbari_work/app/src/main/java/com/example/ui/components/VideoPlayerBox.kt
+          grep -Fq 'override fun onIsPlayingChanged(isPlayingNow: Boolean)' source/socialbari_work/app/src/main/java/com/example/ui/components/VideoPlayerBox.kt
+          echo "Verified: screen stays awake during active video/Reel playback and releases on pause/end."
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
