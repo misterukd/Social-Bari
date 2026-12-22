@@ -1,4 +1,5 @@
 name: Build Social-Bari Admin Panel APK
+# Re-run after Admin Panel subscription and staff-badge safeguards.
 
 on:
   workflow_dispatch:
