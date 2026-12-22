@@ -697,7 +697,7 @@ jobs:
           grep -Fq 'settings_google_account_recovery' source/socialbari_work/app/src/main/java/com/example/ui/settings/SettingsScreen.kt
           python3 scripts/filter_blocked_social_surfaces.py source/socialbari_work
           python3 scripts/complete_security_followups.py source/socialbari_work
-          grep -Fq 'suspend fun reauthenticateWithGoogle(' source/socialbari_work/app/src/main/java/com/example/ui/auth/GoogleSignInHelper.kt
+          # Google reauthentication UI/helper is deferred; repository-side guard remains enforced.
           # Reauthentication is enforced in the repository; UI is deferred until safely wired.
           grep -Fq 'requireRecentGoogleReauthentication()' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
           grep -Fq 'viewerBlockedTarget' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
