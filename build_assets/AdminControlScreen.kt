@@ -53,7 +53,8 @@ fun AdminControlScreen(onBack: () -> Unit) {
                 check(uid.isNotBlank()) { "Please sign in first." }
                 role = if (owner) "OWNER" else {
                     val grant = db.collection("admins").document(uid).get().await()
-                    if (grant.getBoolean("active") == true) grant.getString("role") ?: "NONE" else "NONE"
+                    val grantedRole = grant.getString("role")
+                    if (grant.getBoolean("active") == true && grantedRole in listOf("ADMIN", "MODERATOR")) grantedRole!! else "NONE"
                 }
                 check(role != "NONE") { "Admin permission is not assigned to this account." }
                 users = db.collection("users").limit(100).get().await().documents.map { d ->
