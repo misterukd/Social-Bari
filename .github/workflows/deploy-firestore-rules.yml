@@ -2,19 +2,14 @@ name: Deploy Social-Bari Firestore and Storage Rules (Spark)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "firestore.rules"
-      - "storage.rules"
-      - "firebase.json"
-      - ".github/workflows/deploy-firestore-rules.yml"
+  # Production deployment is manual only. Feature-branch pushes must never deploy rules.
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,8 +27,8 @@ jobs:
           test -n "$FIREBASE_SERVICE_ACCOUNT" || (echo "FIREBASE_SERVICE_ACCOUNT secret is missing" && exit 1)
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-      - name: Deploy Firestore security rules
-        run: firebase deploy --only firestore:rules --project social-bari --non-interactive
+      - name: Deploy Firestore security rules and indexes
+        run: firebase deploy --only firestore:rules,firestore:indexes --project social-bari --non-interactive
 
       - name: Deploy Storage security rules (requires an initialized bucket and Storage IAM access)
         continue-on-error: true

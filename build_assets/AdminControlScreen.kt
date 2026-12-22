@@ -53,7 +53,8 @@ fun AdminControlScreen(onBack: () -> Unit) {
                 check(uid.isNotBlank()) { "Please sign in first." }
                 role = if (owner) "OWNER" else {
                     val grant = db.collection("admins").document(uid).get().await()
-                    if (grant.getBoolean("active") == true) grant.getString("role") ?: "NONE" else "NONE"
+                    val grantedRole = grant.getString("role")
+                    if (grant.getBoolean("active") == true && grantedRole in listOf("ADMIN", "MODERATOR")) grantedRole!! else "NONE"
                 }
                 check(role != "NONE") { "Admin permission is not assigned to this account." }
                 users = db.collection("users").limit(100).get().await().documents.map { d ->
@@ -175,14 +176,20 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(onClick = { scope.launch {
                                             try {
-                                                db.collection("reports").document(id).update(mapOf("status" to "REVIEWED", "updatedAt" to FieldValue.serverTimestamp())).await()
-                                                notice = "Report reviewed"; refresh()
+                                                val batch = db.batch()
+                                                batch.update(db.collection("reports").document(id), mapOf("status" to "REVIEWED", "updatedAt" to FieldValue.serverTimestamp()))
+                                                batch.set(db.collection("admin_audit_logs").document(), audit("REPORT_REVIEWED", report["targetId"]?.toString().orEmpty(), "Report $id"))
+                                                batch.commit().await()
+                                                notice = "Report reviewed and logged"; refresh()
                                             } catch (t: Throwable) { problem = t.message ?: "Update failed" }
                                         } }) { Text("Reviewed") }
                                         OutlinedButton(onClick = { scope.launch {
                                             try {
-                                                db.collection("reports").document(id).update(mapOf("status" to "DISMISSED", "updatedAt" to FieldValue.serverTimestamp())).await()
-                                                notice = "Report dismissed"; refresh()
+                                                val batch = db.batch()
+                                                batch.update(db.collection("reports").document(id), mapOf("status" to "DISMISSED", "updatedAt" to FieldValue.serverTimestamp()))
+                                                batch.set(db.collection("admin_audit_logs").document(), audit("REPORT_DISMISSED", report["targetId"]?.toString().orEmpty(), "Report $id"))
+                                                batch.commit().await()
+                                                notice = "Report dismissed and logged"; refresh()
                                             } catch (t: Throwable) { problem = t.message ?: "Update failed" }
                                         } }) { Text("Dismiss") }
                                     }
@@ -200,13 +207,20 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
                                 check(target != OWNER_UID) { "Owner role cannot be changed." }
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
+                                val profile = db.collection("users").document(target).get().await()
+                                check(profile.exists()) { "User profile not found. Check the UID." }
+                                val adminRef = db.collection("admins").document(target)
+                                val previousGrant = adminRef.get().await()
+                                val previousRole = previousGrant.getString("role")
                                 val stamp = FieldValue.serverTimestamp()
                                 val batch = db.batch()
-                                batch.set(db.collection("admins").document(target), mapOf("userId" to target, "role" to staffRole, "active" to true, "createdBy" to uid, "createdAt" to stamp, "updatedAt" to stamp), SetOptions.merge())
+                                batch.set(adminRef, mapOf("userId" to target, "role" to staffRole, "active" to true, "createdBy" to uid, "createdAt" to stamp, "updatedAt" to stamp), SetOptions.merge())
                                 batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to staffRole, "role" to staffRole, "active" to true, "updatedAt" to stamp), SetOptions.merge())
-                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_ASSIGNED", target, staffRole))
+                                val action = if (previousGrant.getBoolean("active") == true && previousRole != staffRole) "STAFF_ROLE_CHANGED" else "STAFF_ROLE_ASSIGNED"
+                                batch.set(db.collection("admin_audit_logs").document(), audit(action, target, "$previousRole -> $staffRole"))
                                 batch.commit().await()
                                 targetUid = ""; notice = "$staffRole assigned"; refresh()
                             } catch (t: Throwable) { problem = t.message ?: "Assign failed" }
@@ -215,12 +229,21 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         OutlinedButton(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
                                 check(target != OWNER_UID) { "Owner role cannot be removed." }
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
+                                val adminRef = db.collection("admins").document(target)
+                                val existingGrant = adminRef.get().await()
+                                check(existingGrant.exists()) { "No staff role exists for this UID." }
+                                val badgeRef = db.collection("verified_badges").document(target)
+                                val existingBadge = badgeRef.get().await()
                                 val batch = db.batch()
-                                batch.delete(db.collection("admins").document(target))
-                                batch.delete(db.collection("verified_badges").document(target))
-                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_REMOVED", target))
+                                batch.delete(adminRef)
+                                // Preserve a subscriber or other non-staff badge when staff access is revoked.
+                                if (existingBadge.getString("badgeType") in listOf("ADMIN", "MODERATOR")) {
+                                    batch.delete(badgeRef)
+                                }
+                                batch.set(db.collection("admin_audit_logs").document(), audit("STAFF_ROLE_REMOVED", target, existingGrant.getString("role").orEmpty()))
                                 batch.commit().await()
                                 targetUid = ""; notice = "Staff role removed"; refresh()
                             } catch (t: Throwable) { problem = t.message ?: "Remove failed" }
@@ -249,10 +272,15 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         Button(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
                                 check(target != OWNER_UID) { "Staff accounts do not need a subscription." }
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
                                 val profile = db.collection("users").document(target).get().await()
-                                check(profile.exists()) { "User profile not found. Check the UID." }
+                                check(profile.exists()) { "User profile not found. The account must finish profile setup first." }
+                                val staffGrant = db.collection("admins").document(target).get().await()
+                                check(!(staffGrant.getBoolean("active") == true && staffGrant.getString("role") in listOf("ADMIN", "MODERATOR"))) {
+                                    "Staff accounts keep their staff badge and cannot receive a subscriber badge."
+                                }
                                 val expires = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L))
                                 val batch = db.batch()
                                 batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to true, "plan" to "ADMIN_30_DAY", "expiresAt" to expires, "grantedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
@@ -266,10 +294,15 @@ fun AdminControlScreen(onBack: () -> Unit) {
                         OutlinedButton(enabled = targetUid.isNotBlank() && !busy, onClick = { scope.launch {
                             busy = true
                             try {
-                                val target = targetUid
+                                val target = targetUid.trim()
+                                check(target.matches(Regex("^[a-zA-Z0-9_-]{1,128}$"))) { "Enter a valid Firebase UID." }
+                                val existingBadge = db.collection("verified_badges").document(target).get().await()
                                 val batch = db.batch()
                                 batch.set(db.collection("subscriptions").document(target), mapOf("userId" to target, "active" to false, "revokedBy" to uid, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
-                                batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to false, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                // Never overwrite or deactivate an ADMIN/MODERATOR badge when revoking a subscription.
+                                if (existingBadge.getString("badgeType") == "SUBSCRIBER") {
+                                    batch.set(db.collection("verified_badges").document(target), mapOf("userId" to target, "badgeType" to "SUBSCRIBER", "active" to false, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+                                }
                                 batch.set(db.collection("admin_audit_logs").document(), audit("SUBSCRIPTION_REVOKED", target))
                                 batch.commit().await()
                                 notice = "Subscription revoked"; targetUid = ""

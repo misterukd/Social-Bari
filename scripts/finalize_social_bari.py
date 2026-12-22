@@ -194,43 +194,7 @@ chunk = chunk.replace(
 s = s[:start] + chunk + s[end:]
 components.write_text(s)
 
-home = java_root / "ui/home/HomeScreen.kt"
-s = home.read_text()
-hero = """            item {
-                Surface(
-                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(22.dp),
-                    tonalElevation = 4.dp
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-                        Text(
-                            text = stringResource(R.string.app_name).uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "Your community, closer.",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
-                        Text(
-                            text = "Share moments. Stay connected.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
-                        )
-                    }
-                }
-            }
-
-"""
-# Keep the approved Home hero. The earlier finalizer accidentally removed
-# the panel inserted by redesign_social_bari_ui.py, so the APK stayed on the old layout.
-if "Your community, closer." not in s:
-    raise SystemExit("Home hero missing; refusing to build without the approved Home layout")
-home.write_text(s)
+# Keep the Home feed free of unrequested marketing copy or extra hero panels.
 
 auth = java_root / "ui/auth/AuthScreen.kt"
 s = auth.read_text()
@@ -343,7 +307,6 @@ checks = {
     "missing-doc regression test": "This missing-document lookup is required before creating a direct chat." in tests,
     "direct-chat participant check": "Direct conversation participants do not match the selected friend." in repo_path.read_text(),
     "blue Home header": "color = MaterialTheme.colorScheme.primary" in components.read_text(),
-    "approved Home hero": "Your community, closer." in home.read_text(),
     "Login wordmark": "style = MaterialTheme.typography.headlineMedium" in auth.read_text(),
     "white bottom navigation": "containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars" in main.read_text(),
 }

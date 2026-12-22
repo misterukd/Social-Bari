@@ -81,8 +81,19 @@ if "settings_chat_bubbles" not in s:
             }
 
 """
-    if marker not in s: raise SystemExit("Settings language section anchor missing")
-    s = s.replace(marker, bubble + marker, 1)
+    if marker in s:
+        insert_at = s.index(marker)
+    else:
+        # Source ZIP revisions may format the language card differently.
+        # Insert immediately before the language setting card using its stable icon anchor.
+        language_icon = "Icon(Icons.Rounded.Language"
+        icon_at = s.find(language_icon)
+        if icon_at < 0:
+            raise SystemExit("Settings language icon anchor missing")
+        insert_at = s.rfind("            Card(", 0, icon_at)
+        if insert_at < 0:
+            raise SystemExit("Settings language card container missing")
+    s = s[:insert_at] + bubble + s[insert_at:]
     settings.write_text(s)
 
 # Add localized settings labels.
@@ -153,7 +164,7 @@ if "BubbleMetadata" not in s:
             val shortcutId = "socialbari_chat_" + conversationId.take(48)
             val bubbleIntent = Intent(this, MainActivity::class.java).apply {
                 action = "com.socialbari.OPEN_CHAT"
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
                 putExtra("conversationId", conversationId)
                 putExtra("senderId", senderId)
             }
@@ -170,7 +181,16 @@ if "BubbleMetadata" not in s:
                 .build()
             try {
                 getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
-                builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                // Android 11+ requires an eligible MessagingStyle conversation for reliable bubbles.
+                val messagingPerson = androidx.core.app.Person.Builder()
+                    .setName(title)
+                    .setImportant(true)
+                    .build()
+                val messagingStyle = NotificationCompat.MessagingStyle(messagingPerson)
+                    .addMessage(body, System.currentTimeMillis(), messagingPerson)
+                    .setGroupConversation(false)
+                builder.setStyle(messagingStyle)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .setShortcutId(shortcutId)
                     .setBubbleMetadata(NotificationCompat.BubbleMetadata.Builder(bubblePending, IconCompat.createWithResource(this, R.mipmap.ic_launcher))
                         .setDesiredHeight(600).setAutoExpandBubble(false).setSuppressNotification(false).build())
@@ -186,6 +206,27 @@ m = manifest.read_text()
 if 'android.app.shortcuts' not in m:
     m = m.replace('    <application\n', '    <application\n        android:allowNativeHeapPointerTagging="false"\n')
 manifest.write_text(m)
+
+
+# Android rejects BubbleMetadata when its PendingIntent is immutable.
+# Keep this correction in the generator itself so every clean build contains it.
+service_text = service.read_text()
+immutable = "PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE"
+mutable = "PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE"
+if immutable in service_text and "BubbleMetadata.Builder(bubblePending" in service_text:
+    service_text = service_text.replace(immutable, mutable, 1)
+if mutable not in service_text or "BubbleMetadata.Builder(bubblePending" not in service_text:
+    raise SystemExit("Chat bubble mutable PendingIntent verification failed")
+service.write_text(service_text)
+
+# Record that the generated bubble PendingIntent has the required mutability.
+if 'recordNotificationDiagnostic("bubble_pending_mutable"' not in service_text:
+    service_text = service_text.replace(
+        "        manager.notify(System.currentTimeMillis().toInt(), builder.build())",
+        '        recordNotificationDiagnostic("bubble_pending_mutable", "true")\n        manager.notify(System.currentTimeMillis().toInt(), builder.build())',
+        1
+    )
+    service.write_text(service_text)
 
 # Guard that all expected source edits landed.
 for path, needle in [(prefs, "chatBubblesEnabled"), (settings, "settings_chat_bubbles_switch"),
@@ -429,3 +470,60 @@ for needle in ['android:allowEmbedded=', 'android:resizeableActivity=']:
 manifest.write_text(m)
 
 print("Verified: profile-avatar bubble, stable notification channel, cold/warm tap-to-chat routing, and resizable bubble Activity.")
+
+
+# Reliable Android conversation-bubble channel + diagnostics.
+# Android 11+ requires a conversation notification channel associated with
+# the same published long-lived shortcut; a parent channel's allowBubbles
+# flag alone is not enough on many devices.
+service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+s = service.read_text()
+old_builder = 'val builder = NotificationCompat.Builder(this, CHANNEL_ID)'
+new_builder = '''val notificationChannelId = if (Build.VERSION.SDK_INT >= 30 && data["conversationId"].orEmpty().isNotBlank()) {
+            "socialbari_chat_" + data["conversationId"].orEmpty().take(48)
+        } else CHANNEL_ID
+        val builder = NotificationCompat.Builder(this, notificationChannelId)'''
+if old_builder in s:
+    s = s.replace(old_builder, new_builder, 1)
+if 'val notificationChannelId = if (Build.VERSION.SDK_INT >= 30' not in s:
+    raise SystemExit("Could not add per-conversation notification channel selection")
+push_anchor = '                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)'
+push_channel = '''                getSystemService(android.content.pm.ShortcutManager::class.java)?.pushDynamicShortcut(shortcut)
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val conversationChannel = NotificationChannel(
+                        notificationChannelId,
+                        title.take(40).ifBlank { "Messenger chat" },
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = "Floating notifications for this Messenger conversation"
+                        setAllowBubbles(true)
+                        setConversationId(CHANNEL_ID, shortcutId)
+                        setSound(Settings.System.DEFAULT_NOTIFICATION_URI,
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        enableVibration(true)
+                    }
+                    manager.createNotificationChannel(conversationChannel)
+                    recordNotificationDiagnostic("bubble_channel_allowed",
+                        (manager.getNotificationChannel(notificationChannelId)?.canBubble() == true).toString())
+                    recordNotificationDiagnostic("bubbles_allowed",
+                        manager.areBubblesAllowed().toString())
+                }'''
+if push_anchor in s and 'val conversationChannel = NotificationChannel(' not in s:
+    s = s.replace(push_anchor, push_channel, 1)
+if 'setConversationId(CHANNEL_ID, shortcutId)' not in s:
+    raise SystemExit("Could not add conversation-specific bubble channel")
+old_catch = '''            } catch (e: Exception) {
+                Log.w(TAG, "Could not create chat bubble; keeping status notification", e)
+            }'''
+new_catch = '''                recordNotificationDiagnostic("bubble_setup", "SUCCESS: shortcut and conversation channel configured")
+            } catch (e: Exception) {
+                recordNotificationDiagnostic("bubble_setup", "FAILED: " + e.javaClass.simpleName + ": " + e.message)
+                Log.w(TAG, "Could not create chat bubble; keeping status notification", e)
+            }'''
+if old_catch in s:
+    s = s.replace(old_catch, new_catch, 1)
+if 'recordNotificationDiagnostic("bubble_setup", "SUCCESS:' not in s:
+    raise SystemExit("Could not add bubble setup diagnostics")
+service.write_text(s)
+print("Added per-conversation Android bubble channels and runtime eligibility diagnostics.")

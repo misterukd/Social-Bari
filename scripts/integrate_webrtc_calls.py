@@ -42,7 +42,7 @@ else:
     if package_pos < 0:
         raise SystemExit("Messenger package declaration not found")
     # Normalize escaped line breaks in the file annotation prefix. Re-find
-    # the package after normalization because replacing \\n changes offsets.
+    # the package after normalization because replacing \n changes offsets.
     prefix = s[:package_pos].replace(chr(92) + "n", chr(10))
     suffix = s[package_pos:]
     s = prefix + suffix
@@ -214,3 +214,278 @@ if "fun MessengerInboxScreen(" not in fixed or "fun ChatThreadScreen(" not in fi
     raise SystemExit("Messenger screen declarations missing after newline repair")
 
 print("Native WebRTC call integration complete; Messenger Kotlin header verified.")
+
+
+# Harden caller cancellation, stale-answer rejection, and resolve the caller's
+# authoritative Social-Bari profile (name + avatar) for the incoming call UI.
+controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
+c = controller.read_text()
+if "callerAvatarUrl: String? = null" not in c:
+    c = c.replace(
+        'data class Incoming(val callId: String, val callerName: String, val video: Boolean) : SocialBariCallState',
+        'data class Incoming(val callId: String, val callerName: String, val video: Boolean, val callerAvatarUrl: String? = null) : SocialBariCallState',
+        1
+    )
+# Profile lookup is authoritative; FCM/call-document labels are only fallbacks.
+if "private fun resolveIncomingCallerProfile" not in c:
+    anchor = "    fun listenForIncomingCalls() {"
+    helper = '''    private fun resolveIncomingCallerProfile(id: String, callerId: String, fallbackName: String, video: Boolean) {
+        db.collection("users").document(callerId).get()
+            .addOnSuccessListener { profile ->
+                val name = profile.getString("fullName")
+                    ?: profile.getString("displayName")
+                    ?: fallbackName.takeIf { it.isNotBlank() && it != "Social-Bari user" }
+                    ?: "Unknown caller"
+                val avatar = profile.getString("photoUrl")
+                    ?: profile.getString("avatarUrl")
+                    ?: profile.getString("profilePhotoUrl")
+                val current = _state.value as? SocialBariCallState.Incoming
+                if (current?.callId == id) {
+                    _state.value = current.copy(callerName = name, callerAvatarUrl = avatar)
+                }
+            }
+            .addOnFailureListener { Log.w(TAG, "Could not resolve caller profile", it) }
+    }
+
+'''
+    if anchor not in c: raise SystemExit("incoming listener anchor missing")
+    c = c.replace(anchor, helper + anchor, 1)
+# Replace the fallback placeholder and start profile resolution after Incoming state is set.
+c = c.replace('invite.getString("callerName") ?: "Social-Bari user",','invite.getString("callerName") ?: "Unknown caller",',1)
+old = '''                    _state.value = SocialBariCallState.Incoming(
+                        incomingId,
+                        invite.getString("callerName") ?: "Unknown caller",
+                        isVideoCall
+                    )
+                    startIncomingRingtone()'''
+new = '''                    val callerFallback = invite.getString("callerName") ?: "Unknown caller"
+                    _state.value = SocialBariCallState.Incoming(incomingId, callerFallback, isVideoCall)
+                    resolveIncomingCallerProfile(incomingId, remoteUid.orEmpty(), callerFallback, isVideoCall)
+                    startIncomingRingtone()'''
+if old in c: c = c.replace(old,new,1)
+# openIncomingCall uses call document callerId and same profile lookup.
+old = '''                _state.value = SocialBariCallState.Incoming(id, callerName, video)
+                startIncomingRingtone()'''
+new = '''                _state.value = SocialBariCallState.Incoming(id, callerName.ifBlank { "Unknown caller" }, video)
+                resolveIncomingCallerProfile(id, caller, callerName, video)
+                startIncomingRingtone()'''
+if old in c: c = c.replace(old,new,1)
+# Caller cancellation is distinct from an answered call ending.
+old = '''        val id = callId
+        if (id != null) {
+            db.collection("calls").document(id).update(
+                mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
+            )
+        }'''
+new = '''        val id = callId
+        if (id != null) {
+            val current = _state.value
+            val terminalStatus = if (current is SocialBariCallState.Outgoing || current is SocialBariCallState.Ringing) "CANCELLED" else "ENDED"
+            db.collection("calls").document(id).update(
+                mapOf("status" to terminalStatus, "updatedAt" to FieldValue.serverTimestamp())
+            )
+        }'''
+if old in c: c = c.replace(old,new,1)
+# Cancellation must dismiss the notification even when call UI was opened from FCM.
+c = c.replace('liveStatus in listOf("REJECTED", "ENDED")','liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")',1)
+# Do not answer a call whose caller already cancelled.
+old = '''                val offer = doc.getString("offerSdp").orEmpty()
+                if (!doc.exists() || caller.isBlank() || offer.isBlank() ||
+                    doc.getString("calleeId") != uid || doc.getString("conversationId") != conversationId
+                ) {'''
+new = '''                val offer = doc.getString("offerSdp").orEmpty()
+                val liveStatus = doc.getString("status").orEmpty()
+                if (!doc.exists() || caller.isBlank() || offer.isBlank() ||
+                    doc.getString("calleeId") != uid || doc.getString("conversationId") != conversationId ||
+                    liveStatus !in listOf("CALLING", "RINGING")
+                ) {'''
+if old in c: c = c.replace(old,new,1)
+# Include the caller avatar in FCM payload so the full-screen call activity can show it.
+c = c.replace('.put("callerName", caller.displayName ?: "Social-Bari user")',
+              '.put("callerName", caller.displayName ?: "Unknown caller")\n                        .put("callerAvatarUrl", caller.photoUrl?.toString() ?: "")',1)
+# Add avatar rendering in the incoming call UI using Coil, with initials as fallback.
+if "import coil.compose.AsyncImage" not in c:
+    c = c.replace("import androidx.compose.material3.TextButton\n", "import androidx.compose.material3.TextButton\nimport coil.compose.AsyncImage\n",1)
+old = '''                    } else {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.size(132.dp),'''
+new = '''                    } else {
+                        val callerAvatar = (state as? SocialBariCallState.Incoming)?.callerAvatarUrl
+                        if (!callerAvatar.isNullOrBlank()) {
+                            AsyncImage(
+                                model = callerAvatar,
+                                contentDescription = displayName,
+                                modifier = Modifier.size(132.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            )
+                        } else androidx.compose.material3.Surface(
+                            modifier = Modifier.size(132.dp),'''
+if old in c: c = c.replace(old,new,1)
+if "clip(androidx.compose.foundation.shape.CircleShape)" not in c:
+    raise SystemExit("Incoming caller avatar UI insertion failed")
+controller.write_text(c)
+print("Incoming call cancellation, stale answer guard, and caller profile/avatar resolution applied.")
+
+# Keep the pre-answer listener alive when the callee accepts. ACCEPTED is a
+# successful transition, not a terminal state; the call-document listener takes
+# over after acceptIncoming writes the SDP answer.
+old = '''                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {'''
+new = '''                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")
+                        ) {'''
+if old in c:
+    c = c.replace(old, new, 1)
+else:
+    print("Pre-answer listener pattern already updated or not found")
+# ACCEPTED must not dismiss the incoming UI before the answer is negotiated.
+c = c.replace(
+    'liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")',
+    'liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")', 1
+)
+# Caller-side state listener must also treat caller cancellation as terminal.
+c = c.replace('"REJECTED", "ENDED" -> {', '"REJECTED", "ENDED", "CANCELLED" -> {', 1)
+controller.write_text(c)
+
+# ACCEPTED is not terminal for the recipient: keep the call alive while
+# WebRTC negotiates, and let listenForCallDocument handle subsequent states.
+c = c.replace(
+    'liveStatus in listOf("ACCEPTED", "REJECTED", "ENDED", "CANCELLED")',
+    'liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")', 1
+)
+controller.write_text(c)
+
+# Ensure the caller photo modifier has its Compose extension import.
+controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
+c = controller.read_text()
+if "import androidx.compose.ui.draw.clip" not in c:
+    c = c.replace("import androidx.compose.ui.Modifier\n", "import androidx.compose.ui.Modifier\nimport androidx.compose.ui.draw.clip\n", 1)
+controller.write_text(c)
+
+
+# Persist missed incoming calls and show an Android missed-call alert.
+controller = java / "ui/messenger/SocialBariWebRtcCallManager.kt"
+c = controller.read_text()
+for imp in [
+    "import android.app.NotificationChannel",
+    "import android.app.PendingIntent",
+    "import android.content.Intent",
+    "import androidx.core.app.NotificationCompat",
+    "import androidx.compose.ui.draw.clip",
+    "import com.example.MainActivity",
+    "import com.example.R"
+]:
+    if imp not in c:
+        package_line = "package com.example.ui.messenger"
+        package_end = c.find("\n", c.find(package_line))
+        if package_end < 0:
+            raise SystemExit("Call manager package header missing")
+        c = c[:package_end + 1] + imp + "\n" + c[package_end + 1:]
+if "private fun recordMissedIncomingCall" not in c:
+    anchor = "    fun listenForIncomingCalls() {"
+    helper = '''    private fun recordMissedIncomingCall(id: String, callerId: String, callerName: String, callerAvatarUrl: String?, video: Boolean) {
+        val history = mapOf(
+            "callId" to id,
+            "callerId" to callerId,
+            "callerName" to callerName.take(80),
+            "callerAvatarUrl" to (callerAvatarUrl ?: "").take(500),
+            "callType" to if (video) "VIDEO" else "AUDIO",
+            "direction" to "INCOMING",
+            "status" to "MISSED",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection("users").document(uid).collection("callHistory").document(id)
+            .set(history)
+            .addOnFailureListener { Log.w(TAG, "Could not save missed-call history", it) }
+        runCatching {
+            val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channelId = "socialbari_missed_calls_v1"
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                manager.createNotificationChannel(NotificationChannel(
+                    channelId, "Missed calls", NotificationManager.IMPORTANCE_HIGH
+                ))
+            }
+            val openApp = PendingIntent.getActivity(
+                appContext, id.hashCode(), Intent(appContext, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            manager.notify(id.hashCode(), NotificationCompat.Builder(appContext, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("Missed call")
+                .setContentText("Missed call from " + callerName.take(80))
+                .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+                .setAutoCancel(true)
+                .setContentIntent(openApp)
+                .build())
+        }.onFailure { Log.w(TAG, "Could not display missed-call notification", it) }
+    }
+
+'''
+    if anchor not in c: raise SystemExit("incoming listener insertion point missing")
+    c = c.replace(anchor, helper + anchor, 1)
+# In both listeners, record only caller cancellation, never callee rejection or a completed call.
+old = '''                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {
+                            stopRingbackTone()'''
+new = '''                        if (liveStatus == "CANCELLED") {
+                            val incoming = _state.value as? SocialBariCallState.Incoming
+                            if (incoming?.callId == incomingId) {
+                                recordMissedIncomingCall(incomingId, remoteUid.orEmpty(), incoming.callerName, incoming.callerAvatarUrl, incoming.video)
+                            }
+                        }
+                        if (liveDoc == null || !liveDoc.exists() ||
+                            liveStatus !in listOf("CALLING", "RINGING")
+                        ) {
+                            stopRingbackTone()'''
+if old in c: c = c.replace(old,new,1)
+old = '''                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")) {
+                        stopRingbackTone()'''
+new = '''                    if (liveStatus == "CANCELLED") {
+                        val incoming = _state.value as? SocialBariCallState.Incoming
+                        if (incoming?.callId == id) {
+                            recordMissedIncomingCall(id, caller, incoming.callerName, incoming.callerAvatarUrl, incoming.video)
+                        }
+                    }
+                    if (liveDoc == null || !liveDoc.exists() || liveStatus in listOf("REJECTED", "ENDED", "CANCELLED")) {
+                        stopRingbackTone()'''
+if old in c: c = c.replace(old,new,1)
+controller.write_text(c)
+
+rules = root / "firestore.rules"
+r = rules.read_text()
+if "match /callHistory/{callId}" not in r:
+    anchor = "      match /private/{docId} {"
+    block = '''      match /callHistory/{callId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && request.auth.uid == userId &&
+          isValidId(callId) &&
+          incoming().keys().hasOnly(['callId', 'callerId', 'callerName', 'callerAvatarUrl', 'callType', 'direction', 'status', 'createdAt']) &&
+          incoming().callId == callId &&
+          incoming().callerId is string && isValidId(incoming().callerId) &&
+          incoming().callerName is string && incoming().callerName.size() <= 80 &&
+          incoming().callerAvatarUrl is string && incoming().callerAvatarUrl.size() <= 500 &&
+          incoming().callType in ['AUDIO', 'VIDEO'] &&
+          incoming().direction == 'INCOMING' && incoming().status == 'MISSED' &&
+          isValidTimestamp(incoming().createdAt);
+        allow update, delete: if false;
+      }
+
+'''
+    if anchor not in r: raise SystemExit("users private rules anchor missing")
+    r = r.replace(anchor, block + anchor, 1)
+old = "incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED']"
+new = "incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED', 'CANCELLED']"
+if old in r: r = r.replace(old,new,1)
+old = '''                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
+                          incoming().status == 'ENDED')'''
+new = '''                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
+                          incoming().status == 'ENDED') ||
+                         (request.auth.uid == existing().callerId &&
+                          incoming().status == 'CANCELLED' &&
+                          existing().status in ['CALLING', 'RINGING'])'''
+if old in r: r = r.replace(old,new,1)
+rules.write_text(r)
+if "match /callHistory/{callId}" not in rules.read_text() or "incoming().status == 'CANCELLED'" not in rules.read_text():
+    raise SystemExit("Missed-call Firestore security rules patch failed")
+print("Missed-call history persistence, alert, and caller-only CANCELLED status rules applied.")

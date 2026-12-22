@@ -4,26 +4,31 @@ import sys
 
 java = Path(sys.argv[1])
 
-# Facebook-like visual tokens: white canvas/cards, neutral gray surfaces, familiar blue.
+# Social-Bari premium tokens: royal blue, white surfaces and metallic gold accents.
 color = java / "core/designsystem/Color.kt"
 s = color.read_text()
+# Normalize any existing light page-canvas declaration before strict palette checks.
+s, background_count = re.subn(r"val LightBackground\s*=\s*Color\(0x[0-9A-Fa-f]+\)", "val LightBackground = Color(0xFFF5F7FF)", s, count=1)
+if background_count != 1:
+    raise SystemExit("LightBackground declaration missing; cannot normalize page canvas")
 tokens = {
-    "val BariBlue = Color(0xFF1746D1)": "val BariBlue = Color(0xFF0866FF)",
-    "val BariBlueDark = Color(0xFF0B1F4D)": "val BariBlueDark = Color(0xFF1C2B33)",
-    "val BariBlueLight = Color(0xFFA9C4FF)": "val BariBlueLight = Color(0xFF78A7FF)",
-    "val BariBlueContainerLight = Color(0xFFE8EEFF)": "val BariBlueContainerLight = Color(0xFFE7F3FF)",
+    "val BariBlue = Color(0xFF1746D1)": "val BariBlue = Color(0xFF1746D1)",
+    "val BariBlueDark = Color(0xFF0B1F4D)": "val BariBlueDark = Color(0xFF0B1F4D)",
+    "val BariBlueLight = Color(0xFFA9C4FF)": "val BariBlueLight = Color(0xFFA9C4FF)",
+    "val BariBlueContainerLight = Color(0xFFE8EEFF)": "val BariBlueContainerLight = Color(0xFFE8EEFF)",
     "val BariCoral = Color(0xFFD4AF37)": "val BariCoral = Color(0xFFD4AF37)",
     "val BariCoralLight = Color(0xFFF5D76E)": "val BariCoralLight = Color(0xFFF5D76E)",
     "val BariCoralContainerLight = Color(0xFFFFF5D6)": "val BariCoralContainerLight = Color(0xFFFFF5D6)",
-    "val BariTeal = Color(0xFF3B63C4)": "val BariTeal = Color(0xFF0866FF)",
-    "val BariTealLight = Color(0xFF9ABEFF)": "val BariTealLight = Color(0xFF78A7FF)",
-    "val BariTealContainerLight = Color(0xFFE8EEFF)": "val BariTealContainerLight = Color(0xFFE7F3FF)",
-    "val LightBackground = Color(0xFFF5F7FF)": "val LightBackground = Color(0xFFF0F2F5)",
-    "val LightSurfaceVariant = Color(0xFFEAF0FF)": "val LightSurfaceVariant = Color(0xFFE4E6EB)",
-    "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFF050505)",
-    "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFF65676B)",
-    "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFFCED0D4)",
-    "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFFE4E6EB)",
+    "val BariTeal = Color(0xFF3B63C4)": "val BariTeal = Color(0xFF1746D1)",
+    "val BariTealLight = Color(0xFF9ABEFF)": "val BariTealLight = Color(0xFFA9C4FF)",
+    "val BariTealContainerLight = Color(0xFFE8EEFF)": "val BariTealContainerLight = Color(0xFFE8EEFF)",
+    "val LightBackground = Color(0xFFF5F7FF)": "val LightBackground = Color(0xFFF5F7FF)",
+    "val LightBackground = Color(0xFFEAF2FF)": "val LightBackground = Color(0xFFF5F7FF)",
+    "val LightSurfaceVariant = Color(0xFFEAF0FF)": "val LightSurfaceVariant = Color(0xFFEAF0FF)",
+    "val LightOnSurface = Color(0xFF101B36)": "val LightOnSurface = Color(0xFF101B36)",
+    "val LightOnSurfaceVariant = Color(0xFF53627D)": "val LightOnSurfaceVariant = Color(0xFF53627D)",
+    "val LightOutline = Color(0xFF91A4C5)": "val LightOutline = Color(0xFF91A4C5)",
+    "val LightOutlineVariant = Color(0xFFD4E0F5)": "val LightOutlineVariant = Color(0xFFEAF0FF)",
 }
 for old, new in tokens.items():
     if old in s:
@@ -32,7 +37,7 @@ for old, new in tokens.items():
         raise SystemExit("Missing color token; refusing incomplete visual update: " + old)
 color.write_text(s)
 
-# Roboto/system sans typography with Facebook-like compact sizing and weights.
+# Roboto/system sans typography with compact premium sizing and weights.
 type_file = java / "core/designsystem/Type.kt"
 type_file.write_text("""package com.example.core.designsystem
 
@@ -158,25 +163,25 @@ if start >= 0:
 
 # Guard: the intended design tokens must be present before allowing the build to continue.
 checks = {
-    "Facebook blue": "val BariBlue = Color(0xFF0866FF)" in color.read_text(),
-    "Facebook background": "val LightBackground = Color(0xFFF0F2F5)" in color.read_text(),
+    "Royal Blue": "val BariBlue = Color(0xFF1746D1)" in color.read_text(),
+    "Premium background": "val LightBackground = Color(0xFFF5F7FF)" in color.read_text(),
     "Roboto/system font": "FontFamily.Default" in type_file.read_text(),
     "white app header": "color = MaterialTheme.colorScheme.surface,\n        tonalElevation = 0.dp" in components.read_text(),
     "white bottom bar": "containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars" in main.read_text(),
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
-    raise SystemExit("Facebook-style visual verification failed: " + ", ".join(failed))
-# Keep the Compose palette regression test aligned with the Facebook-like palette.
-# This verifies the actual rendered MaterialTheme colors, not the previous premium gold palette.
+    raise SystemExit("Premium visual verification failed: " + ", ".join(failed))
+# Keep the Compose palette regression test aligned with the Royal Blue + Gold palette.
+# This verifies the actual rendered MaterialTheme colors, the approved premium gold palette.
 test_file = java.parents[5] / "app/src/test/java/com/example/PremiumThemeVerificationTest.kt"
 if test_file.exists():
     test_source = test_file.read_text()
     expected = {
-        "assertEquals(Color(0xFF1746D1), primary)": "assertEquals(Color(0xFF0866FF), primary)",
+        "assertEquals(Color(0xFF1746D1), primary)": "assertEquals(Color(0xFF1746D1), primary)",
         "assertEquals(Color(0xFFD4AF37), secondary)": "assertEquals(Color(0xFFD4AF37), secondary)",
-        "assertEquals(Color(0xFFF5F7FF), background)": "assertEquals(Color(0xFFF0F2F5), background)",
-        "assertEquals(Color(0xFFEAF0FF), surfaceVariant)": "assertEquals(Color(0xFFE4E6EB), surfaceVariant)",
+        "assertEquals(Color(0xFFF5F7FF), background)": "assertEquals(Color(0xFFF5F7FF), background)",
+        "assertEquals(Color(0xFFEAF0FF), surfaceVariant)": "assertEquals(Color(0xFFEAF0FF), surfaceVariant)",
     }
     for old, new in expected.items():
         if old in test_source:
@@ -210,7 +215,7 @@ for imp in imports:
 
 ms = ms.replace(
     'title = { Text(stringResource(R.string.menu_messenger)) },',
-    'title = { Text("messenger", color = Color(0xFF0866FF), fontSize = 29.sp, fontWeight = FontWeight.Bold) },'
+    'title = { Text("messenger", color = Color(0xFF1746D1), fontSize = 29.sp, fontWeight = FontWeight.Bold) },'
 )
 old_actions = """                actions = {
                     IconButton(onClick = { showNewGroupDialog = true }) {
@@ -221,7 +226,7 @@ new_actions = """                actions = {
                     IconButton(onClick = { showNewChatDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.chat_new_message), tint = Color(0xFF080808), modifier = Modifier.size(28.dp))
                     }
-                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))
+                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF1746D1))
                 }"""
 if old_actions in ms:
     ms = ms.replace(old_actions, new_actions, 1)
@@ -236,8 +241,8 @@ if old_back in ms:
     ms = ms.replace(old_back, "                navigationIcon = {},", 1)
 
 ms = ms.replace(
-    'placeholder = { Text("Ask Meta AI or search", color = Color(0xFF65676B), fontSize = 17.sp) },',
-    'placeholder = { Text("Search", color = Color(0xFF65676B), fontSize = 17.sp) },'
+    'placeholder = { Text("Ask Meta AI or search", color = Color(0xFF53627D), fontSize = 17.sp) },',
+    'placeholder = { Text("Search", color = Color(0xFF53627D), fontSize = 17.sp) },'
 )
 # Force the Messenger search field to a neutral Search label, regardless of prior localization/theme patches.
 ms_lines = ms.splitlines()
@@ -245,7 +250,7 @@ search_line = next((i for i, line in enumerate(ms_lines) if "placeholder =" in l
 if search_line is None:
     raise SystemExit("Messenger search placeholder line not found")
 indent = ms_lines[search_line][:len(ms_lines[search_line]) - len(ms_lines[search_line].lstrip())]
-ms_lines[search_line] = indent + 'placeholder = { Text("Search", color = Color(0xFF65676B), fontSize = 17.sp) },'
+ms_lines[search_line] = indent + 'placeholder = { Text("Search", color = Color(0xFF53627D), fontSize = 17.sp) },'
 ms = chr(10).join(ms_lines) + chr(10)
 ms = ms.replace(
     'shape = RoundedCornerShape(8.dp),',
@@ -257,8 +262,8 @@ needle = """                singleLine = true,
                 shape = RoundedCornerShape(30.dp),"""
 replacement = """                singleLine = true,
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFFF0F2F5),
-                    unfocusedContainerColor = Color(0xFFF0F2F5),
+                    focusedContainerColor = Color(0xFFF5F7FF),
+                    unfocusedContainerColor = Color(0xFFF5F7FF),
                     focusedBorderColor = Color(0xFF1746D1),
                     unfocusedBorderColor = Color(0xFF91A4C5),
                     focusedLabelColor = Color(0xFF1746D1),
@@ -278,11 +283,11 @@ stories = """            Row(
                         UserAvatar(fullName = currentProfile.fullName, photoUrl = currentProfile.photoUrl, size = 82.dp)
                         Box(
                             Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape)
-                                .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF0866FF)),
+                                .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF1746D1)),
                             contentAlignment = Alignment.Center
                         ) { Text("+", color = Color.White, fontSize = 25.sp) }
                     }
-                    Text("Add story", color = Color(0xFF65676B), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("Add story", color = Color(0xFF53627D), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 knownUsers.filter { it.userId != currentProfile.userId && it.onlineVisible }.take(12).forEach { person ->
                     Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -362,7 +367,7 @@ if "SocialBariBrandMark(showWordmark = false" not in messenger_text:
     if actions_at < 0:
         raise SystemExit("Messenger TopAppBar actions slot not found")
     insert_at = actions_at + len("actions = {")
-    brand = "\n                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))"
+    brand = "\n                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF1746D1))"
     messenger_text = messenger_text[:insert_at] + brand + messenger_text[insert_at:]
     messenger.write_text(messenger_text)
 

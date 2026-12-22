@@ -1,13 +1,3 @@
-// Social-Bari Firestore Rules — Part 3 of 5
-// Join all five parts in order; publish only the complete combined rules.
-        incoming().userId == userId &&
-        incoming().role in ['ADMIN', 'MODERATOR'] &&
-        incoming().active is bool &&
-        incoming().keys().hasOnly(['userId', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
-        incoming().createdBy == request.auth.uid;
-      allow delete: if isOwner() && isValidId(userId);
-    }
-
     // Owner-only, append-only audit trail for the Spark Admin Panel.
     match /admin_audit_logs/{logId} {
       allow get, list: if isOwner();
@@ -49,6 +39,9 @@
                        ]) &&
                        isValidFriendRequest(incoming()) &&
                        !areFriends(incoming().senderId, incoming().receiverId) &&
+                       (!exists(/databases/$(database)/documents/users/$(incoming().receiverId)) ||
+                        !('friendRequestPrivacy' in get(/databases/$(database)/documents/users/$(incoming().receiverId)).data) ||
+                        get(/databases/$(database)/documents/users/$(incoming().receiverId)).data.friendRequestPrivacy != 'NO_ONE') &&
                        !exists(/databases/$(database)/documents/blocks/$(incoming().receiverId + '_' + incoming().senderId));
 
       allow update: if isSignedIn() && isValidId(requestId) && isValidFriendRequest(incoming()) &&
@@ -145,7 +138,7 @@
                          'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
                          'text', 'mediaUrls', 'mediaType', 'feeling', 'locationName', 'backgroundStyle',
                          'visibility', 'sharedPostId', 'sharedAuthorName', 'sharedText', 'groupId', 'pageId',
-                         'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
+                         'featured', 'featuredAt', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().likesCount == 0 && incoming().commentsCount == 0 && incoming().sharesCount == 0 &&
                        isValidPost(incoming());
@@ -159,11 +152,11 @@
                           ])) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'updatedAt']) &&
                           incoming().likesCount >= existing().likesCount - 1 && incoming().likesCount <= existing().likesCount + 1 &&
-
-// Social-Bari Firestore Rules — Part 3 of 4
-// Copy all four parts in order into Firebase Rules.
                           incoming().commentsCount >= existing().commentsCount - 1 && incoming().commentsCount <= existing().commentsCount + 1 &&
-                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1)
+                          incoming().sharesCount >= existing().sharesCount && incoming().sharesCount <= existing().sharesCount + 1) ||
+                         (('pageId' in existing()) && incoming().pageId == existing().pageId &&
+                          isPageOwnerOrAdmin(existing().pageId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'featuredAt', 'updatedAt']))
                        );
 
       allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
@@ -191,8 +184,14 @@
     }
 
     match /reactions/{reactionId} {
-      allow get: if isSignedIn() && isValidId(reactionId) &&
-                    (existing().userId == request.auth.uid || existing().audience == 'PUBLIC');
+      // A signed-in user may check a deterministic reaction document before
+      // creating it (the first-reaction transaction reads the absent document).
+      // Existing private reactions remain visible only to their owner.
+      allow get: if isSignedIn() && isValidId(reactionId) && (
+                    !exists(/databases/$(database)/documents/reactions/$(reactionId)) ||
+                    existing().userId == request.auth.uid ||
+                    existing().audience == 'PUBLIC'
+                  );
       allow list: if isSignedIn() &&
                      (resource.data.userId == request.auth.uid || resource.data.audience == 'PUBLIC');
 
@@ -220,10 +219,15 @@
                        incoming().userId == request.auth.uid &&
                        saveId == incoming().userId + '_' + incoming().itemId &&
                        incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'createdAt']) &&
-                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'titlePreview', 'collectionName', 'createdAt']) &&
                        isValidSavedItem(incoming());
 
-      allow update: if false;
+      allow update: if isSignedIn() && isValidId(saveId) &&
+                       existing().userId == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['collectionName']) &&
+                       request.resource.data.collectionName is string &&
+                       request.resource.data.collectionName.size() >= 1 &&
+                       request.resource.data.collectionName.size() <= 32;
       allow delete: if isSignedIn() && isValidId(saveId) && existing().userId == request.auth.uid;
     }
 
@@ -286,3 +290,17 @@
       allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
 
       allow create: if isSignedIn() && isValidId(notificationId) &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().read == false &&
+                       incoming().keys().hasAll(['recipientId', 'actorId', 'actorName', 'type', 'message', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['recipientId', 'actorId', 'actorName', 'actorPhotoUrl', 'type', 'targetId', 'message', 'read', 'createdAt']) &&
+                       isValidNotification(incoming());
+
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       existing().recipientId == request.auth.uid &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+    }

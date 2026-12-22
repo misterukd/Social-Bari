@@ -72,7 +72,7 @@ export default { async fetch(request,env) {
     const sent=await fetch("https://fcm.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/messages:send",{
       method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},
       body:JSON.stringify({message:{token:fcmToken,data:{type:"INCOMING_CALL",callId,conversationId,
-        callerName:String(payload.callerName||"Social-Bari user").slice(0,80),callType},
+        callerName:String(payload.callerName||"Unknown caller").slice(0,80),callerAvatarUrl:String(payload.callerAvatarUrl||"").slice(0,2048),callType},
         android:{priority:"HIGH",ttl:"45s"}}})});
     const result=await sent.json();
     if(!sent.ok) return Response.json({error:"FCM delivery failed",details:result.error?.message||"unknown"},{status:502,headers:cors});

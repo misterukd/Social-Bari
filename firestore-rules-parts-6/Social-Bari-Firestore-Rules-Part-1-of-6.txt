@@ -1,0 +1,305 @@
+rules_version = '2';
+// Social-Bari consolidated Firestore rules. Storage access requires separate Storage Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Social-Bari Owner is identified by Firebase Auth UID, not a changeable email.
+    function isOwner() {
+      return isSignedIn() && request.auth.uid == 'gQ2eobETkpPdnNtP0UU18XBMag43';
+    }
+
+    // Owner is always an admin. Staff access requires an active, approved role.
+    function isAdmin() {
+      return isSignedIn() && (
+        isOwner() ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['ADMIN', 'MODERATOR'])
+      );
+    }
+
+    function isGroupModerator(groupId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/groups/$(groupId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.moderatorIds;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(username) {
+      return username is string && username.size() >= 3 && username.size() <= 24 && username.matches('^[a-z0-9_]{3,24}$');
+    }
+
+    function isValidUrl(val) {
+      return val is string && val.size() <= 500;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Firestore Rules has no list iteration; validate every supported list slot explicitly.
+    function isBoundedStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list && listVal.size() <= maxItems
+             && (maxItems < 1 || listVal.size() < 1 || (listVal[0] is string && listVal[0].size() <= maxItemLen))
+             && (maxItems < 2 || listVal.size() < 2 || (listVal[1] is string && listVal[1].size() <= maxItemLen))
+             && (maxItems < 3 || listVal.size() < 3 || (listVal[2] is string && listVal[2].size() <= maxItemLen))
+             && (maxItems < 4 || listVal.size() < 4 || (listVal[3] is string && listVal[3].size() <= maxItemLen))
+             && (maxItems < 5 || listVal.size() < 5 || (listVal[4] is string && listVal[4].size() <= maxItemLen))
+             && (maxItems < 6 || listVal.size() < 6 || (listVal[5] is string && listVal[5].size() <= maxItemLen))
+             && (maxItems < 7 || listVal.size() < 7 || (listVal[6] is string && listVal[6].size() <= maxItemLen))
+             && (maxItems < 8 || listVal.size() < 8 || (listVal[7] is string && listVal[7].size() <= maxItemLen))
+             && (maxItems < 9 || listVal.size() < 9 || (listVal[8] is string && listVal[8].size() <= maxItemLen))
+             && (maxItems < 10 || listVal.size() < 10 || (listVal[9] is string && listVal[9].size() <= maxItemLen))
+             && (maxItems < 11 || listVal.size() < 11 || (listVal[10] is string && listVal[10].size() <= maxItemLen))
+             && (maxItems < 12 || listVal.size() < 12 || (listVal[11] is string && listVal[11].size() <= maxItemLen))
+             && (maxItems < 13 || listVal.size() < 13 || (listVal[12] is string && listVal[12].size() <= maxItemLen))
+             && (maxItems < 14 || listVal.size() < 14 || (listVal[13] is string && listVal[13].size() <= maxItemLen))
+             && (maxItems < 15 || listVal.size() < 15 || (listVal[14] is string && listVal[14].size() <= maxItemLen))
+             && (maxItems < 16 || listVal.size() < 16 || (listVal[15] is string && listVal[15].size() <= maxItemLen))
+             && (maxItems < 17 || listVal.size() < 17 || (listVal[16] is string && listVal[16].size() <= maxItemLen))
+             && (maxItems < 18 || listVal.size() < 18 || (listVal[17] is string && listVal[17].size() <= maxItemLen))
+             && (maxItems < 19 || listVal.size() < 19 || (listVal[18] is string && listVal[18].size() <= maxItemLen))
+             && (maxItems < 20 || listVal.size() < 20 || (listVal[19] is string && listVal[19].size() <= maxItemLen))
+             && (maxItems < 21 || listVal.size() < 21 || (listVal[20] is string && listVal[20].size() <= maxItemLen))
+             && (maxItems < 22 || listVal.size() < 22 || (listVal[21] is string && listVal[21].size() <= maxItemLen))
+             && (maxItems < 23 || listVal.size() < 23 || (listVal[22] is string && listVal[22].size() <= maxItemLen))
+             && (maxItems < 24 || listVal.size() < 24 || (listVal[23] is string && listVal[23].size() <= maxItemLen))
+             && (maxItems < 25 || listVal.size() < 25 || (listVal[24] is string && listVal[24].size() <= maxItemLen))
+             && (maxItems < 26 || listVal.size() < 26 || (listVal[25] is string && listVal[25].size() <= maxItemLen))
+             && (maxItems < 27 || listVal.size() < 27 || (listVal[26] is string && listVal[26].size() <= maxItemLen))
+             && (maxItems < 28 || listVal.size() < 28 || (listVal[27] is string && listVal[27].size() <= maxItemLen))
+             && (maxItems < 29 || listVal.size() < 29 || (listVal[28] is string && listVal[28].size() <= maxItemLen))
+             && (maxItems < 30 || listVal.size() < 30 || (listVal[29] is string && listVal[29].size() <= maxItemLen))
+             && (maxItems < 31 || listVal.size() < 31 || (listVal[30] is string && listVal[30].size() <= maxItemLen))
+             && (maxItems < 32 || listVal.size() < 32 || (listVal[31] is string && listVal[31].size() <= maxItemLen))
+             && (maxItems < 33 || listVal.size() < 33 || (listVal[32] is string && listVal[32].size() <= maxItemLen))
+             && (maxItems < 34 || listVal.size() < 34 || (listVal[33] is string && listVal[33].size() <= maxItemLen))
+             && (maxItems < 35 || listVal.size() < 35 || (listVal[34] is string && listVal[34].size() <= maxItemLen))
+             && (maxItems < 36 || listVal.size() < 36 || (listVal[35] is string && listVal[35].size() <= maxItemLen))
+             && (maxItems < 37 || listVal.size() < 37 || (listVal[36] is string && listVal[36].size() <= maxItemLen))
+             && (maxItems < 38 || listVal.size() < 38 || (listVal[37] is string && listVal[37].size() <= maxItemLen))
+             && (maxItems < 39 || listVal.size() < 39 || (listVal[38] is string && listVal[38].size() <= maxItemLen))
+             && (maxItems < 40 || listVal.size() < 40 || (listVal[39] is string && listVal[39].size() <= maxItemLen))
+             && (maxItems < 41 || listVal.size() < 41 || (listVal[40] is string && listVal[40].size() <= maxItemLen))
+             && (maxItems < 42 || listVal.size() < 42 || (listVal[41] is string && listVal[41].size() <= maxItemLen))
+             && (maxItems < 43 || listVal.size() < 43 || (listVal[42] is string && listVal[42].size() <= maxItemLen))
+             && (maxItems < 44 || listVal.size() < 44 || (listVal[43] is string && listVal[43].size() <= maxItemLen))
+             && (maxItems < 45 || listVal.size() < 45 || (listVal[44] is string && listVal[44].size() <= maxItemLen))
+             && (maxItems < 46 || listVal.size() < 46 || (listVal[45] is string && listVal[45].size() <= maxItemLen))
+             && (maxItems < 47 || listVal.size() < 47 || (listVal[46] is string && listVal[46].size() <= maxItemLen))
+             && (maxItems < 48 || listVal.size() < 48 || (listVal[47] is string && listVal[47].size() <= maxItemLen))
+             && (maxItems < 49 || listVal.size() < 49 || (listVal[48] is string && listVal[48].size() <= maxItemLen))
+             && (maxItems < 50 || listVal.size() < 50 || (listVal[49] is string && listVal[49].size() <= maxItemLen));
+    }
+
+    function sortedPairId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function areFriends(a, b) {
+      return exists(/databases/$(database)/documents/friendships/$(sortedPairId(a, b)));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 60 &&
+             isValidUsername(data.username) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
+             data.profileVisibility in ['PUBLIC', 'FRIENDS', 'PRIVATE'] &&
+             (!('friendRequestPrivacy' in data) || data.friendRequestPrivacy in ['EVERYONE', 'FRIENDS_OF_FRIENDS', 'NO_ONE']) &&
+             (!('onlineVisible' in data) || data.onlineVisible is bool) &&
+             (!('isOnline' in data) || data.isOnline is bool) &&
+             (!('lastSeenAt' in data) || isValidTimestamp(data.lastSeenAt)) &&
+             (!('accountStatus' in data) || data.accountStatus in ['ACTIVE', 'SUSPENDED']) &&
+             data.friendsCount is int && data.friendsCount >= 0 &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             data.followingCount is int && data.followingCount >= 0 &&
+             data.onboardingComplete is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrivateAccountInfo(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 30)) &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 400)) &&
+             data.preferredLanguage in ['ENGLISH', 'BENGALI'] &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUsernameClaim(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFriendRequest(data) {
+      return isValidId(data.senderId) && isValidId(data.receiverId) &&
+             data.senderId != data.receiverId &&
+             data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 60 &&
+             isValidUsername(data.senderUsername) &&
+             (!('senderPhotoUrl' in data) || isValidUrl(data.senderPhotoUrl)) &&
+             data.receiverName is string && data.receiverName.size() >= 2 && data.receiverName.size() <= 60 &&
+             isValidUsername(data.receiverUsername) &&
+             (!('receiverPhotoUrl' in data) || isValidUrl(data.receiverPhotoUrl)) &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.senderId in data.participantIds && data.receiverId in data.participantIds &&
+             data.status in ['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendship(data) {
+      return isValidId(data.userA) && isValidId(data.userB) &&
+             data.userA < data.userB &&
+             data.userIds is list && data.userIds.size() == 2 &&
+             data.userA in data.userIds && data.userB in data.userIds &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFollow(data) {
+      return isValidId(data.followerId) && isValidId(data.targetId) &&
+             data.followerId != data.targetId &&
+             (!('targetName' in data) || (data.targetName is string && data.targetName.size() <= 80)) &&
+             data.targetType in ['USER', 'PAGE'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBlock(data) {
+      return isValidId(data.blockerId) && isValidId(data.blockedId) &&
+             data.blockerId != data.blockedId &&
+             (!('blockedName' in data) || (data.blockedName is string && data.blockedName.size() <= 80)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPost(data) {
+      return isValidId(data.authorId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             isValidUsername(data.authorUsername) &&
+             (!('authorPhotoUrl' in data) || isValidUrl(data.authorPhotoUrl)) &&
+             (!('text' in data) || (data.text is string && data.text.size() <= 3000)) &&
+             isBoundedStringList(data.mediaUrls, 8, 500) &&
+             data.mediaType in ['TEXT', 'PHOTO', 'MULTI_PHOTO', 'VIDEO'] &&
+             (!('feeling' in data) || (data.feeling is string && data.feeling.size() <= 60)) &&
+             (!('locationName' in data) || (data.locationName is string && data.locationName.size() <= 80)) &&
+             (!('backgroundStyle' in data) || (data.backgroundStyle is string && data.backgroundStyle.size() <= 30)) &&
+             data.visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&
+             (!('sharedPostId' in data) || isValidId(data.sharedPostId)) &&
+             (!('sharedAuthorName' in data) || (data.sharedAuthorName is string && data.sharedAuthorName.size() <= 60)) &&
+             (!('sharedText' in data) || (data.sharedText is string && data.sharedText.size() <= 500)) &&
+             (!('groupId' in data) || isValidId(data.groupId)) &&
+             (!('pageId' in data) || isValidId(data.pageId)) &&
+             (!('featured' in data) || data.featured is bool) &&
+             (!('featuredAt' in data) || data.featuredAt == null || isValidTimestamp(data.featuredAt)) &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             data.sharesCount is int && data.sharesCount >= 0 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComment(data) {
+      return isValidId(data.targetId) &&
+             data.targetType in ['POST', 'REEL'] &&
+             (!('parentCommentId' in data) || isValidId(data.parentCommentId)) &&
+             isValidId(data.authorId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorPhotoUrl' in data) || isValidUrl(data.authorPhotoUrl)) &&
+             data.audience in ['PUBLIC', 'PRIVATE'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReaction(data) {
+      return isValidId(data.targetId) &&
+             data.targetType in ['POST', 'COMMENT', 'REEL', 'STORY', 'MESSAGE'] &&
+             isValidId(data.userId) &&
+             data.audience in ['PUBLIC', 'PRIVATE'] &&
+             data.reactionType in ['LIKE', 'LOVE', 'CARE', 'HAHA', 'WOW', 'SAD', 'ANGRY'] &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedItem(data) {
+      return isValidId(data.userId) && isValidId(data.itemId) &&
+             data.itemType in ['POST', 'REEL', 'LISTING'] &&
+             (!('titlePreview' in data) || (data.titlePreview is string && data.titlePreview.size() <= 160)) &&
+             (!('collectionName' in data) || (data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 32)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStory(data) {
+      return isValidId(data.authorId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorPhotoUrl' in data) || isValidUrl(data.authorPhotoUrl)) &&
+             (!('mediaUrl' in data) || isValidUrl(data.mediaUrl)) &&
+             data.mediaType in ['PHOTO', 'VIDEO', 'TEXT'] &&
+             (!('caption' in data) || (data.caption is string && data.caption.size() <= 300)) &&
+             (!('backgroundHex' in data) || (data.backgroundHex is string && data.backgroundHex.size() <= 16)) &&
+             data.visibility in ['PUBLIC', 'FRIENDS'] &&
+             (!('isDraft' in data) || data.isDraft is bool) &&
+             data.viewsCount is int && data.viewsCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             data.expiresAt is timestamp && data.expiresAt > data.createdAt;
+    }
+
+    function isValidStoryView(data) {
+      return isValidId(data.storyId) && isValidId(data.storyOwnerId) && isValidId(data.viewerId) &&
+             data.viewerName is string && data.viewerName.size() >= 1 && data.viewerName.size() <= 60 &&
+             (!('viewerPhotoUrl' in data) || isValidUrl(data.viewerPhotoUrl)) &&
+             (!('reaction' in data) || (data.reaction is string && data.reaction.size() <= 20)) &&
+             (!('replyText' in data) || (data.replyText is string && data.replyText.size() <= 300)) &&
+             isValidTimestamp(data.viewedAt);
+    }
+
+    function isValidNotification(data) {
+      return isValidId(data.recipientId) && isValidId(data.actorId) &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60 &&
+             (!('actorPhotoUrl' in data) || isValidUrl(data.actorPhotoUrl)) &&
+             data.type in ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'REACTION', 'COMMENT', 'SHARE', 'STORY_REACTION', 'NEW_FOLLOWER', 'GROUP_INVITE', 'EVENT_INVITE', 'MESSAGE'] &&
+             (!('targetId' in data) || isValidId(data.targetId)) &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidConversation(data) {
+      // Compact list checks keep conversation metadata updates under the Firestore
+      // 1,000-expression limit while retaining participant-subset validation.
+      return data.type in ['DIRECT', 'GROUP'] &&
+             data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
+             data.adminIds is list && data.adminIds.size() <= 20 && data.adminIds.hasOnly(data.participantIds) &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
+             (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
+             (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
+             (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
+             data.typingUserIds is list && data.typingUserIds.size() <= 50 &&
+             data.typingUserIds.hasOnly(data.participantIds) &&
+             data.unreadUserIds is list && data.unreadUserIds.size() <= 50 &&
+             data.unreadUserIds.hasOnly(data.participantIds) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }

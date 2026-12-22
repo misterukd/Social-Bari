@@ -4,32 +4,33 @@ import sys
 p = Path(sys.argv[1])
 s = p.read_text()
 
-def replace_once(old: str, new: str, label: str) -> None:
+def once(old: str, new: str, label: str) -> None:
     global s
     if old not in s:
         raise SystemExit(f"Messenger inbox patch anchor missing: {label}")
     s = s.replace(old, new, 1)
 
+# The extracted project uses a GroupAdd action in the inbox TopAppBar.
 if "import androidx.compose.material.icons.rounded.MoreVert" not in s:
-    replace_once(
-        "import androidx.compose.material.icons.rounded.Mic\n",
-        "import androidx.compose.material.icons.rounded.Mic\nimport androidx.compose.material.icons.rounded.MoreVert\n",
-        "MoreVert import"
-    )
+    import_anchor = next((line for line in s.splitlines(keepends=True) if line.startswith("import ")), None)
+    if import_anchor is None:
+        raise SystemExit("Messenger import section missing")
+    s = s.replace(import_anchor, import_anchor + "import androidx.compose.material.icons.rounded.MoreVert\n", 1)
 
-state_anchor = "    var showNewGroupDialog by remember { mutableStateOf(false) }"
+state = "    var showNewGroupDialog by remember { mutableStateOf(false) }"
 if "var showMessengerMenu by remember" not in s:
-    replace_once(
-        state_anchor,
-        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
-        "menu state"
+    once(
+        state,
+        state + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
+        "Messenger menu state"
     )
 
-replace_once(
-    '                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))',
-    '''                    Box {
+# The call integration may replace the inbox TopAppBar actions before this
+# patch runs. Insert the overflow menu into the actual MessengerInboxScreen
+# actions block instead of depending on a particular legacy action.
+menu_action = """Box {
                         IconButton(onClick = { showMessengerMenu = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Messenger menu", tint = Color(0xFF0866FF), modifier = Modifier.size(28.dp))
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Messenger menu")
                         }
                         DropdownMenu(expanded = showMessengerMenu, onDismissRequest = { showMessengerMenu = false }) {
                             DropdownMenuItem(text = { Text("New message") }, onClick = {
@@ -45,72 +46,59 @@ replace_once(
                                 showMessengerSettings = true
                             })
                         }
-                    }''',
-    "header brand mark"
+                    }"""
+if "Icons.Rounded.MoreVert" not in s:
+    start = s.find("fun MessengerInboxScreen(")
+    if start < 0:
+        raise SystemExit("MessengerInboxScreen declaration missing")
+    top = s.find("TopAppBar(", start)
+    if top < 0:
+        raise SystemExit("Messenger inbox TopAppBar missing")
+    actions = s.find("actions = {", top)
+    if actions < 0:
+        raise SystemExit("Messenger inbox TopAppBar actions block missing")
+    insert_at = actions + len("actions = {")
+    s = s[:insert_at] + "\n                    " + menu_action + s[insert_at:]
+
+
+# Keep the inbox avatar at a medium, balanced size.
+s = s.replace(
+    "UserAvatar(fullName = title, photoUrl = photo, size = 48.dp, showOnlineDot = isOnline)",
+    "UserAvatar(fullName = title, photoUrl = photo, size = 56.dp, showOnlineDot = isOnline)",
+    1
 )
 
-replace_once(
-    '''                    Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(82.dp)) {
-                            UserAvatar(fullName = person.fullName, photoUrl = person.photoUrl, size = 82.dp)
-                            Box(
-                                Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape)
-                                    .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF31A24C))
-                            )
-                        }
-                        Text(person.fullName, color = Color(0xFF18191A), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    }''',
-    '''                    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(64.dp)) {
-                            UserAvatar(fullName = person.fullName, photoUrl = person.photoUrl, size = 64.dp)
-                            Box(
-                                Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape)
-                                    .background(Color.White).padding(3.dp).clip(CircleShape).background(Color(0xFF31A24C))
-                            )
-                        }
-                        Text(person.fullName, color = Color(0xFF18191A), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
-                    }''',
-    "online avatar sizing"
-)
-
-settings_dialog = '''    if (showMessengerSettings) {
+settings = """    if (showMessengerSettings) {
         AlertDialog(
             onDismissRequest = { showMessengerSettings = false },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconButton(onClick = { showMessengerSettings = false }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-                    Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                }
-            },
+            title = { Text("Messenger settings") },
             text = {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("◉", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Avatar", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("●", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("App icon", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("♟", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Notifications & sounds", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("●", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Chat heads", fontSize = 18.sp, color = Color(0xFF161616), modifier = Modifier.weight(1f)); androidx.compose.material3.Switch(checked = chatHeadsEnabled, onCheckedChange = { chatHeadsEnabled = it }) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("♿", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Accessibility", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("⌂", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Privacy & safety", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("文A", fontSize = 24.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Language identification", fontSize = 18.sp, color = Color(0xFF161616)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Chat heads", modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = chatHeadsEnabled,
+                        onCheckedChange = { chatHeadsEnabled = it }
+                    )
                 }
             },
             confirmButton = { TextButton(onClick = { showMessengerSettings = false }) { Text("Close") } }
         )
     }
 
-'''
+"""
 if "if (showMessengerSettings)" not in s:
-    replace_once("    if (showNewChatDialog) {", settings_dialog + "    if (showNewChatDialog) {", "settings dialog")
+    once("    if (showNewChatDialog) {", settings + "    if (showNewChatDialog) {", "settings dialog insertion")
 
-required = [
+for token in [
     "Icons.Rounded.MoreVert",
-    'Text("Settings")',
+    "Text(\"New message\")",
+    "Text(\"New group\")",
+    "Text(\"Settings\")",
     "if (showMessengerSettings)",
-    "UserAvatar(fullName = person.fullName, photoUrl = person.photoUrl, size = 64.dp)",
-    "fontSize = 12.sp"
-]
-missing = [item for item in required if item not in s]
-if missing:
-    raise SystemExit("Messenger inbox verification failed: " + ", ".join(missing))
+    "UserAvatar(fullName = title, photoUrl = photo, size = 56.dp, showOnlineDot = isOnline)"
+]:
+    if token not in s:
+        raise SystemExit("Messenger inbox verification missing: " + token)
 
 p.write_text(s)
-print("Messenger inbox updated: medium online avatars and three-dot menu.")
+print("Messenger inbox updated: medium avatars and a working overflow menu for new message, new group and settings.")
