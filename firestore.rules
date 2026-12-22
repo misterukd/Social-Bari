@@ -561,18 +561,35 @@ service cloud.firestore {
         allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
         allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
-                         incoming().userId == request.auth.uid &&
-                         incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
-                         isValidPrivateAccountInfo(incoming());
+                         (docId == 'profileDetails'
+                           ? incoming().keys().hasAll(['userId', 'updatedAt']) &&
+                             incoming().keys().hasOnly(['userId', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'updatedAt']) &&
+                             incoming().userId == request.auth.uid &&
+                             (!('birthDate' in incoming()) || (incoming().birthDate is string && incoming().birthDate.size() <= 10)) &&
+                             (!('gender' in incoming()) || (incoming().gender is string && incoming().gender.size() <= 40)) &&
+                             (!('maritalStatus' in incoming()) || (incoming().maritalStatus is string && incoming().maritalStatus.size() <= 40)) &&
+                             (!('bloodGroup' in incoming()) || (incoming().bloodGroup is string && incoming().bloodGroup.size() <= 5)) &&
+                             (!('permanentAddress' in incoming()) || (incoming().permanentAddress is string && incoming().permanentAddress.size() <= 240))
+                           : incoming().userId == request.auth.uid &&
+                             incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                             incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                             isValidPrivateAccountInfo(incoming()));
 
         allow update: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
-                         isValidPrivateAccountInfo(incoming()) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly([
-                           'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
-                         ]);
+                         (docId == 'profileDetails'
+                           ? incoming().userId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'updatedAt']) &&
+                             (!('birthDate' in incoming()) || (incoming().birthDate is string && incoming().birthDate.size() <= 10)) &&
+                             (!('gender' in incoming()) || (incoming().gender is string && incoming().gender.size() <= 40)) &&
+                             (!('maritalStatus' in incoming()) || (incoming().maritalStatus is string && incoming().maritalStatus.size() <= 40)) &&
+                             (!('bloodGroup' in incoming()) || (incoming().bloodGroup is string && incoming().bloodGroup.size() <= 5)) &&
+                             (!('permanentAddress' in incoming()) || (incoming().permanentAddress is string && incoming().permanentAddress.size() <= 240))
+                           : isValidPrivateAccountInfo(incoming()) &&
+                             incoming().userId == existing().userId &&
+                             incoming().createdAt == existing().createdAt &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
+                             ]));
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
       }
