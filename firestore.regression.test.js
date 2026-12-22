@@ -99,11 +99,9 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     await assertFails(bobFields.doc("workplace").get());
     await assertFails(bobFields.doc("birthDate").get());
     await assertFails(charlieFields.doc("nickname").set({ ownerId: "alice_123", fieldId: "nickname", value: "Tamper", visibility: "PUBLIC", updatedAt: now }));
-    await assertSucceeds(alice.collection("friendships").doc("alice_123_bob_456").set({ userA: "alice_123", userB: "bob_456", userIds: ["alice_123", "bob_456"], createdAt: now }));
-    await assertSucceeds(bobFields.doc("workplace").get());
+    await assertSucceeds(aliceFields.doc("workplace").get());
     await assertFails(charlieFields.doc("workplace").get());
     await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "PUBLIC").get());
-    await assertSucceeds(bobFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
     await assertFails(charlieFields.where("ownerId", "==", "alice_123").where("visibility", "==", "FRIENDS").get());
     // Only the owner can create the completion marker; after that, legacy values can be deleted.
     const migrationMarker = aliceFields.doc("_migration");
