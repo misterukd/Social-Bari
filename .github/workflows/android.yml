@@ -686,7 +686,7 @@ jobs:
           python3 scripts/expand_profile_details.py source/socialbari_work
           python3 scripts/add_profile_identity.py source/socialbari_work
           python3 scripts/secure_private_profile_details.py source/socialbari_work
-          grep -Fq 'AboutRow("Profile ID", stableSocialBariProfileId(profile.userId))' "$PROJECT_DIR/app/src/main/java/com/example/ui/profile/ProfileScreens.kt"
+          grep -Fq 'AboutRow("Profile ID", stableSocialBariProfileId(profile.userId))' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
           grep -Fq 'document("profileDetails")' source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt
           grep -Fq "docId == 'profileDetails'" source/socialbari_work/firestore.rules
           grep -Fq 'val nickname: String? = null' source/socialbari_work/app/src/main/java/com/example/data/model/SocialBariModels.kt
