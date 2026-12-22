@@ -4,6 +4,7 @@ name: Build Social Bari Premium APK
 # Retry after correcting Kotlin import placement in Messenger typing animation.
 # Re-run with resilient package declaration detection.
 # Rebuild after allowing signed-in users to check absent deterministic post-reaction docs.
+# Rebuild after hardening Social-Bari profile QR deep-link navigation.
 
 on:
   workflow_dispatch:
