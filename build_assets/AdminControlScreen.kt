@@ -176,14 +176,20 @@ fun AdminControlScreen(onBack: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(onClick = { scope.launch {
                                             try {
-                                                db.collection("reports").document(id).update(mapOf("status" to "REVIEWED", "updatedAt" to FieldValue.serverTimestamp())).await()
-                                                notice = "Report reviewed"; refresh()
+                                                val batch = db.batch()
+                                                batch.update(db.collection("reports").document(id), mapOf("status" to "REVIEWED", "updatedAt" to FieldValue.serverTimestamp()))
+                                                batch.set(db.collection("admin_audit_logs").document(), audit("REPORT_REVIEWED", report["targetId"]?.toString().orEmpty(), "Report $id"))
+                                                batch.commit().await()
+                                                notice = "Report reviewed and logged"; refresh()
                                             } catch (t: Throwable) { problem = t.message ?: "Update failed" }
                                         } }) { Text("Reviewed") }
                                         OutlinedButton(onClick = { scope.launch {
                                             try {
-                                                db.collection("reports").document(id).update(mapOf("status" to "DISMISSED", "updatedAt" to FieldValue.serverTimestamp())).await()
-                                                notice = "Report dismissed"; refresh()
+                                                val batch = db.batch()
+                                                batch.update(db.collection("reports").document(id), mapOf("status" to "DISMISSED", "updatedAt" to FieldValue.serverTimestamp()))
+                                                batch.set(db.collection("admin_audit_logs").document(), audit("REPORT_DISMISSED", report["targetId"]?.toString().orEmpty(), "Report $id"))
+                                                batch.commit().await()
+                                                notice = "Report dismissed and logged"; refresh()
                                             } catch (t: Throwable) { problem = t.message ?: "Update failed" }
                                         } }) { Text("Dismiss") }
                                     }
