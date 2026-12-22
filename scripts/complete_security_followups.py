@@ -120,16 +120,14 @@ if "private fun requireRecentGoogleReauthentication()" not in s:
 ''', 1)
 start = s.find("suspend fun updatePrivacyPreferences")
 end = s.find("suspend fun updateProfileMedia", start)
+if start < 0 or end < 0:
+    raise SystemExit("Privacy update function boundaries missing")
 chunk = s[start:end]
 if "requireRecentGoogleReauthentication()" not in chunk:
-    old = '''        val path = "users/$uid"
-        return try {
-            db.collection("users").document(uid).update('''
-    if old not in chunk: raise SystemExit("Privacy update write anchor missing")
-    chunk = chunk.replace(old, '''        val path = "users/$uid"
-        return try {
-            requireRecentGoogleReauthentication()
-            db.collection("users").document(uid).update(''', 1)
+    marker = "        return try {"
+    if chunk.count(marker) != 1:
+        raise SystemExit("Privacy update try block missing or ambiguous")
+    chunk = chunk.replace(marker, marker + "\\n            requireRecentGoogleReauthentication()", 1)
     s = s[:start] + chunk + s[end:]
 old = '''            val lastSignInAt = user.metadata?.lastSignInTimestamp ?: 0L
             if (lastSignInAt <= 0L || System.currentTimeMillis() - lastSignInAt > 4 * 60 * 1000L) {
@@ -151,7 +149,7 @@ if "viewerBlockedTarget" not in s:
     new = '''                            val viewerUid = auth.currentUser?.uid
                             val isOwner = viewerUid == userId
                             val viewerBlockedTarget = !isOwner && !viewerUid.isNullOrBlank() &&
-                                db.collection("blocks").document("\${viewerUid}_\${userId}").get().await().exists()
+                                db.collection("blocks").document("${viewerUid}_${userId}").get().await().exists()
                             if (viewerBlockedTarget) null else {
                             if (isOwner) migrateLegacyProfileDetails(userId)
                             val values = mutableMapOf<String, String>()'''
