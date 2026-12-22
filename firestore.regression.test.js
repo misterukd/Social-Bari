@@ -195,6 +195,21 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       blockedName: "Bob Karim",
       createdAt: now,
     }));
+    // A blocked user's public post and comment cannot be fetched directly.
+    await assertSucceeds(charlie.collection("posts").doc("blocked_author_post").set({
+      authorId: "charlie_789", authorName: "Charlie Das", authorUsername: "charlie_bari",
+      text: "Public post", mediaUrls: [], mediaType: "TEXT", visibility: "PUBLIC",
+      likesCount: 0, commentsCount: 0, sharesCount: 0, createdAt: now, updatedAt: now,
+    }));
+    await assertFails(bob.collection("posts").doc("blocked_author_post").get());
+    await assertSucceeds(charlie.collection("posts").doc("blocked_author_post").get());
+    await assertSucceeds(charlie.collection("comments").doc("blocked_author_comment").set({
+      targetId: "blocked_author_post", targetType: "POST", authorId: "charlie_789",
+      authorName: "Charlie Das", audience: "PUBLIC", text: "Public comment",
+      createdAt: now, updatedAt: now,
+    }));
+    await assertFails(bob.collection("comments").doc("blocked_author_comment").get());
+    await assertSucceeds(charlie.collection("comments").doc("blocked_author_comment").get());
     await assertFails(charlie.collection("friend_requests").doc("charlie_789_bob_456").set({
       senderId: "charlie_789", senderName: "Charlie Das", senderUsername: "charlie_bari",
       receiverId: "bob_456", receiverName: "Bob Karim", receiverUsername: "bob_bari",
