@@ -1,0 +1,55 @@
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+p = root / "app/src/main/java/com/example/data/repository/FeedRepository.kt"
+s = p.read_text(encoding="utf-8")
+old = """    fun observeComments(targetId: String): Flow<List<PostComment>> = flow {
+        requireUserId()
+        val path = "comments"
+        emitAll(
+            db.collection("comments")
+                .whereEqualTo("targetId", targetId)
+                .whereEqualTo("audience", "PUBLIC")
+                .orderBy("createdAt", Query.Direction.ASCENDING)
+                .limit(100L)
+                .snapshots()
+                .map { snap ->
+                    snap.documents.mapNotNull {
+                        it.toObject(PostComment::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }
+                }
+                .catch { error -> unwrapFlowError(error, OperationType.LIST, path) }
+        )
+    }"""
+new = """    fun observeComments(targetId: String): Flow<List<PostComment>> = flow {
+        requireUserId()
+        require(targetId.isNotBlank()) { "Post ID is missing; cannot load comments." }
+        val path = "comments"
+        val query = db.collection("comments")
+            .whereEqualTo("targetId", targetId)
+            .whereEqualTo("audience", "PUBLIC")
+            .limit(100L)
+
+        emitAll(
+            query.snapshots()
+                .map { snap ->
+                    snap.documents.mapNotNull { document ->
+                        document.toObject(
+                            PostComment::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.sortedWith(
+                        compareBy<PostComment> { it.createdAt?.seconds ?: Long.MIN_VALUE }
+                            .thenBy { it.createdAt?.nanoseconds ?: 0 }
+                            .thenBy { it.id }
+                    )
+                }
+                .catch { error -> unwrapFlowError(error, OperationType.LIST, path) }
+        )
+    }"""
+if old not in s:
+    raise SystemExit("observeComments source block did not match; no change made")
+s = s.replace(old, new, 1)
+p.write_text(s, encoding="utf-8")
+print("Updated comments query: removed server-side createdAt ordering; sort fetched comments locally.")
