@@ -50,7 +50,7 @@ if 'if (showProfileQr) {' not in s:
     dialog = '''    if (showProfileQr) {
         val qrBitmap = remember(profile.userId, profile.username, profile.fullName) {
             runCatching {
-                val payload = "SOCIAL-BARI PROFILE\\\\nName: \${profile.fullName}\\\\nUsername: @\${profile.username}\\\\nProfile ID: \${stableSocialBariProfileId(profile.userId)}"
+                val payload = "SOCIAL-BARI PROFILE\\nName: ${profile.fullName}\\nUsername: @${profile.username}\\nProfile ID: ${stableSocialBariProfileId(profile.userId)}"
                 val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 640, 640, mapOf(EncodeHintType.MARGIN to 2))
                 android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
                     for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
@@ -64,15 +64,15 @@ if 'if (showProfileQr) {' not in s:
             title = { Text("Social-Bari profile QR") },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR code for \${profile.fullName}", modifier = Modifier.size(240.dp))
+                    if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR code for ${profile.fullName}", modifier = Modifier.size(240.dp))
                     else Text("QR code could not be generated.")
-                    Text("@\${profile.username}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("@${profile.username}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Scan to read this Social-Bari profile identity.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val text = "Social-Bari profile\\\\n\${profile.fullName}\\\\n@\${profile.username}\\\\nProfile ID: \${stableSocialBariProfileId(profile.userId)}"
+                    val text = "Social-Bari profile\\n${profile.fullName}\\n@${profile.username}\\nProfile ID: ${stableSocialBariProfileId(profile.userId)}"
                     try {
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
