@@ -1300,6 +1300,15 @@ jobs:
           grep -Fq 'override fun onIsPlayingChanged(isPlayingNow: Boolean)' source/socialbari_work/app/src/main/java/com/example/ui/components/VideoPlayerBox.kt
           echo "Verified: screen stays awake during active video/Reel playback and releases on pause/end."
 
+      - name: Add Home Feed pull-to-refresh
+        run: |
+          python3 scripts/add_home_feed_pull_to_refresh.py source/socialbari_work
+          grep -Fq 'PullToRefreshBox(' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
+          grep -Fq 'onRefresh = feedViewModel::refreshFeed' source/socialbari_work/app/src/main/java/com/example/ui/home/HomeScreen.kt
+          grep -Fq 'get(Source.SERVER)' source/socialbari_work/app/src/main/java/com/example/data/repository/FeedRepository.kt
+          grep -Fq 'lastCursor = null' source/socialbari_work/app/src/main/java/com/example/ui/home/FeedViewModel.kt
+          echo "Verified Home Feed pull-to-refresh, server reload and pagination reset."
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
