@@ -199,7 +199,20 @@ jobs:
 
       - name: Build Admin Panel APK
         working-directory: source/socialbari_work
-        run: ./gradlew --no-daemon --max-workers=2 --info assembleDebug
+        run: |
+          # Maven Central can briefly return HTTP 429 on hosted runners.
+          # Retry the same build without changing dependencies or source.
+          for attempt in 1 2 3 4; do
+            echo "Admin APK build attempt $attempt/4"
+            if ./gradlew --no-daemon --max-workers=2 --info assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Admin APK build failed after 4 attempts."
+          exit 1
 
       - name: Verify APK
         run: |
