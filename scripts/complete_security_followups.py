@@ -53,22 +53,11 @@ suspend fun reauthenticateWithGoogle(
 settings = base / "ui/settings/SettingsScreen.kt"
 s = settings.read_text()
 if "import androidx.credentials.CredentialManager" not in s:
-    s = s.replace(
-        "import androidx.compose.ui.platform.LocalContext\n",
-        "import androidx.compose.ui.platform.LocalContext\nimport androidx.credentials.CredentialManager\nimport com.example.core.designsystem.findActivity\nimport com.example.ui.auth.reauthenticateWithGoogle\n", 1
-    )
+    s = s.replace("import androidx.compose.ui.platform.LocalContext\\n", "import androidx.compose.ui.platform.LocalContext\\nimport androidx.credentials.CredentialManager\\nimport com.example.core.designsystem.findActivity\\nimport com.example.ui.auth.reauthenticateWithGoogle\\n", 1)
 if "val context = LocalContext.current" not in s:
-    s = s.replace("    val appContext = LocalContext.current.applicationContext",
-                  "    val context = LocalContext.current\n    val appContext = context.applicationContext", 1)
+    s = s.replace("    val appContext = LocalContext.current.applicationContext", "    val context = LocalContext.current\\n    val appContext = context.applicationContext", 1)
 if "val credentialManager = remember(context)" not in s:
-    s = s.replace("    val settingsScope = rememberCoroutineScope()",
-                  "    val settingsScope = rememberCoroutineScope()\n    val credentialManager = remember(context) { CredentialManager.create(context) }\n    var reauthBusy by remember { mutableStateOf(false) }\n    var reauthMessage by remember { mutableStateOf<String?>(null) }", 1)
-anchor = '''                    TextButton(
-                        onClick = { uriHandler.openUri("https://accounts.google.com/signin/recovery") },
-                        modifier = Modifier.fillMaxWidth().testTag("settings_google_account_recovery")
-                    ) {
-                        Text(stringResource(R.string.settings_google_recovery))
-                    }'''
+    s = s.replace("    val settingsScope = rememberCoroutineScope()", "    val settingsScope = rememberCoroutineScope()\\n    val credentialManager = remember(context) { CredentialManager.create(context) }\\n    var reauthBusy by remember { mutableStateOf(false) }\\n    var reauthMessage by remember { mutableStateOf<String?>(null) }", 1)
 if "settings_google_reauthenticate_button" not in s:
     if anchor not in s: raise SystemExit("Google recovery Settings anchor missing")
     s = s.replace(anchor, anchor + '''
