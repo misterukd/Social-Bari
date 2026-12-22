@@ -163,6 +163,57 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       privateEmail: "not-public@example.invalid",
     }));
 
+    console.log("RULE_TEST_STAGE: mutual_block_enforcement");
+    // Existing direct chats must stop delivering/reading messages after either party blocks.
+    const blockedConversationId = "direct_bob_456_charlie_789";
+    await assertSucceeds(charlie.collection("conversations").doc(blockedConversationId).set({
+      type: "DIRECT",
+      participantIds: ["bob_456", "charlie_789"],
+      adminIds: ["bob_456", "charlie_789"],
+      typingUserIds: [],
+      unreadUserIds: [],
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(charlie.collection("messages").doc("blocked_pair_old_message").set({
+      conversationId: blockedConversationId,
+      participantIds: ["bob_456", "charlie_789"],
+      senderId: "charlie_789",
+      senderName: "Charlie Das",
+      text: "Before block",
+      mediaType: "TEXT",
+      deliveredToIds: ["charlie_789"],
+      readByIds: ["charlie_789"],
+      edited: false,
+      deleted: false,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await assertSucceeds(charlie.collection("blocks").doc("charlie_789_bob_456").set({
+      blockerId: "charlie_789",
+      blockedId: "bob_456",
+      blockedName: "Bob Karim",
+      createdAt: now,
+    }));
+    await assertFails(charlie.collection("friend_requests").doc("charlie_789_bob_456").set({
+      senderId: "charlie_789", senderName: "Charlie Das", senderUsername: "charlie_bari",
+      receiverId: "bob_456", receiverName: "Bob Karim", receiverUsername: "bob_bari",
+      participantIds: ["charlie_789", "bob_456"], status: "PENDING", createdAt: now, updatedAt: now,
+    }));
+    await assertFails(bob.collection("friend_requests").doc("bob_456_charlie_789").set({
+      senderId: "bob_456", senderName: "Bob Karim", senderUsername: "bob_bari",
+      receiverId: "charlie_789", receiverName: "Charlie Das", receiverUsername: "charlie_bari",
+      participantIds: ["bob_456", "charlie_789"], status: "PENDING", createdAt: now, updatedAt: now,
+    }));
+    await assertFails(bob.collection("messages").doc("blocked_pair_new_message").set({
+      conversationId: blockedConversationId, participantIds: ["bob_456", "charlie_789"],
+      senderId: "bob_456", senderName: "Bob Karim", text: "After block", mediaType: "TEXT",
+      deliveredToIds: ["bob_456"], readByIds: ["bob_456"], edited: false, deleted: false,
+      createdAt: now, updatedAt: now,
+    }));
+    await assertFails(bob.collection("messages").doc("blocked_pair_old_message").get());
+    console.log("RULE_TEST_STAGE: mutual_block_enforcement_passed");
+
     console.log("RULE_TEST_STAGE: friend_requests");
     // Friend-request UI checks the outgoing, reverse, and friendship IDs before creating.
     await assertSucceeds(alice.collection("friendships").doc("alice_123_bob_456").get());
