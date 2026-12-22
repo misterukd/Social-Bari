@@ -41,12 +41,21 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
     const staff = env.authenticatedContext("staff_admin_1").firestore();
+    const inactiveStaff = env.authenticatedContext("inactive_staff_2").firestore();
     // Only the fixed Owner can grant staff roles or append immutable admin audit events.
     await assertSucceeds(owner.collection("admins").doc("staff_admin_1").set({
       userId: "staff_admin_1", role: "ADMIN", active: true,
       createdBy: "gQ2eobETkpPdnNtP0UU18XBMag43", createdAt: now, updatedAt: now,
     }));
     await assertSucceeds(staff.collection("admins").doc("staff_admin_1").get());
+    await assertSucceeds(owner.collection("admins").doc("inactive_staff_2").set({
+      userId: "inactive_staff_2", role: "MODERATOR", active: false,
+      createdBy: "gQ2eobETkpPdnNtP0UU18XBMag43", createdAt: now, updatedAt: now,
+    }));
+    await assertFails(inactiveStaff.collection("admin_audit_logs").doc("inactive_log_1").set({
+      actorUid: "inactive_staff_2", action: "REPORT_REVIEWED", targetUid: "bob_456",
+      details: "Inactive staff must not append", createdAt: serverTimestamp(),
+    }));
     await assertFails(staff.collection("admins").doc("another_staff_2").set({
       userId: "another_staff_2", role: "MODERATOR", active: true,
       createdBy: "staff_admin_1", createdAt: now, updatedAt: now,
