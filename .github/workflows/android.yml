@@ -66,14 +66,14 @@ jobs:
               source = path.read_text(encoding="utf-8")
               original = source
               source = source.lstrip("\ufeff")
-              if source.count("\n") < 3 and "\\n" in source:
+              if source.count("\n") < 3 and "\n" in source:
                   # Some ZIP entries contain the entire Kotlin source as one escaped line.
-                  source = source.replace("\\n", "\n")
+                  source = source.replace("\n", "\n")
               else:
                   match = declaration.search(source)
                   if match:
                       header_end = match.start()
-                      header = source[:header_end].replace("\\n", "\n")
+                      header = source[:header_end].replace("\n", "\n")
                       source = header + source[header_end:]
               if source != original:
                   path.write_text(source, encoding="utf-8")
@@ -548,7 +548,7 @@ jobs:
                   if "@Composable" in line or "fun " in line and any(k in line.lower() for k in ("chat", "thread", "message")):
                       print(f"{i}: {line}")
               print("=== SOURCE HEAD ===")
-              print("\\n".join(s.splitlines()[:90]))
+              print("\n".join(s.splitlines()[:90]))
           PY
 
       - name: Inspect shared profile and author UI for verified badge integration
@@ -599,7 +599,7 @@ jobs:
           annotation = "@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)"
           if annotation not in s:
               # Kotlin file annotations must precede the package declaration.
-              s = annotation + "\\n" + s
+              s = annotation + "\n" + s
               p.write_text(s)
           if not p.read_text().startswith(annotation):
               raise SystemExit("Material 3 opt-in annotation verification failed")
@@ -832,15 +832,15 @@ jobs:
               if old in s:
                   s = s.replace(old, new, 1)
               else:
-                  parts = re.split(r"\\s+", old.strip())
-                  pattern = r"\\s+".join(re.escape(part) for part in parts)
+                  parts = re.split(r"\s+", old.strip())
+                  pattern = r"\s+".join(re.escape(part) for part in parts)
                   match = re.search(pattern, s)
                   if not match:
                       raise SystemExit(f"Registration patch anchor missing: {rel}")
-                  line_start = s.rfind("\\n", 0, match.start()) + 1
-                  indent = re.match(r"[ \\t]*", s[line_start:match.start()]).group(0)
-                  replacement = textwrap.dedent(new).strip("\\n")
-                  replacement = "\\n".join(indent + line if line else "" for line in replacement.splitlines())
+                  line_start = s.rfind("\n", 0, match.start()) + 1
+                  indent = re.match(r"[ \t]*", s[line_start:match.start()]).group(0)
+                  replacement = textwrap.dedent(new).strip("\n")
+                  replacement = "\n".join(indent + line if line else "" for line in replacement.splitlines())
                   s = s[:match.start()] + replacement + s[match.end():]
               p.write_text(s)
 
