@@ -1161,6 +1161,81 @@ jobs:
               raise SystemExit("OTP callback formatting repair failed.")
           print("OTP credential callback formatting verified.")
           PY
+      
+      - name: Restore video screen-on and Messenger latest-message behavior
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+          video = root / "ui/components/VideoPlayerBox.kt"
+          s = video.read_text()
+          if "setKeepScreenOn(exoPlayer.isPlaying)" not in s:
+              s = s.replace(
+                  "import androidx.media3.common.Player\n",
+                  "import androidx.media3.common.Player\n"
+              )
+              old = """            update = { view ->
+                          view.player = exoPlayer
+                          view.useController = showControls
+                      },"""
+              new = """            update = { view ->
+                          view.player = exoPlayer
+                          view.useController = showControls
+                          view.keepScreenOn = exoPlayer.isPlaying
+                          exoPlayer.addListener(object : Player.Listener {
+                              override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                  view.keepScreenOn = isPlaying
+                              }
+                          })
+                      },"""
+              if old not in s:
+                  raise SystemExit("VideoPlayerBox AndroidView update anchor missing")
+              s = s.replace(old, new, 1)
+              video.write_text(s)
+
+          messenger = root / "ui/messenger/MessengerScreens.kt"
+          s = messenger.read_text()
+          if "rememberLazyListState" not in s:
+              anchor = "import androidx.compose.foundation.lazy.items\n"
+              if anchor not in s:
+                  raise SystemExit("Messenger lazy items import anchor missing")
+              s = s.replace(anchor, anchor + "import androidx.compose.foundation.lazy.rememberLazyListState\n", 1)
+          target = """                    } else LazyColumn(
+                          modifier = Modifier.weight(1f).fillMaxWidth(),
+                          contentPadding = PaddingValues(14.dp),
+                          verticalArrangement = Arrangement.spacedBy(8.dp)
+                      ) {"""
+          replacement = """                    } else {
+                          val messageListState = rememberLazyListState()
+                          LaunchedEffect(ui.data.size) {
+                              if (ui.data.isNotEmpty()) {
+                                  messageListState.animateScrollToItem(ui.data.lastIndex)
+                              }
+                          }
+                          LazyColumn(
+                              state = messageListState,
+                              modifier = Modifier.weight(1f).fillMaxWidth(),
+                              contentPadding = PaddingValues(14.dp),
+                              verticalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {"""
+          if target in s:
+              s = s.replace(target, replacement, 1)
+              marker = """                        }
+                    }
+                }
+            }
+        }
+    }"""
+              # Close the added else block immediately after the LazyColumn's items block.
+              pos = s.find(marker, s.find(replacement))
+              if pos < 0:
+                  raise SystemExit("Messenger LazyColumn closing anchor missing")
+              s = s[:pos] + "                        }\n                    }\n" + s[pos:]
+          elif "state = messageListState" not in s:
+              raise SystemExit("Messenger LazyColumn anchor missing or unexpected")
+          messenger.write_text(s)
+          print("Video screen-on and Messenger auto-scroll patches applied.")
+          PY
 
       - name: Run production Firestore and Storage security regression tests
         run: |
