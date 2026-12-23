@@ -820,16 +820,29 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+          import textwrap
 
           root = Path("source/socialbari_work")
           def patch(rel, old, new):
               p = root / rel
               s = p.read_text()
-              if new in s:
+              if new.strip() in s:
                   return
-              if old not in s:
-                  raise SystemExit(f"Registration patch anchor missing: {rel}")
-              p.write_text(s.replace(old, new, 1))
+              if old in s:
+                  s = s.replace(old, new, 1)
+              else:
+                  parts = re.split(r"\\s+", old.strip())
+                  pattern = r"\\s+".join(re.escape(part) for part in parts)
+                  match = re.search(pattern, s)
+                  if not match:
+                      raise SystemExit(f"Registration patch anchor missing: {rel}")
+                  line_start = s.rfind("\\n", 0, match.start()) + 1
+                  indent = re.match(r"[ \\t]*", s[line_start:match.start()]).group(0)
+                  replacement = textwrap.dedent(new).strip("\\n")
+                  replacement = "\\n".join(indent + line if line else "" for line in replacement.splitlines())
+                  s = s[:match.start()] + replacement + s[match.end():]
+              p.write_text(s)
 
           patch("app/src/main/java/com/example/ui/auth/AuthScreen.kt",
           """                                authTask.addOnCompleteListener { task ->
