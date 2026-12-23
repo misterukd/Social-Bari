@@ -18,7 +18,7 @@ add_import("import androidx.compose.material3.Checkbox")
 add_import("import androidx.compose.material3.FilterChip")
 
 # Registration-only state. Login and Google/OTP entry points remain unchanged.
-state_anchor = '    var lastName by rememberSaveable { mutableStateOf("") }'
+state_anchor = '    var firstName by rememberSaveable { mutableStateOf("") }'
 state_block = '''
     var birthDay by rememberSaveable { mutableStateOf("") }
     var birthMonth by rememberSaveable { mutableStateOf("") }
