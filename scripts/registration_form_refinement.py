@@ -27,9 +27,9 @@ state_block = '''
     var termsAccepted by rememberSaveable { mutableStateOf(false) }
     var privacyAccepted by rememberSaveable { mutableStateOf(false) }
     val registrationDetailsValid =
-        birthDay.toIntOrNull() in 1..31 &&
-        birthMonth.toIntOrNull() in 1..12 &&
-        birthYear.toIntOrNull() in 1900..2026 &&
+        birthDay.toIntOrNull()?.let { it in 1..31 } == true &&
+        birthMonth.toIntOrNull()?.let { it in 1..12 } == true &&
+        birthYear.toIntOrNull()?.let { it in 1900..2026 } == true &&
         termsAccepted && privacyAccepted
 '''
 if "var birthDay by rememberSaveable" not in s:
@@ -150,7 +150,7 @@ s = s.replace(
     'Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Sign Up" else "Log In", color = Color.White)'
 )
 s = s.replace(
-    'Text(if (isCreatingAccount) "Already have an account? Login" else "Don\\'t have Account? Create Account")',
+    "Text(if (isCreatingAccount) \"Already have an account? Login\" else \"Don't have Account? Create Account\")",
     'Text(if (isCreatingAccount) "Already have an account? Log in" else "Don\\'t have an account? Create account")'
 )
 
