@@ -2,7 +2,7 @@
 name: Build Social Bari Premium APK
 # Rebuild with forced Messenger Search placeholder.
 # Registration UI update: Facebook-style Create Account fields and validation.
-# Re-run after fixing the registration form state insertion anchor.
+# Re-run after aligning the form patch with the source ZIP registration state.
 
 on:
   workflow_dispatch:
