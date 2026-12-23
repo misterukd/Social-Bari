@@ -906,7 +906,7 @@ jobs:
           """                user.email?.take(120)?.let { put("email", it) }
                           put("preferredLanguage", language.name)""",
           """                user.email?.take(120)?.let { put("email", it) }
-                          birthDate?.takeIf { it.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}")) }?.let { put("birthDate", it) }
+                          birthDate?.takeIf { it.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")) }?.let { put("birthDate", it) }
                           gender?.takeIf { it in setOf("FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY") }?.let { put("gender", it) }
                           if (termsAccepted) put("termsAccepted", true)
                           if (privacyAccepted) put("privacyAccepted", true)
@@ -978,7 +978,7 @@ jobs:
               if value not in s:
                   if anchor not in s:
                       raise SystemExit("Profile setup import anchor missing: " + anchor)
-                  s = s.replace(anchor, anchor + "\n" + value, 1)
+                  s = s.replace(anchor, anchor + chr(10) + value, 1)
 
           add_import("package com.example.ui.auth", "import android.net.Uri")
           add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.compose.rememberLauncherForActivityResult")
@@ -1003,7 +1003,7 @@ jobs:
           '''
           if state_anchor not in s:
               raise SystemExit("Clean profile setup state anchor missing")
-          s = s.replace(state_anchor, state_anchor + "\n" + state_block.strip("\n"), 1)
+          s = s.replace(state_anchor, state_anchor + chr(10) + state_block.strip(chr(10)), 1)
 
           gate_anchor = "    LaunchedEffect(username) {"
           gate_block = '''
@@ -1131,7 +1131,7 @@ jobs:
               idx = s.find(marker)
               if idx < 0:
                   raise SystemExit("Profile setup createProfile themeMode argument missing")
-              line_end = s.find("\n", idx)
+              line_end = s.find(chr(10), idx)
               s = s[:line_end] + ''',
                                 birthDate = birthDate,
                                 gender = gender,
