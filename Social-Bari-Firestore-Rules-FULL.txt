@@ -539,7 +539,7 @@ service cloud.firestore {
 
         allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
                          incoming().userId == request.auth.uid &&
-                         incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasAll(['userId', 'gender', 'termsAccepted', 'privacyAccepted', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
                          incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'gender', 'termsAccepted', 'privacyAccepted', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
                          isValidPrivateAccountInfo(incoming());
 
