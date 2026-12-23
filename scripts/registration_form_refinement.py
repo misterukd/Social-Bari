@@ -17,31 +17,43 @@ def add_import(value):
 add_import("import androidx.compose.material3.Checkbox")
 add_import("import androidx.compose.material3.FilterChip")
 
-# Registration-only state. Login and Google/OTP entry points remain unchanged.
-state_anchor = '    var firstName by rememberSaveable { mutableStateOf("") }'
-state_block = '''
-    var birthDay by rememberSaveable { mutableStateOf("") }
-    var birthMonth by rememberSaveable { mutableStateOf("") }
-    var birthYear by rememberSaveable { mutableStateOf("") }
-    var registrationGender by rememberSaveable { mutableStateOf("Female") }
-    var termsAccepted by rememberSaveable { mutableStateOf(false) }
-    var privacyAccepted by rememberSaveable { mutableStateOf(false) }
-    val registrationDetailsValid =
-        birthDay.toIntOrNull()?.let { it in 1..31 } == true &&
-        birthMonth.toIntOrNull()?.let { it in 1..12 } == true &&
-        birthYear.toIntOrNull()?.let { it in 1900..2026 } == true &&
-        termsAccepted && privacyAccepted
-'''
-if "var birthDay by rememberSaveable" not in s:
+# Registration-only state. Add missing name state too, because the source archive can predate the name-field patch.
+state_anchor = '    var isCreatingAccount by rememberSaveable { mutableStateOf(false) }'
+state_lines = []
+for declaration in [
+    '    var firstName by rememberSaveable { mutableStateOf("") }',
+    '    var lastName by rememberSaveable { mutableStateOf("") }',
+    '    var birthDay by rememberSaveable { mutableStateOf("") }',
+    '    var birthMonth by rememberSaveable { mutableStateOf("") }',
+    '    var birthYear by rememberSaveable { mutableStateOf("") }',
+    '    var registrationGender by rememberSaveable { mutableStateOf("Female") }',
+    '    var termsAccepted by rememberSaveable { mutableStateOf(false) }',
+    '    var privacyAccepted by rememberSaveable { mutableStateOf(false) }',
+]:
+    variable = declaration.split(" by ")[0].replace("    var ", "")
+    if not re.search(r"\\bvar\\s+" + re.escape(variable) + r"\\s+by\\s+remember", s):
+        state_lines.append(declaration)
+if "val registrationDetailsValid" not in s:
+    state_lines.extend([
+        '    val registrationDetailsValid =',
+        '        birthDay.toIntOrNull()?.let { it in 1..31 } == true &&',
+        '        birthMonth.toIntOrNull()?.let { it in 1..12 } == true &&',
+        '        birthYear.toIntOrNull()?.let { it in 1900..2026 } == true &&',
+        '        termsAccepted && privacyAccepted',
+    ])
+if state_lines:
     if state_anchor not in s:
-        raise SystemExit("AuthScreen registration state anchor missing")
-    s = s.replace(state_anchor, state_anchor + "\n" + state_block.strip("\n"), 1)
+        raise SystemExit("AuthScreen account-mode state anchor missing")
+    s = s.replace(state_anchor, state_anchor + "\\n" + "\\n".join(state_lines), 1)
 
+# Find the email field by its binding, then replace only the preceding registration section.
+email_binding = re.search(r"(?m)^[ \\t]*OutlinedTextField\\(\\s*\\n[ \\t]*value = email,", s)
+if not email_binding:
+    raise SystemExit("AuthScreen email field anchor missing")
+end = email_binding.start()
 start = s.find("                if (isCreatingAccount) {")
-end_marker = "                OutlinedTextField(\n                        value = email,"
-end = s.find(end_marker, start)
-if start < 0 or end < 0:
-    raise SystemExit("AuthScreen registration form insertion point missing")
+if start < 0 or start > end:
+    start = end
 
 form = '''
                 if (isCreatingAccount) {
