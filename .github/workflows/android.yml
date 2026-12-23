@@ -1251,141 +1251,111 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
+          nl = chr(10)
           root = Path("source/socialbari_work/app/src/main/java/com/example")
 
-          # Video: prevent Android from dimming the display while ExoPlayer is playing.
+          # Hold the display awake while ExoPlayer is actively rendering playback.
           video = root / "ui/components/VideoPlayerBox.kt"
-          source = video.read_text()
-          if "import androidx.compose.ui.platform.LocalView" not in source:
-              source = source.replace(
-                  "import androidx.compose.ui.platform.LocalContext\\n",
-                  "import androidx.compose.ui.platform.LocalContext\\nimport androidx.compose.ui.platform.LocalView\\n"
-              )
-          if "val hostView = LocalView.current" not in source:
-              source = source.replace(
-                  "    val lifecycleOwner = LocalLifecycleOwner.current\\n",
-                  "    val lifecycleOwner = LocalLifecycleOwner.current\\n    val hostView = LocalView.current\\n"
-              )
-          old_lifecycle = """    DisposableEffect(lifecycleOwner, exoPlayer) {
-                  val observer = LifecycleEventObserver { _, event ->
-                      if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                          exoPlayer.pause()
-                      }
-                  }
-                  lifecycleOwner.lifecycle.addObserver(observer)
-                  onDispose {
-                      lifecycleOwner.lifecycle.removeObserver(observer)
-                      exoPlayer.release()
-                  }
-              }
-          """
-          new_lifecycle = """    DisposableEffect(lifecycleOwner, exoPlayer, hostView) {
-                  val playerListener = object : Player.Listener {
-                      override fun onIsPlayingChanged(isPlaying: Boolean) {
-                          // Keep the display awake only while the video is actively playing.
-                          hostView.keepScreenOn = isPlaying
-                      }
-                  }
-                  exoPlayer.addListener(playerListener)
-                  hostView.keepScreenOn = exoPlayer.isPlaying
+          s = video.read_text()
+          if "import androidx.compose.ui.platform.LocalView" not in s:
+              s = s.replace("import androidx.compose.ui.platform.LocalContext" + nl,
+                            "import androidx.compose.ui.platform.LocalContext" + nl +
+                            "import androidx.compose.ui.platform.LocalView" + nl, 1)
+          if "val hostView = LocalView.current" not in s:
+              s = s.replace("    val lifecycleOwner = LocalLifecycleOwner.current" + nl,
+                            "    val lifecycleOwner = LocalLifecycleOwner.current" + nl +
+                            "    val hostView = LocalView.current" + nl, 1)
+          if "hostView.keepScreenOn = isPlaying" not in s:
+              pattern = r"    DisposableEffect\(lifecycleOwner, exoPlayer\) \{.*?^    \}"
+              replacement = nl.join([
+                  "    DisposableEffect(lifecycleOwner, exoPlayer, hostView) {",
+                  "        val playerListener = object : Player.Listener {",
+                  "            override fun onIsPlayingChanged(isPlaying: Boolean) {",
+                  "                hostView.keepScreenOn = isPlaying",
+                  "            }",
+                  "        }",
+                  "        exoPlayer.addListener(playerListener)",
+                  "        hostView.keepScreenOn = exoPlayer.isPlaying",
+                  "",
+                  "        val observer = LifecycleEventObserver { _, event ->",
+                  "            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {",
+                  "                exoPlayer.pause()",
+                  "                hostView.keepScreenOn = false",
+                  "            }",
+                  "        }",
+                  "        lifecycleOwner.lifecycle.addObserver(observer)",
+                  "        onDispose {",
+                  "            lifecycleOwner.lifecycle.removeObserver(observer)",
+                  "            exoPlayer.removeListener(playerListener)",
+                  "            hostView.keepScreenOn = false",
+                  "            exoPlayer.release()",
+                  "        }",
+                  "    }",
+              ])
+              s, count = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.M | re.S)
+              if count != 1:
+                  raise SystemExit("VideoPlayerBox lifecycle anchor not found")
+          if "hostView.keepScreenOn = isPlaying" not in s:
+              raise SystemExit("Video screen-on verification failed")
+          video.write_text(s)
 
-                  val observer = LifecycleEventObserver { _, event ->
-                      if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                          exoPlayer.pause()
-                          hostView.keepScreenOn = false
-                      }
-                  }
-                  lifecycleOwner.lifecycle.addObserver(observer)
-                  onDispose {
-                      lifecycleOwner.lifecycle.removeObserver(observer)
-                      exoPlayer.removeListener(playerListener)
-                      hostView.keepScreenOn = false
-                      exoPlayer.release()
-                  }
-              }
-          """
-          if "hostView.keepScreenOn = isPlaying" not in source:
-              if old_lifecycle not in source:
-                  raise SystemExit("VideoPlayerBox lifecycle patch anchor not found")
-              source = source.replace(old_lifecycle, new_lifecycle, 1)
-          if "hostView.keepScreenOn = isPlaying" not in source:
-              raise SystemExit("Video screen-on behavior verification failed")
-          video.write_text(source)
-
-          # Messenger: retain Firestore ASC order and follow the newest item when
-          # a message arrives or the keyboard changes the available viewport.
+          # Firestore query is ASCENDING; retain that order and scroll to the newest row.
           messenger = root / "ui/messenger/MessengerScreens.kt"
-          source = messenger.read_text()
-          imports = [
-              ("import androidx.compose.foundation.lazy.items\\n",
-               "import androidx.compose.foundation.lazy.items\\nimport androidx.compose.foundation.lazy.rememberLazyListState\\n"),
-              ("import androidx.compose.foundation.layout.imePadding\\n",
-               "import androidx.compose.foundation.layout.imePadding\\nimport androidx.compose.foundation.layout.WindowInsets\\n"),
-              ("import androidx.compose.ui.platform.LocalContext\\n",
-               "import androidx.compose.ui.platform.LocalContext\\nimport androidx.compose.ui.platform.LocalDensity\\n"),
+          s = messenger.read_text()
+          import_pairs = [
+              ("import androidx.compose.foundation.lazy.items",
+               "import androidx.compose.foundation.lazy.rememberLazyListState"),
+              ("import androidx.compose.foundation.layout.imePadding",
+               "import androidx.compose.foundation.layout.WindowInsets"),
+              ("import androidx.compose.ui.platform.LocalContext",
+               "import androidx.compose.ui.platform.LocalDensity"),
           ]
-          for old, new in imports:
-              if new.strip() not in source:
-                  if old not in source:
-                      raise SystemExit("Messenger import anchor missing: " + old.strip())
-                  source = source.replace(old, new, 1)
+          for anchor, addition in import_pairs:
+              if addition not in s:
+                  line = anchor + nl
+                  if line not in s:
+                      raise SystemExit("Messenger import anchor missing: " + anchor)
+                  s = s.replace(line, line + addition + nl, 1)
 
-          anchor = """    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
+          if "val messageListState = rememberLazyListState()" not in s:
+              anchor = "    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()" + nl + nl + '    var draft by remember { mutableStateOf("") }'
+              insert = nl.join([
+                  "    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()",
+                  "    val messageListState = rememberLazyListState()",
+                  "    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)",
+                  "    val latestMessageId = (messagesState as? UiState.Success)?.data?.lastOrNull()?.id",
+                  "",
+                  "    // Older messages remain above newer messages; follow the newest item on arrivals and IME resize.",
+                  "    LaunchedEffect(latestMessageId, imeBottom) {",
+                  "        val latestIndex = (messagesState as? UiState.Success)?.data?.lastIndex ?: -1",
+                  "        if (latestIndex >= 0) messageListState.animateScrollToItem(latestIndex)",
+                  "    }",
+                  "",
+                  '    var draft by remember { mutableStateOf("") }',
+              ])
+              if anchor not in s:
+                  raise SystemExit("ChatThreadScreen state anchor missing")
+              s = s.replace(anchor, insert, 1)
 
-              var draft by remember { mutableStateOf("") }
-          """
-          inserted = """    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
-              val messageListState = rememberLazyListState()
-              val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-              val latestMessageId = (messagesState as? UiState.Success)?.data?.lastOrNull()?.id
+          chat = s.index("fun ChatThreadScreen(")
+          lazy = s.index("} else LazyColumn(", chat)
+          modifier_line = "                        modifier = Modifier.weight(1f).fillMaxWidth()," + nl
+          pos = s.find(modifier_line, lazy)
+          if pos < 0:
+              raise SystemExit("ChatThreadScreen LazyColumn modifier anchor missing")
+          if "state = messageListState" not in s[lazy:lazy + 700]:
+              insert_at = pos + len(modifier_line)
+              s = s[:insert_at] + "                        state = messageListState," + nl + "                        reverseLayout = false," + nl + s[insert_at:]
 
-              // Firestore returns ASCENDING createdAt order: oldest at top, newest at bottom.
-              // Scroll to the latest item on new messages and whenever the keyboard resizes the chat.
-              LaunchedEffect(latestMessageId, imeBottom) {
-                  val latestIndex = (messagesState as? UiState.Success)?.data?.lastIndex ?: -1
-                  if (latestIndex >= 0) messageListState.animateScrollToItem(latestIndex)
-              }
-
-              var draft by remember { mutableStateOf("") }
-          """
-          if "val messageListState = rememberLazyListState()" not in source:
-              if anchor not in source:
-                  raise SystemExit("ChatThreadScreen state insertion anchor missing")
-              source = source.replace(anchor, inserted, 1)
-
-          old_list = """                    } else LazyColumn(
-                          modifier = Modifier.weight(1f).fillMaxWidth(),
-                          contentPadding = PaddingValues(14.dp),
-                          verticalArrangement = Arrangement.spacedBy(8.dp)
-                      ) {
-                          items(ui.data, key = { it.id }) { msg ->
-          """
-          new_list = """                    } else LazyColumn(
-                          modifier = Modifier.weight(1f).fillMaxWidth(),
-                          state = messageListState,
-                          reverseLayout = false,
-                          contentPadding = PaddingValues(14.dp),
-                          verticalArrangement = Arrangement.spacedBy(8.dp)
-                      ) {
-                          items(ui.data, key = { it.id }) { msg ->
-          """
-          if "state = messageListState" not in source:
-              if old_list not in source:
-                  raise SystemExit("ChatThreadScreen LazyColumn patch anchor missing")
-              source = source.replace(old_list, new_list, 1)
-
-          required = [
-              "WindowInsets.ime.getBottom(LocalDensity.current)",
-              "LaunchedEffect(latestMessageId, imeBottom)",
-              "state = messageListState",
-              "reverseLayout = false",
-          ]
-          missing = [item for item in required if item not in source]
-          if missing:
-              raise SystemExit("Messenger auto-scroll verification failed: " + ", ".join(missing))
-          messenger.write_text(source)
-          print("Verified: video playback holds screen awake; Messenger stays chronological and scrolls to the latest message above the IME.")
+          required = ["WindowInsets.ime.getBottom(LocalDensity.current)",
+                      "LaunchedEffect(latestMessageId, imeBottom)",
+                      "state = messageListState", "reverseLayout = false"]
+          if any(x not in s for x in required):
+              raise SystemExit("Messenger latest-message scroll verification failed")
+          messenger.write_text(s)
+          print("Video keep-screen-on and Messenger chronological auto-scroll patches applied and verified.")
           PY
 
       - name: Archive complete Android source for full theme audit
