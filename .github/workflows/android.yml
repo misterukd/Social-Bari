@@ -536,6 +536,14 @@ jobs:
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
+      - name: Apply Facebook-style registration fixes
+        run: |
+          python3 scripts/apply_registration_fixes.py
+          grep -Fq 'sendEmailVerification()' source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt
+          grep -Fq 'email_verification_refresh' source/socialbari_work/app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt
+          grep -Fq 'setup_terms_checkbox' source/socialbari_work/app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt
+          grep -Fq 'privacyAccepted = privacyAccepted' source/socialbari_work/app/src/main/java/com/example/ui/auth/SessionViewModel.kt
+
       - name: Inspect Messenger source for safe call UI integration
         run: |
           python3 - <<'PY'
