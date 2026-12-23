@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import re
 
 java = Path(sys.argv[1])
 auth = java / "ui/auth/AuthScreen.kt"
