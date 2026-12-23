@@ -899,3 +899,6 @@ messenger_vm.write_text(vm_text)
 print("Messenger media send failures now surface their exact Firestore error to the user.")
 
 print("Messenger search field outline verified.")
+
+# Apply the approved Facebook-style Create Account form without replacing Firebase login/OTP handlers.
+subprocess.run([sys.executable, str(Path(__file__).with_name("registration_form_refinement.py")), str(java_root)], check=True)
