@@ -822,6 +822,7 @@ jobs:
           from pathlib import Path
           import re
           import textwrap
+          import zipfile
 
           root = Path("source/socialbari_work")
           def patch(rel, old, new):
@@ -964,154 +965,182 @@ jobs:
                           photoUrl = uploadedPhotoUrl
                       )""")
 
-          p = root / "app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt"
-          s = p.read_text()
-          if "email_verification_refresh" not in s:
-              s = s.replace("import androidx.compose.foundation.layout.Arrangement",
-                  "import android.net.Uri\nimport androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.activity.result.PickVisualMediaRequest\nimport androidx.activity.result.contract.ActivityResultContracts\nimport androidx.compose.foundation.layout.Arrangement", 1)
-              s = s.replace("import androidx.compose.material3.CardDefaults",
-                  "import androidx.compose.material3.CardDefaults\nimport androidx.compose.material3.Checkbox", 1)
-              s = s.replace("import androidx.compose.runtime.Composable",
-                  "import androidx.compose.runtime.Composable\nimport androidx.compose.runtime.rememberCoroutineScope", 1)
-              s = s.replace("import androidx.compose.ui.unit.dp",
-                  "import androidx.compose.ui.unit.dp\nimport coil.compose.AsyncImage\nimport kotlinx.coroutines.launch\nimport kotlinx.coroutines.tasks.await", 1)
-              old = """    var bio by remember { mutableStateOf("") }
-                  var city by remember { mutableStateOf("") }
-                  var visibility by remember { mutableStateOf(ProfileVisibility.PUBLIC) }
+          # Always start from the clean Kotlin source in the original project archive.
+          with zipfile.ZipFile("Social-Bari-Premium-Completee.zip") as archive:
+              candidates = [name for name in archive.namelist() if name.endswith("app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt")]
+              if not candidates:
+                  raise SystemExit("Original ProfileSetupScreen.kt not found in source archive")
+              s = archive.read(candidates[0]).decode("utf-8")
 
-                  LaunchedEffect(username) {"""
-              new = """    var bio by remember { mutableStateOf("") }
-                  var city by remember { mutableStateOf("") }
-                  var birthDate by remember { mutableStateOf("") }
-                  var gender by remember { mutableStateOf("") }
-                  var termsAccepted by remember { mutableStateOf(false) }
-                  var privacyAccepted by remember { mutableStateOf(false) }
-                  var profilePhotoUri by remember { mutableStateOf<Uri?>(null) }
-                  var emailVerified by remember(firebaseUser.uid) { mutableStateOf(firebaseUser.isEmailVerified) }
-                  var verificationMessage by remember { mutableStateOf<String?>(null) }
-                  var isRefreshingVerification by remember { mutableStateOf(false) }
-                  val scope = rememberCoroutineScope()
-                  val isPasswordAccount = firebaseUser.providerData.any { it.providerId == "password" }
-                  val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-                      if (uri != null) profilePhotoUri = uri
-                  }
-                  LaunchedEffect(firebaseUser.uid) {
-                      if (isPasswordAccount && !emailVerified) {
-                          runCatching { firebaseUser.reload().await() }
+          p = root / "app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt"
+          def add_import(anchor, value):
+              global s
+              if value not in s:
+                  if anchor not in s:
+                      raise SystemExit("Profile setup import anchor missing: " + anchor)
+                  s = s.replace(anchor, anchor + "\\n" + value, 1)
+
+          add_import("package com.example.ui.auth", "import android.net.Uri")
+          add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.compose.rememberLauncherForActivityResult")
+          add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.result.PickVisualMediaRequest")
+          add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.result.contract.ActivityResultContracts")
+          add_import("import androidx.compose.material3.CardDefaults", "import androidx.compose.material3.Checkbox")
+          add_import("import androidx.compose.runtime.Composable", "import coil.compose.AsyncImage")
+
+          state_anchor = '    var city by remember { mutableStateOf("") }'
+          state_block = '''
+              var birthDate by remember(firebaseUser.uid) { mutableStateOf("") }
+              var gender by remember(firebaseUser.uid) { mutableStateOf("PREFER_NOT_TO_SAY") }
+              var termsAccepted by remember(firebaseUser.uid) { mutableStateOf(false) }
+              var privacyAccepted by remember(firebaseUser.uid) { mutableStateOf(false) }
+              var profilePhotoUri by remember(firebaseUser.uid) { mutableStateOf<Uri?>(null) }
+              var emailVerified by remember(firebaseUser.uid) { mutableStateOf(firebaseUser.isEmailVerified) }
+              var verificationMessage by remember { mutableStateOf<String?>(null) }
+              val requiresEmailVerification = firebaseUser.providerData.any { it.providerId == "password" }
+              val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                  profilePhotoUri = uri
+              }
+          '''
+          if state_anchor not in s:
+              raise SystemExit("Clean profile setup state anchor missing")
+          s = s.replace(state_anchor, state_anchor + "\\n" + state_block.strip("\\n"), 1)
+
+          gate_anchor = "    LaunchedEffect(username) {"
+          gate_block = '''
+              LaunchedEffect(firebaseUser.uid) {
+                  if (requiresEmailVerification && !emailVerified) {
+                      firebaseUser.reload().addOnCompleteListener {
                           emailVerified = firebaseUser.isEmailVerified
                       }
                   }
-                  if (isPasswordAccount && !emailVerified) {
-                      Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background) { padding ->
-                          Column(modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                              verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                              Icon(Icons.Rounded.AlternateEmail, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                              Text("Verify your email", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                              Text("We sent a verification link to ${firebaseUser.email ?: "your email"}. Verify it, then return here.")
-                              verificationMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                              Button(onClick = {
-                                  isRefreshingVerification = true
-                                  scope.launch {
-                                      try {
-                                          firebaseUser.reload().await()
-                                          emailVerified = firebaseUser.isEmailVerified
-                                          verificationMessage = if (emailVerified) "Email verified. Continue setting up your profile." else "Email is not verified yet. Open the link in your inbox first."
-                                      } catch (error: Exception) {
-                                          verificationMessage = error.localizedMessage ?: "Could not refresh verification status."
-                                      } finally { isRefreshingVerification = false }
-                                  }
-                              }, enabled = !isRefreshingVerification, modifier = Modifier.fillMaxWidth().testTag("email_verification_refresh")) {
-                                  Text(if (isRefreshingVerification) "Checking..." else "I have verified my email")
+              }
+
+              if (requiresEmailVerification && !emailVerified) {
+                  Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background) { padding ->
+                      Column(
+                          modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                          verticalArrangement = Arrangement.Center,
+                          horizontalAlignment = Alignment.CenterHorizontally
+                      ) {
+                          Icon(Icons.Rounded.AlternateEmail, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                          Text("Verify your email", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                          Text("We sent a verification link to ${firebaseUser.email ?: "your email"}. Verify it, then return here.")
+                          verificationMessage?.let { Text(it) }
+                          Button(onClick = {
+                              firebaseUser.reload().addOnCompleteListener {
+                                  emailVerified = firebaseUser.isEmailVerified
+                                  verificationMessage = if (emailVerified) "Email verified." else "Email is not verified yet."
                               }
-                              TextButton(onClick = {
-                                  scope.launch {
-                                      verificationMessage = try {
-                                          firebaseUser.sendEmailVerification().await()
-                                          "A new verification email has been sent."
-                                      } catch (error: Exception) {
-                                          error.localizedMessage ?: "Could not resend verification email."
-                                      }
-                                  }
-                              }, modifier = Modifier.testTag("email_verification_resend")) { Text("Resend verification email") }
-                              TextButton(onClick = onSignOut) { Text("Sign out") }
+                          }, modifier = Modifier.fillMaxWidth().testTag("email_verification_refresh")) {
+                              Text("I have verified my email")
                           }
+                          TextButton(onClick = {
+                              firebaseUser.sendEmailVerification().addOnCompleteListener { task ->
+                                  verificationMessage = if (task.isSuccessful) "Verification email sent." else task.exception?.localizedMessage ?: "Could not resend verification email."
+                              }
+                          }, modifier = Modifier.testTag("email_verification_resend")) { Text("Resend verification email") }
+                          TextButton(onClick = onSignOut) { Text("Sign out") }
                       }
-                      return
                   }
+                  return
+              }
 
-                  var visibility by remember { mutableStateOf(ProfileVisibility.PUBLIC) }
+          '''
+          if gate_anchor not in s:
+              raise SystemExit("Profile setup username effect anchor missing")
+          s = s.replace(gate_anchor, gate_block + gate_anchor, 1)
 
-                  LaunchedEffect(username) {"""
-              if old in s:
-                  s = s.replace(old, new, 1)
-              else:
-                  state_start = s.find("var bio by remember")
-                  state_end = s.find("LaunchedEffect(username)", state_start)
-                  if state_start < 0 or state_end < 0:
-                      raise SystemExit("Profile setup state anchors missing")
-                  line_start = s.rfind("\n", 0, state_start) + 1
-                  indent = re.match(r"[ \t]*", s[line_start:state_start]).group(0)
-                  replacement = textwrap.dedent(new).strip("\n")
-                  replacement = "\n".join(indent + line if line else "" for line in replacement.splitlines())
-                  s = s[:line_start] + replacement + "\n\n                  " + s[state_end:]
-              s = s.replace("""    val canSubmit = isNameValid &&
-                      isUsernameValid &&
-                      usernameStatus != UsernameAvailability.Taken &&
-                      usernameStatus != UsernameAvailability.Checking &&
-                      mutationState !is MutationState.Loading""",
-                  """    val isBirthDateValid = birthDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
-                      val canSubmit = isNameValid && isUsernameValid && isBirthDateValid &&
-                          gender.isNotBlank() && termsAccepted && privacyAccepted &&
-                          usernameStatus == UsernameAvailability.Available &&
-                          mutationState !is MutationState.Loading""", 1)
-              s = s.replace("""                    OutlinedTextField(
-                          value = bio,""",
-                  """                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                          Text("Profile photo (optional)", style = MaterialTheme.typography.labelLarge)
-                          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                              AsyncImage(model = profilePhotoUri ?: firebaseUser.photoUrl, contentDescription = "Profile photo preview",
-                                  modifier = Modifier.size(64.dp).clip(RoundedCornerShape(32.dp)))
-                              TextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                                  modifier = Modifier.testTag("setup_profile_photo_picker")) {
-                                  Text(if (profilePhotoUri == null) "Choose photo" else "Change photo")
-                              }
-                          }
-                      }
-                      OutlinedTextField(value = birthDate, onValueChange = { if (it.length <= 10) birthDate = it },
-                          label = { Text("Date of birth (YYYY-MM-DD)") }, placeholder = { Text("2000-12-31") },
-                          singleLine = true, isError = birthDate.isNotBlank() && !birthDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
-                          modifier = Modifier.fillMaxWidth().testTag("setup_birth_date"))
-                      Text("Gender", style = MaterialTheme.typography.labelLarge)
-                      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                          listOf("FEMALE" to "Female", "MALE" to "Male", "OTHER" to "Other").forEach { (value, label) ->
-                              FilterChip(selected = gender == value, onClick = { gender = value }, label = { Text(label) })
-                          }
-                      }
-                      FilterChip(selected = gender == "PREFER_NOT_TO_SAY", onClick = { gender = "PREFER_NOT_TO_SAY" },
-                          label = { Text("Prefer not to say") })
-                      Row(verticalAlignment = Alignment.CenterVertically) {
-                          Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it }, modifier = Modifier.testTag("setup_terms_checkbox"))
-                          Text("I agree to the Terms & Conditions")
-                      }
-                      Row(verticalAlignment = Alignment.CenterVertically) {
-                          Checkbox(checked = privacyAccepted, onCheckedChange = { privacyAccepted = it }, modifier = Modifier.testTag("setup_privacy_checkbox"))
-                          Text("I accept the Privacy Policy")
-                      }
+          can_submit_old = '''    val canSubmit = isNameValid &&
+              isUsernameValid &&
+              usernameStatus != UsernameAvailability.Taken &&
+              usernameStatus != UsernameAvailability.Checking &&
+              mutationState !is MutationState.Loading'''
+          can_submit_new = '''    val isBirthDateValid = birthDate.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}"))
+              val canSubmit = isNameValid && isUsernameValid && isBirthDateValid &&
+                  gender in setOf("FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY") &&
+                  termsAccepted && privacyAccepted &&
+                  usernameStatus == UsernameAvailability.Available &&
+                  mutationState !is MutationState.Loading'''
+          if can_submit_old not in s:
+              raise SystemExit("Profile setup canSubmit anchor missing")
+          s = s.replace(can_submit_old, can_submit_new, 1)
 
-                      OutlinedTextField(
-                          value = bio,""", 1)
-              s = s.replace("""                                language = language,
+          fields_anchor = '''                    OutlinedTextField(
+                          value = bio,'''.replace("                          value", "                        value")
+          # Match the stable bio field label instead of relying on indentation.
+          bio_marker = 'value = bio,'
+          bio_pos = s.find(bio_marker)
+          if bio_pos < 0:
+              raise SystemExit("Profile setup bio field anchor missing")
+          field_start = s.rfind("                    OutlinedTextField(", 0, bio_pos)
+          if field_start < 0:
+              raise SystemExit("Profile setup bio field start missing")
+          fields = '''
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Profile photo (optional)", style = MaterialTheme.typography.labelLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AsyncImage(model = profilePhotoUri ?: firebaseUser.photoUrl, contentDescription = "Profile photo preview", modifier = Modifier.size(64.dp))
+                            TextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                modifier = Modifier.testTag("setup_profile_photo_picker")) { Text("Choose photo") }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = birthDate,
+                        onValueChange = { if (it.length <= 10) birthDate = it.filter { ch -> ch.isDigit() || ch == '-' } },
+                        label = { Text("Date of birth (YYYY-MM-DD)") },
+                        placeholder = { Text("2000-12-31") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("setup_birth_date")
+                    )
+                    Text("Gender", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("FEMALE" to "Female", "MALE" to "Male", "OTHER" to "Other").forEach { (value, label) ->
+                            FilterChip(selected = gender == value, onClick = { gender = value }, label = { Text(label) })
+                        }
+                    }
+                    FilterChip(selected = gender == "PREFER_NOT_TO_SAY", onClick = { gender = "PREFER_NOT_TO_SAY" },
+                        label = { Text("Prefer not to say") })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it }, modifier = Modifier.testTag("setup_terms_checkbox"))
+                        Text("I agree to the Terms & Conditions")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = privacyAccepted, onCheckedChange = { privacyAccepted = it }, modifier = Modifier.testTag("setup_privacy_checkbox"))
+                        Text("I accept the Privacy Policy")
+                    }
+
+          '''
+          s = s[:field_start] + fields + s[field_start:]
+
+          submit_old = '''                                language = language,
                                       themeMode = themeMode
-                                  )""",
-                  """                                language = language,
-                                      themeMode = themeMode,
-                                      birthDate = birthDate,
-                                      gender = gender,
-                                      termsAccepted = termsAccepted,
-                                      privacyAccepted = privacyAccepted,
-                                      profilePhotoUri = profilePhotoUri
-                                  )""", 1)
-              p.write_text(s)
+                                  )'''
+          submit_new = '''                                language = language,
+                                themeMode = themeMode,
+                                birthDate = birthDate,
+                                gender = gender,
+                                termsAccepted = termsAccepted,
+                                privacyAccepted = privacyAccepted,
+                                profilePhotoUri = profilePhotoUri
+                            )'''
+          if submit_old not in s:
+              # Normalize indentation around the existing call and patch by named argument.
+              marker = "                                themeMode = themeMode"
+              idx = s.find(marker)
+              if idx < 0:
+                  raise SystemExit("Profile setup createProfile themeMode argument missing")
+              line_end = s.find("\\n", idx)
+              s = s[:line_end] + ''',
+                                birthDate = birthDate,
+                                gender = gender,
+                                termsAccepted = termsAccepted,
+                                privacyAccepted = privacyAccepted,
+                                profilePhotoUri = profilePhotoUri''' + s[line_end:]
+          else:
+              s = s.replace(submit_old, submit_new, 1)
+
+          p.write_text(s)
+          p.write_text(s)
 
           print("Registration patch applied and source files updated.")
           PY
