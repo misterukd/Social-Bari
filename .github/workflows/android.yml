@@ -1315,7 +1315,7 @@ jobs:
                "import androidx.compose.ui.platform.LocalDensity"),
           ]
           for anchor, addition in import_pairs:
-              if addition not in s:
+              if addition + nl not in s:
                   line = anchor + nl
                   if line not in s:
                       raise SystemExit("Messenger import anchor missing: " + anchor)
