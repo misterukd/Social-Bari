@@ -32,7 +32,7 @@ for declaration in [
     '    var privacyAccepted by rememberSaveable { mutableStateOf(false) }',
 ]:
     variable = declaration.split(" by ")[0].replace("    var ", "")
-    if not re.search(r"\\bvar\\s+" + re.escape(variable) + r"\\s+by\\s+remember", s):
+    if not re.search(r"\bvar\s+" + re.escape(variable) + r"\\s+by\\s+remember", s):
         state_lines.append(declaration)
 if "val registrationDetailsValid" not in s:
     state_lines.extend([
@@ -45,10 +45,10 @@ if "val registrationDetailsValid" not in s:
 if state_lines:
     if state_anchor not in s:
         raise SystemExit("AuthScreen account-mode state anchor missing")
-    s = s.replace(state_anchor, state_anchor + "\\n" + "\\n".join(state_lines), 1)
+    s = s.replace(state_anchor, state_anchor + "\n" + "\n".join(state_lines), 1)
 
 # Find the email field by its binding, then replace only the preceding registration section.
-email_binding = re.search(r"(?m)^[ \\t]*OutlinedTextField\\(\\s*\\n[ \\t]*value = email,", s)
+email_binding = re.search(r"(?m)^[ \t]*OutlinedTextField\(\s*\n[ \t]*value = email,", s)
 if not email_binding:
     raise SystemExit("AuthScreen email field anchor missing")
 end = email_binding.start()
