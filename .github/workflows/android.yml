@@ -1173,6 +1173,66 @@ jobs:
           npm install --no-save firebase-tools@13.29.2 firebase @firebase/rules-unit-testing
           npx firebase emulators:exec --only firestore,storage --project demo-no-project "node --test --test-reporter=tap firestore.regression.test.js"
 
+      - name: Apply Social-Bari Signature BlueGold design system
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+          color_file = root / "core/designsystem/Color.kt"
+          theme_file = root / "core/designsystem/Theme.kt"
+
+          colors = color_file.read_text()
+          replacements = {
+              "Color(0xFF0866FF)": "Color(0xFF174A91)",
+              "Color(0xFF1C2B33)": "Color(0xFF102B59)",
+              "Color(0xFF78A7FF)": "Color(0xFF6F9FE8)",
+              "Color(0xFFE7F3FF)": "Color(0xFFE7EFFB)",
+              "Color(0xFFD4AF37)": "Color(0xFFD5AD52)",
+              "Color(0xFFF5D76E)": "Color(0xFFF0D184)",
+              "Color(0xFFFFF5D6)": "Color(0xFFFFF6DF)",
+              "Color(0xFF07142D)": "Color(0xFF081A3A)",
+              "Color(0xFF102344)": "Color(0xFF102B59)",
+              "Color(0xFF1A3159)": "Color(0xFF183967)",
+              "Color(0xFFF0F2F5)": "Color(0xFFEAF1FB)",
+              "Color(0xFFE4E6EB)": "Color(0xFFE1EAF7)",
+              "Color(0xFF050505)": "Color(0xFF10213D)",
+              "Color(0xFF65676B)": "Color(0xFF5E6F89)",
+              "Color(0xFFCED0D4)": "Color(0xFFD3DEEE)",
+              "Color(0xFFE4E6EB)": "Color(0xFFE1EAF7)",
+          }
+          for old, new in replacements.items():
+              colors = colors.replace(old, new)
+          color_file.write_text(colors)
+
+          theme = theme_file.read_text()
+          theme = theme.replace("RoundedCornerShape(4.dp)", "RoundedCornerShape(6.dp)")
+          theme = theme.replace("RoundedCornerShape(6.dp)", "RoundedCornerShape(10.dp)", 1) if False else theme
+          theme = theme.replace("medium = RoundedCornerShape(8.dp)", "medium = RoundedCornerShape(14.dp)")
+          theme = theme.replace("large = RoundedCornerShape(10.dp)", "large = RoundedCornerShape(18.dp)")
+          theme = theme.replace("extraLarge = RoundedCornerShape(12.dp)", "extraLarge = RoundedCornerShape(22.dp)")
+          theme_file.write_text(theme)
+
+          # Give explicit content cards a consistent premium radius while preserving
+          # avatar, media-thumbnail, and chat-bubble geometry.
+          changed = []
+          for path in (root / "ui").rglob("*.kt"):
+              source = path.read_text()
+              updated = re.sub(r"shape = RoundedCornerShape\(8\.dp\)", "shape = RoundedCornerShape(14.dp)", source)
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path.relative_to(root)))
+          if "Color(0xFF174A91)" not in color_file.read_text():
+              raise SystemExit("Signature blue palette verification failed")
+          if "Color(0xFFD5AD52)" not in color_file.read_text():
+              raise SystemExit("Signature gold palette verification failed")
+          if "medium = RoundedCornerShape(14.dp)" not in theme_file.read_text():
+              raise SystemExit("Global card shape verification failed")
+          print("Signature BlueGold tokens and shared card radii applied.")
+          print("Updated UI files: " + ", ".join(changed))
+          PY
+
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
