@@ -128,6 +128,7 @@ fun AuthScreen(
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
     var isCreatingAccount by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
+    var recoveryEmail by rememberSaveable { mutableStateOf("") }
     var firstName by rememberSaveable { mutableStateOf("") }
     var lastName by rememberSaveable { mutableStateOf("") }
     val loginMethod = if (email.trim().contains("@")) "email" else if (email.isBlank()) "email" else "phone"
@@ -255,6 +256,29 @@ fun AuthScreen(
                             unfocusedLabelColor = Color(0xFF65748B)
                         )
                     )
+                    if (isCreatingAccount && loginMethod == "phone") {
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = recoveryEmail,
+                        onValueChange = { recoveryEmail = it.trim(); errorMessage = null },
+                        modifier = Modifier.fillMaxWidth().height(56.dp).testTag("phone_recovery_email_field"),
+                        label = { Text("Recovery Email Address") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        modifier = Modifier.fillMaxWidth().height(56.dp).testTag("phone_registration_password_field"),
+                        label = { Text("Create Password") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    }
                     if (loginMethod == "email") {
                     Spacer(Modifier.height(2.dp))
                     OutlinedTextField(
@@ -387,33 +411,53 @@ fun AuthScreen(
                             } else if (normalizedPhone == null) {
                                 errorMessage = "Enter a valid mobile number for the detected country."
                             } else if (isCreatingAccount) {
-                                // Free interim registration: create an anonymous Firebase account.
-                                // The entered phone number is deliberately NOT marked verified.
-                                isLoading = true
-                                errorMessage = null
-                                firebaseAuth.createUserAnonymously().addOnCompleteListener { task ->
-                                    if (!task.isSuccessful) {
-                                        isLoading = false
-                                        errorMessage = task.exception?.localizedMessage ?: "Could not create your account."
-                                    } else {
-                                        val displayName = listOf(firstName.trim(), lastName.trim())
-                                            .filter { it.isNotBlank() }
-                                            .joinToString(" ")
-                                        val profile = com.google.firebase.auth.UserProfileChangeRequest.Builder()
-                                            .setDisplayName(displayName)
-                                            .build()
-                                        val newUser = firebaseAuth.currentUser
-                                        if (newUser == null) {
+                                val recoveryAddress = recoveryEmail.trim()
+                                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(recoveryAddress).matches()) {
+                                    errorMessage = "Enter a valid recovery email address."
+                                } else if (password.length < 6) {
+                                    errorMessage = "Create a password with at least 6 characters."
+                                } else {
+                                    // Create a Firebase anonymous session, then link it to a verified-capable
+                                    // email/password credential so the same account can be recovered later.
+                                    isLoading = true
+                                    errorMessage = null
+                                    firebaseAuth.createUserAnonymously().addOnCompleteListener { anonymousTask ->
+                                        val anonymousUser = firebaseAuth.currentUser
+                                        if (!anonymousTask.isSuccessful || anonymousUser == null) {
                                             isLoading = false
-                                            errorMessage = "Account created, but the user session is unavailable. Please try logging in."
+                                            errorMessage = anonymousTask.exception?.localizedMessage ?: "Could not start account registration."
                                         } else {
-                                            newUser.updateProfile(profile).addOnCompleteListener { profileTask ->
-                                                isLoading = false
-                                                if (profileTask.isSuccessful) {
-                                                    errorMessage = "Account created. Your mobile number is not verified; SMS verification will be available later."
-                                                    latestOnAuthSuccess()
+                                            val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(recoveryAddress, password)
+                                            anonymousUser.linkWithCredential(credential).addOnCompleteListener { linkTask ->
+                                                if (!linkTask.isSuccessful) {
+                                                    isLoading = false
+                                                    errorMessage = linkTask.exception?.localizedMessage
+                                                        ?: "Could not link the recovery email. It may already belong to another account."
                                                 } else {
-                                                    errorMessage = profileTask.exception?.localizedMessage ?: "Account created, but profile setup failed."
+                                                    val displayName = listOf(firstName.trim(), lastName.trim())
+                                                        .filter { it.isNotBlank() }
+                                                        .joinToString(" ")
+                                                    val profile = com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                                                        .setDisplayName(displayName)
+                                                        .build()
+                                                    val linkedUser = firebaseAuth.currentUser
+                                                    if (linkedUser == null) {
+                                                        isLoading = false
+                                                        errorMessage = "Account was linked, but the session is unavailable. Log in with your recovery email."
+                                                    } else {
+                                                        linkedUser.updateProfile(profile).addOnCompleteListener {
+                                                            linkedUser.sendEmailVerification().addOnCompleteListener { verifyTask ->
+                                                                isLoading = false
+                                                                firebaseAuth.signOut()
+                                                                isCreatingAccount = false
+                                                                if (verifyTask.isSuccessful) {
+                                                                    errorMessage = "Account created. Verify your recovery email, then log in with that email and password. Your mobile number remains unverified until SMS OTP is added."
+                                                                } else {
+                                                                    errorMessage = "Account created, but verification email could not be sent. Log in with your recovery email and request verification again."
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
