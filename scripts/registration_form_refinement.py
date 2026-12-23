@@ -151,7 +151,7 @@ s = s.replace(
 )
 s = s.replace(
     "Text(if (isCreatingAccount) \"Already have an account? Login\" else \"Don't have Account? Create Account\")",
-    'Text(if (isCreatingAccount) "Already have an account? Log in" else "Don\\'t have an account? Create account")'
+    'Text(if (isCreatingAccount) "Already have an account? Log in" else "Create account")'
 )
 
 required = [
