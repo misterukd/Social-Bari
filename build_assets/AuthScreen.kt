@@ -487,6 +487,7 @@ fun AuthScreen(
                         Text(
                             text = when {
                                 isLoading -> "Please wait..."
+                                isCreatingAccount -> "Create Account"
                                 !otpSent -> "Send OTP"
                                 else -> "Verify OTP & Log In"
                             },
