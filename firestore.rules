@@ -141,7 +141,7 @@ service cloud.firestore {
       return data.userId is string && isValidId(data.userId) &&
              (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
              (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() >= 8 && data.phoneNumber.size() <= 16)) &&
-             (!('phoneVerified' in data) || data.phoneVerified == false) &&
+             (!('phoneVerified' in data) || data.phoneVerified is bool) &&
              (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 30)) &&
              (!('gender' in data) || data.gender in ['FEMALE', 'MALE', 'OTHER', 'PREFER_NOT_TO_SAY']) &&
              (!('termsAccepted' in data) || data.termsAccepted == true) &&
