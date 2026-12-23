@@ -1067,16 +1067,6 @@ jobs:
               raise SystemExit("Profile setup canSubmit anchor missing")
           s = s[:can_submit_match.start()] + can_submit_new + s[can_submit_match.end():]
 
-          fields_anchor = '''                    OutlinedTextField(
-                          value = bio,'''.replace("                          value", "                        value")
-          # Match the stable bio field label instead of relying on indentation.
-          bio_marker = 'value = bio,'
-          bio_pos = s.find(bio_marker)
-          if bio_pos < 0:
-              raise SystemExit("Profile setup bio field anchor missing")
-          field_start = s.rfind("\n", 0, bio_pos) + 1
-          if field_start <= 0:
-              raise SystemExit("Profile setup bio field line missing")
           fields = '''
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Profile photo (optional)", style = MaterialTheme.typography.labelLarge)
@@ -1110,9 +1100,11 @@ jobs:
                         Checkbox(checked = privacyAccepted, onCheckedChange = { privacyAccepted = it }, modifier = Modifier.testTag("setup_privacy_checkbox"))
                         Text("I accept the Privacy Policy")
                     }
-
           '''
-          s = s[:field_start] + fields + s[field_start:]
+          bio_field_anchor = "                    OutlinedTextField(" + chr(10) + "                        value = bio,"
+          if bio_field_anchor not in s:
+              raise SystemExit("Profile setup bio field anchor missing")
+          s = s.replace(bio_field_anchor, fields + chr(10) + bio_field_anchor, 1)
 
           submit_old = '''                                language = language,
                                       themeMode = themeMode
