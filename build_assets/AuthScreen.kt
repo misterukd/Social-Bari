@@ -355,7 +355,16 @@ fun AuthScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0649D8))
                     ) { Text(if (isLoading) "Please wait..." else if (isCreatingAccount) "Create Account" else "Log In", color = Color.White) }
                     } else {
-                    if (otpSent) {
+                    if (isCreatingAccount) {
+                        Text(
+                            text = "Mobile number is not verified. SMS OTP verification will be added later.",
+                            color = Color(0xFF9A6700),
+                            fontSize = 11.sp,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            textAlign = TextAlign.Start
+                        )
+                    }
+                    if (otpSent && !isCreatingAccount) {
                         Spacer(Modifier.height(1.dp))
                         OutlinedTextField(
                             value = otpCode,
@@ -377,6 +386,39 @@ fun AuthScreen(
                                 errorMessage = "Enter your first name and last name."
                             } else if (normalizedPhone == null) {
                                 errorMessage = "Enter a valid mobile number for the detected country."
+                            } else if (isCreatingAccount) {
+                                // Free interim registration: create an anonymous Firebase account.
+                                // The entered phone number is deliberately NOT marked verified.
+                                isLoading = true
+                                errorMessage = null
+                                firebaseAuth.createUserAnonymously().addOnCompleteListener { task ->
+                                    if (!task.isSuccessful) {
+                                        isLoading = false
+                                        errorMessage = task.exception?.localizedMessage ?: "Could not create your account."
+                                    } else {
+                                        val displayName = listOf(firstName.trim(), lastName.trim())
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" ")
+                                        val profile = com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                                            .setDisplayName(displayName)
+                                            .build()
+                                        val newUser = firebaseAuth.currentUser
+                                        if (newUser == null) {
+                                            isLoading = false
+                                            errorMessage = "Account created, but the user session is unavailable. Please try logging in."
+                                        } else {
+                                            newUser.updateProfile(profile).addOnCompleteListener { profileTask ->
+                                                isLoading = false
+                                                if (profileTask.isSuccessful) {
+                                                    errorMessage = "Account created. Your mobile number is not verified; SMS verification will be available later."
+                                                    latestOnAuthSuccess()
+                                                } else {
+                                                    errorMessage = profileTask.exception?.localizedMessage ?: "Account created, but profile setup failed."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             } else if (activity == null) {
                                 errorMessage = "Unable to start phone verification on this screen."
                             } else if (!otpSent) {
