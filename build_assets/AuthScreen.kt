@@ -26,11 +26,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -167,18 +170,19 @@ fun AuthScreen(
             .fillMaxSize()
 .background(Color.White)
             .statusBarsPadding()
+            .imePadding()
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(1f)
+                .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(30.dp))
                 .background(Color.White),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalArrangement = Arrangement.Top,            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Approved Social-Bari header: keep the original S artwork crisp and separate from the title.
             Column(
@@ -208,7 +212,7 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .background(Color.White)
                     .padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(2.dp))
@@ -357,8 +361,7 @@ fun AuthScreen(
                                                         (verificationTask.exception?.localizedMessage ?: "Please try logging in and resend verification.")
                                                 }
                                             }
-                                            }
-                                        }
+                                            }                                        }
                                     } else {
                                         val signedInUser = firebaseAuth.currentUser
                                         if (signedInUser != null && !signedInUser.isEmailVerified) {
@@ -537,8 +540,7 @@ fun AuthScreen(
                                     errorMessage = "Enter the 6-digit OTP."
                                 } else {
                                     isLoading = true
-                                    val credential = PhoneAuthProvider.getCredential(id, otpCode)
-                                    firebaseAuth.signInWithCredential(credential)
+                                    val credential = PhoneAuthProvider.getCredential(id, otpCode)                                    firebaseAuth.signInWithCredential(credential)
                                         .addOnCompleteListener { task ->
                                             isLoading = false
                                             if (task.isSuccessful) {
