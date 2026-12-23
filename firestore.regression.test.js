@@ -90,6 +90,19 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       })
     ));
 
+    await labeled("REGISTRATION_REQUIRED_CONSENT_FIELD_DENIED", () => assertFails(
+      charlie.collection("users").doc("charlie_789").collection("private").doc("missing_consent").set({
+        userId: "charlie_789",
+        email: "charlie@example.invalid",
+        gender: "OTHER",
+        termsAccepted: true,
+        preferredLanguage: "BENGALI",
+        themeMode: "SYSTEM",
+        createdAt: now,
+        updatedAt: now,
+      })
+    ));
+
     console.log("RULE_TEST_STAGE: badges");
     // Badge metadata is public to signed-in readers, but can only be changed by the Owner.
     await owner.collection("verified_badges").doc("bob_456").set({
