@@ -978,7 +978,7 @@ jobs:
               if value not in s:
                   if anchor not in s:
                       raise SystemExit("Profile setup import anchor missing: " + anchor)
-                  s = s.replace(anchor, anchor + "\\n" + value, 1)
+                  s = s.replace(anchor, anchor + "\n" + value, 1)
 
           add_import("package com.example.ui.auth", "import android.net.Uri")
           add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.compose.rememberLauncherForActivityResult")
@@ -1003,7 +1003,7 @@ jobs:
           '''
           if state_anchor not in s:
               raise SystemExit("Clean profile setup state anchor missing")
-          s = s.replace(state_anchor, state_anchor + "\\n" + state_block.strip("\\n"), 1)
+          s = s.replace(state_anchor, state_anchor + "\n" + state_block.strip("\n"), 1)
 
           gate_anchor = "    LaunchedEffect(username) {"
           gate_block = '''
