@@ -282,10 +282,39 @@ fun AuthScreen(
                                 errorMessage = null
                                 val authTask = if (isCreatingAccount) firebaseAuth.createUserWithEmailAndPassword(address, password) else firebaseAuth.signInWithEmailAndPassword(address, password)
                                 authTask.addOnCompleteListener { task ->
+                                    if (!task.isSuccessful) {
                                         isLoading = false
-                                        if (task.isSuccessful) latestOnAuthSuccess()
-                                        else errorMessage = task.exception?.localizedMessage ?: "Email login failed."
+                                        errorMessage = task.exception?.localizedMessage ?: "Email login failed."
+                                    } else if (isCreatingAccount) {
+                                        val newUser = firebaseAuth.currentUser
+                                        if (newUser == null) {
+                                            isLoading = false
+                                            errorMessage = "Account was created, but the user session is unavailable. Please log in."
+                                        } else {
+                                            newUser.sendEmailVerification().addOnCompleteListener { verificationTask ->
+                                                isLoading = false
+                                                firebaseAuth.signOut()
+                                                isCreatingAccount = false
+                                                if (verificationTask.isSuccessful) {
+                                                    errorMessage = "Verification email sent. Verify your email, then log in."
+                                                } else {
+                                                    errorMessage = "Account created, but verification email could not be sent: " +
+                                                        (verificationTask.exception?.localizedMessage ?: "Please try logging in and resend verification.")
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        val signedInUser = firebaseAuth.currentUser
+                                        if (signedInUser != null && !signedInUser.isEmailVerified) {
+                                            firebaseAuth.signOut()
+                                            isLoading = false
+                                            errorMessage = "Please verify your email before logging in. Check your inbox and spam folder."
+                                        } else {
+                                            isLoading = false
+                                            latestOnAuthSuccess()
+                                        }
                                     }
+                                }
                             }
                         },
                         enabled = !isLoading,
