@@ -1049,10 +1049,10 @@ jobs:
                   state_end = s.find("LaunchedEffect(username)", state_start)
                   if state_start < 0 or state_end < 0:
                       raise SystemExit("Profile setup state anchors missing")
-                  line_start = s.rfind("\\n", 0, state_start) + 1
-                  indent = re.match(r"[ \\t]*", s[line_start:state_start]).group(0)
-                  replacement = textwrap.dedent(new).strip("\\n")
-                  replacement = "\\n".join(indent + line if line else "" for line in replacement.splitlines())
+                  line_start = s.rfind("\n", 0, state_start) + 1
+                  indent = re.match(r"[ \t]*", s[line_start:state_start]).group(0)
+                  replacement = textwrap.dedent(new).strip("\n")
+                  replacement = "\n".join(indent + line if line else "" for line in replacement.splitlines())
                   s = s[:line_start] + replacement + "\\n\\n                  " + s[state_end:]
               s = s.replace("""    val canSubmit = isNameValid &&
                       isUsernameValid &&
