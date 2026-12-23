@@ -1,0 +1,36 @@
+name: Registration source inspection
+on:
+  push:
+    branches: [registration-build]
+    paths:
+      - '.github/workflows/registration-source-inspection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract Android source archive
+        run: |
+          unzip -q Social-Bari-Premium-Completee.zip -d source
+          test -d source/socialbari_work/app/src/main/java
+      - name: Package registration and project source
+        run: |
+          mkdir -p inspection
+          cp -R source/socialbari_work/app/src/main/java/com/example/ui/auth inspection/auth
+          cp -R source/socialbari_work/app/src/main/java/com/example/data/repository inspection/repository
+          cp -R source/socialbari_work/app/src/test inspection/tests 2>/dev/null || true
+          cp source/socialbari_work/firestore.rules inspection/firestore.rules
+          cp source/socialbari_work/app/build.gradle.kts inspection/app-build.gradle.kts
+          cp source/socialbari_work/build.gradle.kts inspection/root-build.gradle.kts
+          cp source/socialbari_work/settings.gradle.kts inspection/settings.gradle.kts
+          cd inspection && zip -qr ../registration-source-inspection.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: registration-source-inspection
+          path: registration-source-inspection.zip
+          if-no-files-found: error
+          retention-days: 3
