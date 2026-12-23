@@ -1364,6 +1364,10 @@ jobs:
         run: |
           python3 scripts/restore_profile_id.py
 
+      - name: Add Profile copy and share actions
+        run: |
+          python3 scripts/add_profile_share_actions.py
+
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
