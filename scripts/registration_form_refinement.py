@@ -168,7 +168,7 @@ s = s.replace(
 )
 
 required = [
-    'Text("Create a new account"',
+    '"Create a new account"',
     'testTag("registration_first_name")',
     'testTag("registration_last_name")',
     'testTag("registration_birth_day")',
