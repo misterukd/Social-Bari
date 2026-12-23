@@ -421,7 +421,7 @@ fun AuthScreen(
                                     // email/password credential so the same account can be recovered later.
                                     isLoading = true
                                     errorMessage = null
-                                    firebaseAuth.createUserAnonymously().addOnCompleteListener { anonymousTask ->
+                                    firebaseAuth.signInAnonymously().addOnCompleteListener { anonymousTask ->
                                         val anonymousUser = firebaseAuth.currentUser
                                         if (!anonymousTask.isSuccessful || anonymousUser == null) {
                                             isLoading = false
