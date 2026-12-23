@@ -128,6 +128,8 @@ fun AuthScreen(
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
     var isCreatingAccount by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
+    var firstName by rememberSaveable { mutableStateOf("") }
+    var lastName by rememberSaveable { mutableStateOf("") }
     val loginMethod = if (email.trim().contains("@")) "email" else if (email.isBlank()) "email" else "phone"
     val countryIso = remember(context) { detectSocialBariCountryIso(context) }
     val countryCallingCode = remember(countryIso) { socialBariCallingCodes[countryIso] ?: "+1" }
@@ -209,6 +211,28 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(Modifier.height(2.dp))
+                if (isCreatingAccount) {
+                    OutlinedTextField(
+                        value = firstName,
+                        onValueChange = { firstName = it.take(50); errorMessage = null },
+                        modifier = Modifier.fillMaxWidth().height(56.dp).testTag("registration_first_name"),
+                        label = { Text("First Name") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = lastName,
+                        onValueChange = { lastName = it.take(50); errorMessage = null },
+                        modifier = Modifier.fillMaxWidth().height(56.dp).testTag("registration_last_name"),
+                        label = { Text("Last Name") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 OutlinedTextField(
                         value = email,
                         onValueChange = {
@@ -220,7 +244,7 @@ fun AuthScreen(
                             errorMessage = null
                         },
                         modifier = Modifier.fillMaxWidth().height(56.dp).testTag("email_login_field"),
-                        label = { Text("Mobile Number Or Email") },
+                        label = { Text("Mobile Number Or Email Address") },
                                                 singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         shape = RoundedCornerShape(20.dp),
@@ -275,7 +299,9 @@ fun AuthScreen(
                     Button(
                         onClick = {
                             val address = email.trim()
-                            if (address.isBlank() || password.isBlank()) {
+                            if (isCreatingAccount && (firstName.isBlank() || lastName.isBlank())) {
+                                errorMessage = "Enter your first name and last name."
+                            } else if (address.isBlank() || password.isBlank()) {
                                 errorMessage = "Enter your email and password."
                             } else {
                                 isLoading = true
@@ -291,6 +317,11 @@ fun AuthScreen(
                                             isLoading = false
                                             errorMessage = "Account was created, but the user session is unavailable. Please log in."
                                         } else {
+                                            val displayName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" ")
+                                            val profile = com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                                                .setDisplayName(displayName)
+                                                .build()
+                                            newUser.updateProfile(profile).addOnCompleteListener {
                                             newUser.sendEmailVerification().addOnCompleteListener { verificationTask ->
                                                 isLoading = false
                                                 firebaseAuth.signOut()
@@ -301,6 +332,7 @@ fun AuthScreen(
                                                     errorMessage = "Account created, but verification email could not be sent: " +
                                                         (verificationTask.exception?.localizedMessage ?: "Please try logging in and resend verification.")
                                                 }
+                                            }
                                             }
                                         }
                                     } else {
@@ -341,7 +373,9 @@ fun AuthScreen(
                             val activity = (hostActivity ?: context.findActivity()) as? Activity
                             val rawPhone = phoneNumber.filter { it.isDigit() || it == '+' }
                             val normalizedPhone = normalizeSocialBariPhone(rawPhone, countryIso)
-                            if (normalizedPhone == null) {
+                            if (isCreatingAccount && (firstName.isBlank() || lastName.isBlank())) {
+                                errorMessage = "Enter your first name and last name."
+                            } else if (normalizedPhone == null) {
                                 errorMessage = "Enter a valid mobile number for the detected country."
                             } else if (activity == null) {
                                 errorMessage = "Unable to start phone verification on this screen."
@@ -353,8 +387,14 @@ fun AuthScreen(
                                         firebaseAuth.signInWithCredential(credential)
                                             .addOnCompleteListener { task ->
                                                 isLoading = false
-                                                if (task.isSuccessful) latestOnAuthSuccess()
-                                                else errorMessage = task.exception?.localizedMessage ?: "Phone sign-in failed."
+                                                if (task.isSuccessful) {
+                                                    val displayName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" ")
+                                                    if (isCreatingAccount && displayName.isNotBlank()) {
+                                                        firebaseAuth.currentUser?.updateProfile(
+                                                            com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(displayName).build()
+                                                        )?.addOnCompleteListener { latestOnAuthSuccess() } ?: latestOnAuthSuccess()
+                                                    } else latestOnAuthSuccess()
+                                                } else errorMessage = task.exception?.localizedMessage ?: "Phone sign-in failed."
                                             }
                                     }
                                     override fun onVerificationFailed(exception: com.google.firebase.FirebaseException) {
@@ -385,8 +425,14 @@ fun AuthScreen(
                                     firebaseAuth.signInWithCredential(credential)
                                         .addOnCompleteListener { task ->
                                             isLoading = false
-                                            if (task.isSuccessful) latestOnAuthSuccess()
-                                            else errorMessage = task.exception?.localizedMessage ?: "Invalid OTP."
+                                            if (task.isSuccessful) {
+                                                val displayName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotBlank() }.joinToString(" ")
+                                                if (isCreatingAccount && displayName.isNotBlank()) {
+                                                    firebaseAuth.currentUser?.updateProfile(
+                                                        com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(displayName).build()
+                                                    )?.addOnCompleteListener { latestOnAuthSuccess() } ?: latestOnAuthSuccess()
+                                                } else latestOnAuthSuccess()
+                                            } else errorMessage = task.exception?.localizedMessage ?: "Invalid OTP."
                                         }
                                 }
                             }
