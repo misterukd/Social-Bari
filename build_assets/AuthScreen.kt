@@ -446,16 +446,46 @@ fun AuthScreen(
                                                         errorMessage = "Account was linked, but the session is unavailable. Log in with your recovery email."
                                                     } else {
                                                         linkedUser.updateProfile(profile).addOnCompleteListener {
-                                                            linkedUser.sendEmailVerification().addOnCompleteListener { verifyTask ->
-                                                                isLoading = false
-                                                                firebaseAuth.signOut()
-                                                                isCreatingAccount = false
-                                                                if (verifyTask.isSuccessful) {
-                                                                    errorMessage = "Account created. Verify your recovery email, then log in with that email and password. Your mobile number remains unverified until SMS OTP is added."
-                                                                } else {
-                                                                    errorMessage = "Account created, but verification email could not be sent. Log in with your recovery email and request verification again."
+                                                            val privateAccount = mapOf(
+                                                                "userId" to linkedUser.uid,
+                                                                "email" to recoveryAddress,
+                                                                "phoneNumber" to normalizedPhone,
+                                                                "phoneVerified" to false,
+                                                                "birthDate" to "${birthYear}-${birthMonth.padStart(2, '0')}-${birthDay.padStart(2, '0')}",
+                                                                "gender" to when (registrationGender) {
+                                                                    "Female" -> "FEMALE"
+                                                                    "Male" -> "MALE"
+                                                                    else -> "OTHER"
+                                                                },
+                                                                "termsAccepted" to termsAccepted,
+                                                                "privacyAccepted" to privacyAccepted,
+                                                                "preferredLanguage" to "ENGLISH",
+                                                                "themeMode" to "LIGHT",
+                                                                "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                            )
+                                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                                .collection("users").document(linkedUser.uid)
+                                                                .collection("private").document("account")
+                                                                .set(privateAccount)
+                                                                .addOnCompleteListener { saveTask ->
+                                                                    if (!saveTask.isSuccessful) {
+                                                                        isLoading = false
+                                                                        errorMessage = "Account linked, but private registration details could not be saved: " +
+                                                                            (saveTask.exception?.localizedMessage ?: "Firestore permission denied.")
+                                                                    } else {
+                                                                        linkedUser.sendEmailVerification().addOnCompleteListener { verifyTask ->
+                                                                            isLoading = false
+                                                                            firebaseAuth.signOut()
+                                                                            isCreatingAccount = false
+                                                                            if (verifyTask.isSuccessful) {
+                                                                                errorMessage = "Account created. Verify your recovery email, then log in with that email and password. Your mobile number remains unverified."
+                                                                            } else {
+                                                                                errorMessage = "Account created and details saved, but verification email could not be sent. Log in with your recovery email and request verification again."
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
-                                                            }
                                                         }
                                                     }
                                                 }
