@@ -1183,6 +1183,8 @@ jobs:
           color_file = root / "core/designsystem/Color.kt"
           theme_file = root / "core/designsystem/Theme.kt"
 
+          test_file = Path("source/socialbari_work/app/src/test/java/com/example/PremiumThemeVerificationTest.kt")
+
           colors = color_file.read_text()
           replacements = {
               "Color(0xFF0866FF)": "Color(0xFF174A91)",
@@ -1229,6 +1231,18 @@ jobs:
               raise SystemExit("Signature gold palette verification failed")
           if "medium = RoundedCornerShape(14.dp)" not in theme_file.read_text():
               raise SystemExit("Global card shape verification failed")
+          test_source = test_file.read_text()
+          expected_tests = {
+              "assertEquals(Color(0xFF0866FF), primary)": "assertEquals(Color(0xFF174A91), primary)",
+              "assertEquals(Color(0xFFD4AF37), secondary)": "assertEquals(Color(0xFFD5AD52), secondary)",
+              "assertEquals(Color(0xFFF0F2F5), background)": "assertEquals(Color(0xFFEAF1FB), background)",
+          }
+          for old, new in expected_tests.items():
+              if old not in test_source:
+                  raise SystemExit("Outdated theme assertion not found: " + old)
+              test_source = test_source.replace(old, new, 1)
+          test_file.write_text(test_source)
+          print("Theme verification assertions updated to the approved Signature BlueGold palette.")
           print("Signature BlueGold tokens and shared card radii applied.")
           print("Updated UI files: " + ", ".join(changed))
           PY
