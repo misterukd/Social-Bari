@@ -1061,7 +1061,7 @@ jobs:
                   termsAccepted && privacyAccepted &&
                   usernameStatus == UsernameAvailability.Available &&
                   mutationState !is MutationState.Loading'''
-          can_submit_match = re.search(r"    val canSubmit = isNameValid &&\\s+isUsernameValid &&.*?mutationState !is MutationState.Loading", s, re.S)
+          can_submit_match = re.search(r"    val canSubmit = isNameValid &&\s+isUsernameValid &&.*?mutationState !is MutationState.Loading", s, re.S)
           if not can_submit_match:
               raise SystemExit("Profile setup canSubmit anchor missing")
           s = s[:can_submit_match.start()] + can_submit_new + s[can_submit_match.end():]
