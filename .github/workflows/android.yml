@@ -1053,7 +1053,7 @@ jobs:
                   indent = re.match(r"[ \t]*", s[line_start:state_start]).group(0)
                   replacement = textwrap.dedent(new).strip("\n")
                   replacement = "\n".join(indent + line if line else "" for line in replacement.splitlines())
-                  s = s[:line_start] + replacement + "\\n\\n                  " + s[state_end:]
+                  s = s[:line_start] + replacement + "\n\n                  " + s[state_end:]
               s = s.replace("""    val canSubmit = isNameValid &&
                       isUsernameValid &&
                       usernameStatus != UsernameAvailability.Taken &&
