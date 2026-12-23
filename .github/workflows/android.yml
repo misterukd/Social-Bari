@@ -1049,7 +1049,7 @@ jobs:
           if gate_anchor not in s:
               raise SystemExit("Profile setup username effect anchor missing")
           s = s.replace(gate_anchor, gate_block + gate_anchor, 1)
-          s = re.sub(r"(LaunchedEffect\\(username\\)\\s*\\{\\s*)LaunchedEffect\\(username\\)\\s*\\{", r"\\1", s, count=1)
+          s = re.sub(r"(LaunchedEffect\(username\)\s*\{\s*)LaunchedEffect\(username\)\s*\{", r"\1", s, count=1)
 
           can_submit_old = '''    val canSubmit = isNameValid &&
               isUsernameValid &&
