@@ -542,7 +542,7 @@ jobs:
           from pathlib import Path
           p = Path("source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt")
           s = p.read_text()
-          for term in ("authTask.addOnCompleteListener", "latestOnAuthSuccess", "Email login failed"):
+          for term in ("createUserWithEmailAndPassword", "signInWithEmailAndPassword", "addOnCompleteListener", "latestOnAuthSuccess", "Email login failed"):
               i = s.find(term)
               print(f"=== {term}: {i} ===")
               if i >= 0: print(s[max(0, i-500):i+1200])
