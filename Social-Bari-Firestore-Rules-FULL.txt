@@ -141,6 +141,9 @@ service cloud.firestore {
       return data.userId is string && isValidId(data.userId) &&
              (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
              (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 30)) &&
+             (!('gender' in data) || data.gender in ['FEMALE', 'MALE', 'OTHER', 'PREFER_NOT_TO_SAY']) &&
+             (!('termsAccepted' in data) || data.termsAccepted == true) &&
+             (!('privacyAccepted' in data) || data.privacyAccepted == true) &&
              (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 400)) &&
              data.preferredLanguage in ['ENGLISH', 'BENGALI'] &&
              data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
@@ -537,7 +540,7 @@ service cloud.firestore {
         allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
                          incoming().userId == request.auth.uid &&
                          incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'gender', 'termsAccepted', 'privacyAccepted', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
                          isValidPrivateAccountInfo(incoming());
 
         allow update: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
@@ -545,7 +548,7 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
+                           'email', 'birthDate', 'gender', 'termsAccepted', 'privacyAccepted', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
                          ]);
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
