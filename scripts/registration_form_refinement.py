@@ -32,7 +32,7 @@ for declaration in [
     '    var privacyAccepted by rememberSaveable { mutableStateOf(false) }',
 ]:
     variable = declaration.split(" by ")[0].replace("    var ", "")
-    if not re.search(r"\bvar\s+" + re.escape(variable) + r"\\s+by\\s+remember", s):
+    if not re.search(r"\bvar\s+" + re.escape(variable) + r"\s+by\s+remember", s):
         state_lines.append(declaration)
 if "val registrationDetailsValid" not in s:
     state_lines.extend([
