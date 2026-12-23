@@ -15,7 +15,7 @@ async function labeled(label, operation) {
 
 const PROJECT_ID = "demo-no-project";
 const FIRESTORE_HOST = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":")[0];
-const FIRESTORE_PORT = Number((process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":")[1]);
+const FIRESTORE_PORT = Number((process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080").split(":")[1]);
 const STORAGE_HOST = (process.env.FIREBASE_STORAGE_EMULATOR_HOST || "127.0.0.1:9199").split(":")[0];
 const STORAGE_PORT = Number((process.env.FIREBASE_STORAGE_EMULATOR_HOST || "127.0.0.1:9199").split(":")[1]);
 
@@ -40,6 +40,68 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const charlie = env.authenticatedContext("charlie_789").firestore();
     const now = new Date(Date.now() - 1000);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
+
+    console.log("RULE_TEST_STAGE: registration_private_account");
+    // Registration metadata must be accepted only when values and consent are valid.
+    await labeled("REGISTRATION_PRIVATE_CREATE", () => assertSucceeds(
+      alice.collection("users").doc("alice_123").collection("private").doc("alice_123").set({
+        userId: "alice_123",
+        email: "alice@example.invalid",
+        birthDate: "1998-05-12",
+        gender: "FEMALE",
+        termsAccepted: true,
+        privacyAccepted: true,
+        preferredLanguage: "BENGALI",
+        themeMode: "SYSTEM",
+        createdAt: now,
+        updatedAt: now,
+      })
+    ));
+    await labeled("REGISTRATION_PRIVATE_GENDER_UPDATE", () => assertSucceeds(
+      alice.collection("users").doc("alice_123").collection("private").doc("alice_123").update({
+        gender: "PREFER_NOT_TO_SAY",
+        updatedAt: new Date(Date.now() - 900),
+      })
+    ));
+    await labeled("REGISTRATION_INVALID_GENDER_DENIED", () => assertFails(
+      bob.collection("users").doc("bob_456").collection("private").doc("bob_456").set({
+        userId: "bob_456",
+        email: "bob@example.invalid",
+        gender: "INVALID",
+        termsAccepted: true,
+        privacyAccepted: true,
+        preferredLanguage: "BENGALI",
+        themeMode: "SYSTEM",
+        createdAt: now,
+        updatedAt: now,
+      })
+    ));
+    await labeled("REGISTRATION_MISSING_CONSENT_DENIED", () => assertFails(
+      charlie.collection("users").doc("charlie_789").collection("private").doc("charlie_789").set({
+        userId: "charlie_789",
+        email: "charlie@example.invalid",
+        gender: "OTHER",
+        termsAccepted: false,
+        privacyAccepted: true,
+        preferredLanguage: "BENGALI",
+        themeMode: "SYSTEM",
+        createdAt: now,
+        updatedAt: now,
+      })
+    ));
+
+    await labeled("REGISTRATION_REQUIRED_CONSENT_FIELD_DENIED", () => assertFails(
+      charlie.collection("users").doc("charlie_789").collection("private").doc("missing_consent").set({
+        userId: "charlie_789",
+        email: "charlie@example.invalid",
+        gender: "OTHER",
+        termsAccepted: true,
+        preferredLanguage: "BENGALI",
+        themeMode: "SYSTEM",
+        createdAt: now,
+        updatedAt: now,
+      })
+    ));
 
     console.log("RULE_TEST_STAGE: badges");
     // Badge metadata is public to signed-in readers, but can only be changed by the Owner.

@@ -1,12 +1,15 @@
 
 name: Build Social Bari Premium APK
 # Rebuild with forced Messenger Search placeholder.
+# Registration UI update: Facebook-style Create Account fields and validation.
+# Re-run after correcting registration state detection.
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+      - registration-build
   pull_request:
     branches:
       - main
@@ -65,14 +68,14 @@ jobs:
               source = path.read_text(encoding="utf-8")
               original = source
               source = source.lstrip("\ufeff")
-              if source.count("\n") < 3 and "\\n" in source:
+              if source.count("\n") < 3 and "\n" in source:
                   # Some ZIP entries contain the entire Kotlin source as one escaped line.
-                  source = source.replace("\\n", "\n")
+                  source = source.replace("\n", "\n")
               else:
                   match = declaration.search(source)
                   if match:
                       header_end = match.start()
-                      header = source[:header_end].replace("\\n", "\n")
+                      header = source[:header_end].replace("\n", "\n")
                       source = header + source[header_end:]
               if source != original:
                   path.write_text(source, encoding="utf-8")
@@ -547,7 +550,7 @@ jobs:
                   if "@Composable" in line or "fun " in line and any(k in line.lower() for k in ("chat", "thread", "message")):
                       print(f"{i}: {line}")
               print("=== SOURCE HEAD ===")
-              print("\\n".join(s.splitlines()[:90]))
+              print("\n".join(s.splitlines()[:90]))
           PY
 
       - name: Inspect shared profile and author UI for verified badge integration
@@ -598,7 +601,7 @@ jobs:
           annotation = "@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)"
           if annotation not in s:
               # Kotlin file annotations must precede the package declaration.
-              s = annotation + "\\n" + s
+              s = annotation + "\n" + s
               p.write_text(s)
           if not p.read_text().startswith(annotation):
               raise SystemExit("Material 3 opt-in annotation verification failed")
@@ -815,6 +818,350 @@ jobs:
           print("Messenger composer updated: compact icons; message input receives remaining row width.")
           PY
 
+      - name: Apply Facebook-style registration verification and profile fields
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import textwrap
+          import zipfile
+
+          root = Path("source/socialbari_work")
+          def patch(rel, old, new):
+              p = root / rel
+              s = p.read_text()
+              if new.strip() in s:
+                  return
+              if old in s:
+                  s = s.replace(old, new, 1)
+              else:
+                  parts = re.split(r"\s+", old.strip())
+                  pattern = r"\s+".join(re.escape(part) for part in parts)
+                  match = re.search(pattern, s)
+                  if not match:
+                      raise SystemExit(f"Registration patch anchor missing: {rel}")
+                  line_start = s.rfind("\n", 0, match.start()) + 1
+                  indent = re.match(r"[ \t]*", s[line_start:match.start()]).group(0)
+                  replacement = textwrap.dedent(new).strip("\n")
+                  replacement = "\n".join(indent + line if line else "" for line in replacement.splitlines())
+                  s = s[:match.start()] + replacement + s[match.end():]
+              p.write_text(s)
+
+          auth_screen = root / "app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          if "sendEmailVerification()" not in auth_screen.read_text():
+              patch("app/src/main/java/com/example/ui/auth/AuthScreen.kt",
+              """                                authTask.addOnCompleteListener { task ->
+                                        isLoading = false
+                                        if (task.isSuccessful) latestOnAuthSuccess()
+                                        else errorMessage = task.exception?.localizedMessage ?: "Email login failed."
+                                    }""",
+              """                                authTask.addOnCompleteListener { task ->
+                                    if (!task.isSuccessful) {
+                                        isLoading = false
+                                        errorMessage = task.exception?.localizedMessage ?: "Email login failed."
+                                    } else if (isCreatingAccount) {
+                                        val newUser = firebaseAuth.currentUser
+                                        if (newUser == null) {
+                                            isLoading = false
+                                            errorMessage = "Account was created, but the user session is unavailable. Please sign in."
+                                        } else {
+                                            newUser.sendEmailVerification().addOnCompleteListener { verificationTask ->
+                                                isLoading = false
+                                                if (verificationTask.isSuccessful) latestOnAuthSuccess()
+                                                else errorMessage = "Account created, but verification email could not be sent: ${verificationTask.exception?.localizedMessage ?: "Try again from profile setup."}"
+                                            }
+                                        }
+                                    } else {
+                                        isLoading = false
+                                        latestOnAuthSuccess()
+                                    }
+                                }""")
+          else:
+              print("Email verification is already installed in AuthScreen.kt.")
+
+
+          patch("app/src/main/java/com/example/data/model/SocialBariModels.kt",
+          """    val birthDate: String? = null,
+              val fcmToken: String? = null,""",
+          """    val birthDate: String? = null,
+              val gender: String? = null,
+              val termsAccepted: Boolean? = null,
+              val privacyAccepted: Boolean? = null,
+              val fcmToken: String? = null,""")
+
+          patch("app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt",
+          """        language: AppLanguage,
+                  themeMode: ThemeMode
+              ): Result<Unit> {""",
+          """        language: AppLanguage,
+                  themeMode: ThemeMode,
+                  birthDate: String? = null,
+                  gender: String? = null,
+                  termsAccepted: Boolean = false,
+                  privacyAccepted: Boolean = false,
+                  photoUrl: String? = null
+              ): Result<Unit> {""")
+          patch("app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt",
+          """                user.photoUrl?.toString()?.take(500)?.let { put("photoUrl", it) }""",
+          """                (photoUrl ?: user.photoUrl?.toString())?.take(500)?.let { put("photoUrl", it) }""")
+          patch("app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt",
+          """                user.email?.take(120)?.let { put("email", it) }
+                          put("preferredLanguage", language.name)""",
+          """                user.email?.take(120)?.let { put("email", it) }
+                          birthDate?.takeIf { it.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")) }?.let { put("birthDate", it) }
+                          gender?.takeIf { it in setOf("FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY") }?.let { put("gender", it) }
+                          if (termsAccepted) put("termsAccepted", true)
+                          if (privacyAccepted) put("privacyAccepted", true)
+                          put("preferredLanguage", language.name)""")
+
+          patch("app/src/main/java/com/example/ui/auth/SessionViewModel.kt",
+          """        language: AppLanguage,
+                  themeMode: ThemeMode
+              ) {
+                  _mutationState.value = MutationState.Loading
+                  viewModelScope.launch {
+                      val result = repository.createProfileWithUsername(
+                          fullName = fullName,
+                          username = username,
+                          bio = bio,
+                          city = city,
+                          visibility = visibility,
+                          language = language,
+                          themeMode = themeMode
+                      )""",
+          """        language: AppLanguage,
+                  themeMode: ThemeMode,
+                  birthDate: String? = null,
+                  gender: String? = null,
+                  termsAccepted: Boolean = false,
+                  privacyAccepted: Boolean = false,
+                  profilePhotoUri: android.net.Uri? = null
+              ) {
+                  _mutationState.value = MutationState.Loading
+                  viewModelScope.launch {
+                      val uploadedPhotoUrl = if (profilePhotoUri != null) {
+                          val storage = storageRepository
+                          if (storage == null) {
+                              _mutationState.value = MutationState.Error("Profile photo upload is not configured.")
+                              return@launch
+                          }
+                          val upload = storage.uploadCompressedImage(profilePhotoUri, "avatars")
+                          if (upload.isFailure) {
+                              _mutationState.value = MutationState.Error(upload.exceptionOrNull()?.localizedMessage ?: "Profile photo upload failed.")
+                              return@launch
+                          }
+                          upload.getOrNull()
+                      } else null
+                      val result = repository.createProfileWithUsername(
+                          fullName = fullName,
+                          username = username,
+                          bio = bio,
+                          city = city,
+                          visibility = visibility,
+                          language = language,
+                          themeMode = themeMode,
+                          birthDate = birthDate,
+                          gender = gender,
+                          termsAccepted = termsAccepted,
+                          privacyAccepted = privacyAccepted,
+                          photoUrl = uploadedPhotoUrl
+                      )""")
+
+          # Always start from the clean Kotlin source in the original project archive.
+          with zipfile.ZipFile("Social-Bari-Premium-Completee.zip") as archive:
+              candidates = [name for name in archive.namelist() if name.endswith("app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt")]
+              if not candidates:
+                  raise SystemExit("Original ProfileSetupScreen.kt not found in source archive")
+              s = archive.read(candidates[0]).decode("utf-8")
+
+          p = root / "app/src/main/java/com/example/ui/auth/ProfileSetupScreen.kt"
+          def add_import(anchor, value):
+              global s
+              if value not in s:
+                  if anchor not in s:
+                      raise SystemExit("Profile setup import anchor missing: " + anchor)
+                  s = s.replace(anchor, anchor + chr(10) + value, 1)
+
+          add_import("package com.example.ui.auth", "import android.net.Uri")
+          add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.compose.rememberLauncherForActivityResult")
+          add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.result.PickVisualMediaRequest")
+          add_import("import androidx.compose.foundation.layout.Arrangement", "import androidx.activity.result.contract.ActivityResultContracts")
+          add_import("import androidx.compose.material3.CardDefaults", "import androidx.compose.material3.Checkbox")
+          add_import("import androidx.compose.runtime.Composable", "import coil.compose.AsyncImage")
+
+          state_anchor = '    var city by remember { mutableStateOf("") }'
+          state_block = '''
+              var birthDate by remember(firebaseUser.uid) { mutableStateOf("") }
+              var gender by remember(firebaseUser.uid) { mutableStateOf("PREFER_NOT_TO_SAY") }
+              var termsAccepted by remember(firebaseUser.uid) { mutableStateOf(false) }
+              var privacyAccepted by remember(firebaseUser.uid) { mutableStateOf(false) }
+              var profilePhotoUri by remember(firebaseUser.uid) { mutableStateOf<Uri?>(null) }
+              var emailVerified by remember(firebaseUser.uid) { mutableStateOf(firebaseUser.isEmailVerified) }
+              var verificationMessage by remember { mutableStateOf<String?>(null) }
+              val requiresEmailVerification = firebaseUser.providerData.any { it.providerId == "password" }
+              val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                  profilePhotoUri = uri
+              }
+          '''
+          if state_anchor not in s:
+              raise SystemExit("Clean profile setup state anchor missing")
+          s = s.replace(state_anchor, state_anchor + chr(10) + state_block.strip(chr(10)), 1)
+
+          gate_anchor = "    LaunchedEffect(username) {"
+          gate_block = '''
+              LaunchedEffect(firebaseUser.uid) {
+                  if (requiresEmailVerification && !emailVerified) {
+                      firebaseUser.reload().addOnCompleteListener {
+                          emailVerified = firebaseUser.isEmailVerified
+                      }
+                  }
+              }
+
+              if (requiresEmailVerification && !emailVerified) {
+                  Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background) { padding ->
+                      Column(
+                          modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                          verticalArrangement = Arrangement.Center,
+                          horizontalAlignment = Alignment.CenterHorizontally
+                      ) {
+                          Icon(Icons.Rounded.AlternateEmail, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                          Text("Verify your email", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                          Text("We sent a verification link to ${firebaseUser.email ?: "your email"}. Verify it, then return here.")
+                          verificationMessage?.let { Text(it) }
+                          Button(onClick = {
+                              firebaseUser.reload().addOnCompleteListener {
+                                  emailVerified = firebaseUser.isEmailVerified
+                                  verificationMessage = if (emailVerified) "Email verified." else "Email is not verified yet."
+                              }
+                          }, modifier = Modifier.fillMaxWidth().testTag("email_verification_refresh")) {
+                              Text("I have verified my email")
+                          }
+                          TextButton(onClick = {
+                              firebaseUser.sendEmailVerification().addOnCompleteListener { task ->
+                                  verificationMessage = if (task.isSuccessful) "Verification email sent." else task.exception?.localizedMessage ?: "Could not resend verification email."
+                              }
+                          }, modifier = Modifier.testTag("email_verification_resend")) { Text("Resend verification email") }
+                          TextButton(onClick = onSignOut) { Text("Sign out") }
+                      }
+                  }
+                  return
+              }
+
+          '''
+          if gate_anchor not in s:
+              raise SystemExit("Profile setup username effect anchor missing")
+          s = s.replace(gate_anchor, gate_block + gate_anchor, 1)
+          s = re.sub(r"(LaunchedEffect\(username\)\s*\{\s*)LaunchedEffect\(username\)\s*\{", r"\1", s, count=1)
+
+          can_submit_old = '''    val canSubmit = isNameValid &&
+              isUsernameValid &&
+              usernameStatus != UsernameAvailability.Taken &&
+              usernameStatus != UsernameAvailability.Checking &&
+              mutationState !is MutationState.Loading'''
+          can_submit_new = '''    val isBirthDateValid = birthDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+              val canSubmit = isNameValid && isUsernameValid && isBirthDateValid &&
+                  gender in setOf("FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY") &&
+                  termsAccepted && privacyAccepted &&
+                  usernameStatus == UsernameAvailability.Available &&
+                  mutationState !is MutationState.Loading'''
+          can_submit_match = re.search(r"    val canSubmit = isNameValid &&\s+isUsernameValid &&.*?mutationState !is MutationState.Loading", s, re.S)
+          if not can_submit_match:
+              raise SystemExit("Profile setup canSubmit anchor missing")
+          s = s[:can_submit_match.start()] + can_submit_new + s[can_submit_match.end():]
+
+          fields = '''
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Profile photo (optional)", style = MaterialTheme.typography.labelLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            AsyncImage(model = profilePhotoUri ?: firebaseUser.photoUrl, contentDescription = "Profile photo preview", modifier = Modifier.size(64.dp))
+                            TextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                modifier = Modifier.testTag("setup_profile_photo_picker")) { Text("Choose photo") }
+                        }
+                        OutlinedTextField(
+                            value = birthDate,
+                            onValueChange = { if (it.length <= 10) birthDate = it.filter { ch -> ch.isDigit() || ch == '-' } },
+                            label = { Text("Date of birth (YYYY-MM-DD)") },
+                            placeholder = { Text("2000-12-31") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("setup_birth_date")
+                        )
+                        Text("Gender", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("FEMALE" to "Female", "MALE" to "Male", "OTHER" to "Other").forEach { (value, label) ->
+                                FilterChip(selected = gender == value, onClick = { gender = value }, label = { Text(label) })
+                            }
+                        }
+                        FilterChip(selected = gender == "PREFER_NOT_TO_SAY", onClick = { gender = "PREFER_NOT_TO_SAY" },
+                            label = { Text("Prefer not to say") })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it }, modifier = Modifier.testTag("setup_terms_checkbox"))
+                            Text("I agree to the Terms & Conditions")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = privacyAccepted, onCheckedChange = { privacyAccepted = it }, modifier = Modifier.testTag("setup_privacy_checkbox"))
+                            Text("I accept the Privacy Policy")
+                        }
+                    };
+          '''
+          bio_field_anchor = "                    OutlinedTextField(" + chr(10) + "                        value = bio,"
+          if bio_field_anchor not in s:
+              raise SystemExit("Profile setup bio field anchor missing")
+          s = s.replace(bio_field_anchor, fields + chr(10) + bio_field_anchor, 1)
+
+          submit_old = '''                                language = language,
+                                      themeMode = themeMode
+                                  )'''
+          submit_new = '''                                language = language,
+                                themeMode = themeMode,
+                                birthDate = birthDate,
+                                gender = gender,
+                                termsAccepted = termsAccepted,
+                                privacyAccepted = privacyAccepted,
+                                profilePhotoUri = profilePhotoUri
+                            )'''
+          if submit_old not in s:
+              # Normalize indentation around the existing call and patch by named argument.
+              marker = "                                themeMode = themeMode"
+              idx = s.find(marker)
+              if idx < 0:
+                  raise SystemExit("Profile setup createProfile themeMode argument missing")
+              line_end = s.find(chr(10), idx)
+              s = s[:line_end] + ''',
+                                birthDate = birthDate,
+                                gender = gender,
+                                termsAccepted = termsAccepted,
+                                privacyAccepted = privacyAccepted,
+                                profilePhotoUri = profilePhotoUri''' + s[line_end:]
+          else:
+              s = s.replace(submit_old, submit_new, 1)
+
+          p.write_text(s)
+          p.write_text(s)
+
+          print("Registration patch applied and source files updated.")
+          PY
+
+      - name: Apply approved Facebook-style Create Account screen
+        run: |
+          python3 scripts/registration_form_refinement.py source/socialbari_work/app/src/main/java/com/example
+      
+      - name: Repair OTP credential callback formatting
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt")
+          s = p.read_text()
+          broken = "val credential = PhoneAuthProvider.getCredential(id, otpCode)                                    firebaseAuth.signInWithCredential(credential)"
+          fixed = "val credential = PhoneAuthProvider.getCredential(id, otpCode)\n                                    firebaseAuth.signInWithCredential(credential)"
+          if broken in s:
+              s = s.replace(broken, fixed, 1)
+              p.write_text(s)
+              print("Repaired merged OTP credential/sign-in statements.")
+          if "val credential = PhoneAuthProvider.getCredential(id, otpCode)                                    firebaseAuth.signInWithCredential(credential)" in p.read_text():
+              raise SystemExit("OTP callback formatting repair failed.")
+          print("OTP credential callback formatting verified.")
+          PY
+      
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
@@ -825,6 +1172,201 @@ jobs:
           cd source/socialbari_work
           npm install --no-save firebase-tools@13.29.2 firebase @firebase/rules-unit-testing
           npx firebase emulators:exec --only firestore,storage --project demo-no-project "node --test --test-reporter=tap firestore.regression.test.js"
+
+      - name: Apply Social-Bari Signature BlueGold design system
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+          color_file = root / "core/designsystem/Color.kt"
+          theme_file = root / "core/designsystem/Theme.kt"
+
+          test_file = Path("source/socialbari_work/app/src/test/java/com/example/PremiumThemeVerificationTest.kt")
+
+          colors = color_file.read_text()
+          replacements = {
+              "Color(0xFF0866FF)": "Color(0xFF174A91)",
+              "Color(0xFF1C2B33)": "Color(0xFF102B59)",
+              "Color(0xFF78A7FF)": "Color(0xFF6F9FE8)",
+              "Color(0xFFE7F3FF)": "Color(0xFFE7EFFB)",
+              "Color(0xFFD4AF37)": "Color(0xFFD5AD52)",
+              "Color(0xFFF5D76E)": "Color(0xFFF0D184)",
+              "Color(0xFFFFF5D6)": "Color(0xFFFFF6DF)",
+              "Color(0xFF07142D)": "Color(0xFF081A3A)",
+              "Color(0xFF102344)": "Color(0xFF102B59)",
+              "Color(0xFF1A3159)": "Color(0xFF183967)",
+              "Color(0xFFF0F2F5)": "Color(0xFFEAF1FB)",
+              "Color(0xFFE4E6EB)": "Color(0xFFE1EAF7)",
+              "Color(0xFF050505)": "Color(0xFF10213D)",
+              "Color(0xFF65676B)": "Color(0xFF5E6F89)",
+              "Color(0xFFCED0D4)": "Color(0xFFD3DEEE)",
+              "Color(0xFFE4E6EB)": "Color(0xFFE1EAF7)",
+          }
+          for old, new in replacements.items():
+              colors = colors.replace(old, new)
+          color_file.write_text(colors)
+
+          theme = theme_file.read_text()
+          theme = theme.replace("RoundedCornerShape(4.dp)", "RoundedCornerShape(6.dp)")
+          theme = theme.replace("RoundedCornerShape(6.dp)", "RoundedCornerShape(10.dp)", 1) if False else theme
+          theme = theme.replace("medium = RoundedCornerShape(8.dp)", "medium = RoundedCornerShape(14.dp)")
+          theme = theme.replace("large = RoundedCornerShape(10.dp)", "large = RoundedCornerShape(18.dp)")
+          theme = theme.replace("extraLarge = RoundedCornerShape(12.dp)", "extraLarge = RoundedCornerShape(22.dp)")
+          theme_file.write_text(theme)
+
+          # Give explicit content cards a consistent premium radius while preserving
+          # avatar, media-thumbnail, and chat-bubble geometry.
+          changed = []
+          for path in (root / "ui").rglob("*.kt"):
+              source = path.read_text()
+              updated = re.sub(r"shape = RoundedCornerShape\(8\.dp\)", "shape = RoundedCornerShape(14.dp)", source)
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path.relative_to(root)))
+          if "Color(0xFF174A91)" not in color_file.read_text():
+              raise SystemExit("Signature blue palette verification failed")
+          if "Color(0xFFD5AD52)" not in color_file.read_text():
+              raise SystemExit("Signature gold palette verification failed")
+          if "medium = RoundedCornerShape(14.dp)" not in theme_file.read_text():
+              raise SystemExit("Global card shape verification failed")
+          test_source = test_file.read_text()
+          expected_tests = {
+              "assertEquals(Color(0xFF0866FF), primary)": "assertEquals(Color(0xFF174A91), primary)",
+              "assertEquals(Color(0xFFD4AF37), secondary)": "assertEquals(Color(0xFFD5AD52), secondary)",
+              "assertEquals(Color(0xFFF0F2F5), background)": "assertEquals(Color(0xFFEAF1FB), background)",
+          }
+          for old, new in expected_tests.items():
+              if old not in test_source:
+                  raise SystemExit("Outdated theme assertion not found: " + old)
+              test_source = test_source.replace(old, new, 1)
+          test_file.write_text(test_source)
+          print("Theme verification assertions updated to the approved Signature BlueGold palette.")
+          print("Signature BlueGold tokens and shared card radii applied.")
+          print("Updated UI files: " + ", ".join(changed))
+          PY
+
+      - name: Restore video screen-on and Messenger chronological auto-scroll
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          nl = chr(10)
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+
+          # Hold the display awake while ExoPlayer is actively rendering playback.
+          video = root / "ui/components/VideoPlayerBox.kt"
+          s = video.read_text()
+          if "import androidx.compose.ui.platform.LocalView" not in s:
+              s = s.replace("import androidx.compose.ui.platform.LocalContext" + nl,
+                            "import androidx.compose.ui.platform.LocalContext" + nl +
+                            "import androidx.compose.ui.platform.LocalView" + nl, 1)
+          if "val hostView = LocalView.current" not in s:
+              s = s.replace("    val lifecycleOwner = LocalLifecycleOwner.current" + nl,
+                            "    val lifecycleOwner = LocalLifecycleOwner.current" + nl +
+                            "    val hostView = LocalView.current" + nl, 1)
+          if "hostView.keepScreenOn = isPlaying" not in s:
+              pattern = r"    DisposableEffect\(lifecycleOwner, exoPlayer\) \{.*?^    \}"
+              replacement = nl.join([
+                  "    DisposableEffect(lifecycleOwner, exoPlayer, hostView) {",
+                  "        val playerListener = object : Player.Listener {",
+                  "            override fun onIsPlayingChanged(isPlaying: Boolean) {",
+                  "                hostView.keepScreenOn = isPlaying",
+                  "            }",
+                  "        }",
+                  "        exoPlayer.addListener(playerListener)",
+                  "        hostView.keepScreenOn = exoPlayer.isPlaying",
+                  "",
+                  "        val observer = LifecycleEventObserver { _, event ->",
+                  "            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {",
+                  "                exoPlayer.pause()",
+                  "                hostView.keepScreenOn = false",
+                  "            }",
+                  "        }",
+                  "        lifecycleOwner.lifecycle.addObserver(observer)",
+                  "        onDispose {",
+                  "            lifecycleOwner.lifecycle.removeObserver(observer)",
+                  "            exoPlayer.removeListener(playerListener)",
+                  "            hostView.keepScreenOn = false",
+                  "            exoPlayer.release()",
+                  "        }",
+                  "    }",
+              ])
+              s, count = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.M | re.S)
+              if count != 1:
+                  raise SystemExit("VideoPlayerBox lifecycle anchor not found")
+          if "hostView.keepScreenOn = isPlaying" not in s:
+              raise SystemExit("Video screen-on verification failed")
+          video.write_text(s)
+
+          # Firestore query is ASCENDING; retain that order and scroll to the newest row.
+          messenger = root / "ui/messenger/MessengerScreens.kt"
+          s = messenger.read_text()
+          import_pairs = [
+              ("import androidx.compose.foundation.lazy.items",
+               "import androidx.compose.foundation.lazy.rememberLazyListState"),
+              ("import androidx.compose.foundation.layout.imePadding",
+               "import androidx.compose.foundation.layout.WindowInsets"),
+              ("import androidx.compose.foundation.layout.imePadding",
+               "import androidx.compose.foundation.layout.ime"),
+              ("import androidx.compose.ui.platform.LocalContext",
+               "import androidx.compose.ui.platform.LocalDensity"),
+          ]
+          for anchor, addition in import_pairs:
+              if addition + nl not in s:
+                  line = anchor + nl
+                  if line not in s:
+                      raise SystemExit("Messenger import anchor missing: " + anchor)
+                  s = s.replace(line, line + addition + nl, 1)
+
+          if "val messageListState = rememberLazyListState()" not in s:
+              anchor = "    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()" + nl + nl + '    var draft by remember { mutableStateOf("") }'
+              insert = nl.join([
+                  "    val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()",
+                  "    val messageListState = rememberLazyListState()",
+                  "    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)",
+                  "    val latestMessageId = (messagesState as? UiState.Success)?.data?.lastOrNull()?.id",
+                  "",
+                  "    // Older messages remain above newer messages; follow the newest item on arrivals and IME resize.",
+                  "    LaunchedEffect(latestMessageId, imeBottom) {",
+                  "        val latestIndex = (messagesState as? UiState.Success)?.data?.lastIndex ?: -1",
+                  "        if (latestIndex >= 0) messageListState.animateScrollToItem(latestIndex)",
+                  "    }",
+                  "",
+                  '    var draft by remember { mutableStateOf("") }',
+              ])
+              if anchor not in s:
+                  raise SystemExit("ChatThreadScreen state anchor missing")
+              s = s.replace(anchor, insert, 1)
+
+          chat = s.index("fun ChatThreadScreen(")
+          lazy = s.index("} else LazyColumn(", chat)
+          modifier_line = "                        modifier = Modifier.weight(1f).fillMaxWidth()," + nl
+          pos = s.find(modifier_line, lazy)
+          if pos < 0:
+              raise SystemExit("ChatThreadScreen LazyColumn modifier anchor missing")
+          if "state = messageListState" not in s[lazy:lazy + 700]:
+              insert_at = pos + len(modifier_line)
+              s = s[:insert_at] + "                        state = messageListState," + nl + "                        reverseLayout = false," + nl + s[insert_at:]
+
+          required = ["WindowInsets.ime.getBottom(LocalDensity.current)",
+                      "LaunchedEffect(latestMessageId, imeBottom)",
+                      "state = messageListState", "reverseLayout = false"]
+          if any(x not in s for x in required):
+              raise SystemExit("Messenger latest-message scroll verification failed")
+          messenger.write_text(s)
+          print("Video keep-screen-on and Messenger chronological auto-scroll patches applied and verified.")
+          PY
+
+      - name: Restore permanent Profile ID
+        run: |
+          python3 scripts/restore_profile_id.py
+
+      - name: Add Profile copy and share actions
+        run: |
+          python3 scripts/add_profile_share_actions.py
 
       - name: Archive complete Android source for full theme audit
         run: |
