@@ -906,7 +906,7 @@ jobs:
           """                user.email?.take(120)?.let { put("email", it) }
                           put("preferredLanguage", language.name)""",
           """                user.email?.take(120)?.let { put("email", it) }
-                          birthDate?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }?.let { put("birthDate", it) }
+                          birthDate?.takeIf { it.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}")) }?.let { put("birthDate", it) }
                           gender?.takeIf { it in setOf("FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY") }?.let { put("gender", it) }
                           if (termsAccepted) put("termsAccepted", true)
                           if (privacyAccepted) put("privacyAccepted", true)
@@ -1049,6 +1049,7 @@ jobs:
           if gate_anchor not in s:
               raise SystemExit("Profile setup username effect anchor missing")
           s = s.replace(gate_anchor, gate_block + gate_anchor, 1)
+          s = re.sub(r"(LaunchedEffect\\(username\\)\\s*\\{\\s*)LaunchedEffect\\(username\\)\\s*\\{", r"\\1", s, count=1)
 
           can_submit_old = '''    val canSubmit = isNameValid &&
               isUsernameValid &&
@@ -1073,9 +1074,9 @@ jobs:
           bio_pos = s.find(bio_marker)
           if bio_pos < 0:
               raise SystemExit("Profile setup bio field anchor missing")
-          field_start = s.rfind("                    OutlinedTextField(", 0, bio_pos)
-          if field_start < 0:
-              raise SystemExit("Profile setup bio field start missing")
+          field_start = s.rfind("\n", 0, bio_pos) + 1
+          if field_start <= 0:
+              raise SystemExit("Profile setup bio field line missing")
           fields = '''
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Profile photo (optional)", style = MaterialTheme.typography.labelLarge)
@@ -1130,7 +1131,7 @@ jobs:
               idx = s.find(marker)
               if idx < 0:
                   raise SystemExit("Profile setup createProfile themeMode argument missing")
-              line_end = s.find("\\n", idx)
+              line_end = s.find("\n", idx)
               s = s[:line_end] + ''',
                                 birthDate = birthDate,
                                 gender = gender,
