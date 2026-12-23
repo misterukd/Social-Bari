@@ -1075,31 +1075,31 @@ jobs:
                             TextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 modifier = Modifier.testTag("setup_profile_photo_picker")) { Text("Choose photo") }
                         }
-                    }
-                    OutlinedTextField(
-                        value = birthDate,
-                        onValueChange = { if (it.length <= 10) birthDate = it.filter { ch -> ch.isDigit() || ch == '-' } },
-                        label = { Text("Date of birth (YYYY-MM-DD)") },
-                        placeholder = { Text("2000-12-31") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("setup_birth_date")
-                    )
-                    Text("Gender", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("FEMALE" to "Female", "MALE" to "Male", "OTHER" to "Other").forEach { (value, label) ->
-                            FilterChip(selected = gender == value, onClick = { gender = value }, label = { Text(label) })
+                        OutlinedTextField(
+                            value = birthDate,
+                            onValueChange = { if (it.length <= 10) birthDate = it.filter { ch -> ch.isDigit() || ch == '-' } },
+                            label = { Text("Date of birth (YYYY-MM-DD)") },
+                            placeholder = { Text("2000-12-31") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("setup_birth_date")
+                        )
+                        Text("Gender", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("FEMALE" to "Female", "MALE" to "Male", "OTHER" to "Other").forEach { (value, label) ->
+                                FilterChip(selected = gender == value, onClick = { gender = value }, label = { Text(label) })
+                            }
                         }
-                    }
-                    FilterChip(selected = gender == "PREFER_NOT_TO_SAY", onClick = { gender = "PREFER_NOT_TO_SAY" },
-                        label = { Text("Prefer not to say") })
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it }, modifier = Modifier.testTag("setup_terms_checkbox"))
-                        Text("I agree to the Terms & Conditions")
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = privacyAccepted, onCheckedChange = { privacyAccepted = it }, modifier = Modifier.testTag("setup_privacy_checkbox"))
-                        Text("I accept the Privacy Policy")
-                    }
+                        FilterChip(selected = gender == "PREFER_NOT_TO_SAY", onClick = { gender = "PREFER_NOT_TO_SAY" },
+                            label = { Text("Prefer not to say") })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it }, modifier = Modifier.testTag("setup_terms_checkbox"))
+                            Text("I agree to the Terms & Conditions")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = privacyAccepted, onCheckedChange = { privacyAccepted = it }, modifier = Modifier.testTag("setup_privacy_checkbox"))
+                            Text("I accept the Privacy Policy")
+                        }
+                    };
           '''
           bio_field_anchor = "                    OutlinedTextField(" + chr(10) + "                        value = bio,"
           if bio_field_anchor not in s:
