@@ -844,13 +844,15 @@ jobs:
                   s = s[:match.start()] + replacement + s[match.end():]
               p.write_text(s)
 
-          patch("app/src/main/java/com/example/ui/auth/AuthScreen.kt",
-          """                                authTask.addOnCompleteListener { task ->
+          auth_screen = root / "app/src/main/java/com/example/ui/auth/AuthScreen.kt"
+          if "sendEmailVerification()" not in auth_screen.read_text():
+              patch("app/src/main/java/com/example/ui/auth/AuthScreen.kt",
+              """                                authTask.addOnCompleteListener { task ->
                                         isLoading = false
                                         if (task.isSuccessful) latestOnAuthSuccess()
                                         else errorMessage = task.exception?.localizedMessage ?: "Email login failed."
                                     }""",
-          """                                authTask.addOnCompleteListener { task ->
+              """                                authTask.addOnCompleteListener { task ->
                                     if (!task.isSuccessful) {
                                         isLoading = false
                                         errorMessage = task.exception?.localizedMessage ?: "Email login failed."
@@ -871,6 +873,9 @@ jobs:
                                         latestOnAuthSuccess()
                                     }
                                 }""")
+          else:
+              print("Email verification is already installed in AuthScreen.kt.")
+
 
           patch("app/src/main/java/com/example/data/model/SocialBariModels.kt",
           """    val birthDate: String? = null,
