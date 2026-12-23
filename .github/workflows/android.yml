@@ -536,6 +536,18 @@ jobs:
               test_path.write_text(test)
           print("Verified: shared light-theme cards use white surfaces, royal-blue headers and gold accents.")
           PY
+      - name: Inspect registration source anchors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt")
+          s = p.read_text()
+          for term in ("authTask.addOnCompleteListener", "latestOnAuthSuccess", "Email login failed"):
+              i = s.find(term)
+              print(f"=== {term}: {i} ===")
+              if i >= 0: print(s[max(0, i-500):i+1200])
+          PY
+
       - name: Apply Facebook-style registration fixes
         run: |
           python3 scripts/apply_registration_fixes.py
