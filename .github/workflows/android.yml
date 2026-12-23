@@ -1360,6 +1360,10 @@ jobs:
           print("Video keep-screen-on and Messenger chronological auto-scroll patches applied and verified.")
           PY
 
+      - name: Restore permanent Profile ID
+        run: |
+          python3 scripts/restore_profile_id.py
+
       - name: Archive complete Android source for full theme audit
         run: |
           cd source
