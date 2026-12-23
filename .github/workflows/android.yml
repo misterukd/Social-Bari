@@ -1144,6 +1144,23 @@ jobs:
       - name: Apply approved Facebook-style Create Account screen
         run: |
           python3 scripts/registration_form_refinement.py source/socialbari_work/app/src/main/java/com/example
+      
+      - name: Repair OTP credential callback formatting
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/socialbari_work/app/src/main/java/com/example/ui/auth/AuthScreen.kt")
+          s = p.read_text()
+          broken = "val credential = PhoneAuthProvider.getCredential(id, otpCode)                                    firebaseAuth.signInWithCredential(credential)"
+          fixed = "val credential = PhoneAuthProvider.getCredential(id, otpCode)\n                                    firebaseAuth.signInWithCredential(credential)"
+          if broken in s:
+              s = s.replace(broken, fixed, 1)
+              p.write_text(s)
+              print("Repaired merged OTP credential/sign-in statements.")
+          if "val credential = PhoneAuthProvider.getCredential(id, otpCode)                                    firebaseAuth.signInWithCredential(credential)" in p.read_text():
+              raise SystemExit("OTP callback formatting repair failed.")
+          print("OTP credential callback formatting verified.")
+          PY
 
       - name: Run production Firestore and Storage security regression tests
         run: |
