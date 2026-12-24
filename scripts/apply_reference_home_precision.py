@@ -278,6 +278,20 @@ header = top[header_start:header_end]
 story_start = stories.index("fun LiveStoriesStrip(")
 story_end = stories.index("fun CreateStoryDialog", story_start)
 story = stories[story_start:story_end]
+# Enforce the gold wave at the actual end of SocialBariTopBar. This final
+# guard repairs cases where an earlier transformation left a divider or a
+# differently formatted decorative Canvas in place.
+header_start = s.index("fun SocialBariTopBar(")
+header_end = s.index("fun CreatePostComposerCard(", header_start)
+header = s[header_start:header_end]
+if "Color(0xFFFFD84D)" not in header:
+    closing = "        }\n    }\n}\n"
+    if closing not in header:
+        raise SystemExit("Top-bar closing structure missing; cannot safely insert gold wave.")
+    header = header.rsplit(closing, 1)[0] + wave_canvas + "\n" + closing
+    s = s[:header_start] + header + s[header_end:]
+    p.write_text(s)
+
 # Verify the gold treatment in the top-bar source. Earlier workflow stages may
 # already have transformed the Canvas wrapper, so accept the actual gold paint
 # token or the precision Canvas rather than requiring one exact wrapper string.
