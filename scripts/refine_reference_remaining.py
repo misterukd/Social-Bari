@@ -72,7 +72,6 @@ def header(s):
     import re
     row_modifier = re.sub(r"\.height\(\d+\.dp\)", "", row_modifier)
     row_modifier = row_modifier.replace(".fillMaxWidth()", ".fillMaxWidth()\n                    .height(56.dp)", 1)
-    part = part[:modifier_start] + row_modifier + part[modifier_end:]
     row_modifier = row_modifier.replace(".padding(horizontal = 14.dp, vertical = 2.dp)", ".padding(horizontal = 14.dp)", 1)
     part = part[:modifier_start] + row_modifier + part[modifier_end:]
     if ".height(68.dp)" in part or row_modifier.count(".height(56.dp)") != 1:
