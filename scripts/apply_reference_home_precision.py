@@ -129,7 +129,7 @@ else:
         # whitespace/height formatting. Locate the gold Canvas structurally,
         # rather than failing because its wrapper string differs.
         import re
-        marker_match = re.search(r"Canvas\\s*\\(\\s*Modifier\\.fillMaxWidth\\(\\)\\.height\\(\\s*\\d+\\.dp\\s*\\)\\s*\\)", part)
+        marker_match = re.search(r"Canvas\s*\(\s*Modifier\.fillMaxWidth\(\)\.height\(\s*\d+\.dp\s*\)\s*\)", part)
         if not marker_match or not any(token in part for token in ("Color(0xFFFFC928)", "Color(0xFFFFD84D)", "Color(0xFFFFF2A6)")):
             raise SystemExit("Top-bar gold wave anchor missing: no recognized gold Canvas in SocialBariTopBar.")
         start = marker_match.start()
