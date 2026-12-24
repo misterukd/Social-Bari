@@ -959,6 +959,9 @@ jobs:
       - name: Apply reference-image precision corrections
         run: python3 scripts/apply_reference_home_precision.py
 
+      - name: Refine remaining reference details and tap-to-play video preview
+        run: python3 scripts/refine_reference_remaining.py
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
