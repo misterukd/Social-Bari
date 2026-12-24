@@ -296,6 +296,18 @@ if "Color(0xFFFFD84D)" not in header:
     top_source = top_source[:header_start] + header + top_source[header_end:]
     top_path.write_text(top_source)
 
+# The composer contains Compose UI calls; preserve its function annotation even
+# if an earlier source-formatting stage rewrites the declaration boundary.
+composer_decl = "fun CreatePostComposerCard("
+composer_pos = top_source.index(composer_decl)
+composer_prefix = top_source[:composer_pos]
+if not composer_prefix.rstrip().endswith("@Composable"):
+    top_source = composer_prefix + "@Composable\n" + top_source[composer_pos:]
+    top_path.write_text(top_source)
+header_start = top_source.index("fun SocialBariTopBar(")
+header_end = top_source.index("@Composable\nfun CreatePostComposerCard(", header_start)
+header = top_source[header_start:header_end]
+
 # Verify the gold treatment in the actual top-bar source file.
 if "Color(0xFFFFD84D)" not in header and "height(12.dp)" not in header:
     raise SystemExit("Reference gold header treatment verification failed.")
