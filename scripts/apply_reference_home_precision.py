@@ -82,10 +82,11 @@ part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(4
 part = part.replace("wordmarkColor = MaterialTheme.colorScheme.primary", "wordmarkColor = Color.White", 1)
 part = part.replace("tint = MaterialTheme.colorScheme.primary", "tint = Color.White")
 part = part.replace("size = 36.dp,", "size = 50.dp,", 1)
-part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))''', """            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+wave_canvas = """            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                 val gold = Path().apply {
                     moveTo(0f, size.height * 0.12f)
-                    cubicTo(size.width * 0.20f, size.height * 0.12f, size.width * 0.30f, size.height * 1.10f, size.width * 0.56f, size.height * 0.70f)\n                    cubicTo(size.width * 0.76f, size.height * 0.38f, size.width * 0.88f, size.height * 0.02f, size.width, size.height * 0.30f)
+                    cubicTo(size.width * 0.20f, size.height * 0.12f, size.width * 0.30f, size.height * 1.10f, size.width * 0.56f, size.height * 0.70f)
+                    cubicTo(size.width * 0.76f, size.height * 0.38f, size.width * 0.88f, size.height * 0.02f, size.width, size.height * 0.30f)
                 }
                 drawPath(gold, Color(0xFFFFD84D), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
                 val shine = Path().apply {
@@ -93,8 +94,16 @@ part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).back
                     quadraticTo(size.width * 0.48f, size.height * 0.83f, size.width, size.height * 0.25f)
                 }
                 drawPath(shine, Color(0xFFFFF0A6), style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
-            }""", 1)
-s = s[:a] + part + s[b:]
+            }"""
+old_wave = '''            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)'''
+if old_wave in part:
+    part = part.replace(old_wave, wave_canvas, 1)
+else:
+    old_box = '''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))'''
+    if old_box in part:
+        part = part.replace(old_box, wave_canvas, 1)
+    elif "Canvas(Modifier.fillMaxWidth().height(12.dp))" not in part:
+        raise SystemExit("Top-bar gold wave anchor missing: expected original divider or existing wave.")
 # Composer: photo/feeling/location become large icon-only cells with gold/blue dividers.
 a = s.index("fun CreatePostComposerCard(")
 b = s.index("@Composable\nfun StoriesStrip", a)
