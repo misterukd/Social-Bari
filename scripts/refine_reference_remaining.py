@@ -21,7 +21,13 @@ def composer(s):
     # Preserve the reference card's compact outer spacing and medium avatar.
     part = part.replace("Modifier.padding(12.dp)", "Modifier.padding(horizontal = 12.dp, vertical = 6.dp)", 1)
     part = part.replace("padding(horizontal = 12.dp, vertical = 3.dp)", "padding(horizontal = 12.dp, vertical = 6.dp)", 1)
-    part = part.replace("size = 52.dp", "size = 56.dp", 1)
+    avatar_start = part.index("UserAvatar(")
+    avatar_end = part.index(")", avatar_start) + 1
+    avatar_call = part[avatar_start:avatar_end]
+    avatar_call, avatar_count = re.subn(r"size = \\d+\\.dp", "size = 56.dp", avatar_call, count=1)
+    if avatar_count != 1:
+        raise SystemExit("Composer avatar size anchor missing")
+    part = part[:avatar_start] + avatar_call + part[avatar_end:]
     # Set the prompt pill's height structurally; earlier stages may leave it at 40, 48 or 58dp.
     prompt_start = part.index("Surface(")
     prompt_end = part.index('testTag("composer_prompt_button")', prompt_start)
