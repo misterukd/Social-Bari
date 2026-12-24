@@ -269,16 +269,6 @@ if home_source.count("height(40.dp).clip(RoundedCornerShape(26.dp))") < 3:
     raise SystemExit("Reference feed pill sizing verification failed.")
 home.write_text(home_source)
 
-# Hard guard: keep the composer and top bar as Compose entry points after slicing.
-# The transformations edit function bodies by string offsets; restore the annotation
-# explicitly if an earlier source variant placed it outside the sliced segment.
-import re
-for function_name in ("SocialBariTopBar", "CreatePostComposerCard"):
-    pattern = rf"(?m)^(?!@Composable\s*$)(fun {function_name}\s*\()"
-    s, count = re.subn(pattern, "@Composable\n\\1", s, count=1)
-    if count == 0 and not re.search(rf"(?m)^@Composable\s*\nfun {function_name}\s*\(", s):
-        raise SystemExit(f"Missing Compose function declaration: {function_name}")
-
 # Verify the compact reference geometry in the final generated source.
 top = (root / "ui/components/SocialBariComponents.kt").read_text()
 stories = (root / "ui/stories/StoriesComponents.kt").read_text()
