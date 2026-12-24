@@ -41,6 +41,9 @@ s = s.replace(old, new, 1)
 p.write_text(s)
 
 p, s = read("ui/components/SocialBariComponents.kt")
+if "import androidx.compose.foundation.layout.statusBarsPadding" not in s:
+    s = s.replace("import androidx.compose.foundation.layout.size", "import androidx.compose.foundation.layout.size" + chr(10) + "import androidx.compose.foundation.layout.statusBarsPadding", 1)
+s = s.replace(".height(68.dp)" + chr(10) + "                    .padding(horizontal = 12.dp, vertical = 4.dp)", ".statusBarsPadding()" + chr(10) + "                    .height(68.dp)" + chr(10) + "                    .padding(horizontal = 12.dp, vertical = 4.dp)", 1)
 s = s.replace(
     "Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))",
     "Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))",
