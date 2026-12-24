@@ -153,6 +153,10 @@ s = s[:a] + part + s[b:]
 a = s.index("fun CreatePostComposerCard(")
 b = s.index("@Composable\nfun StoriesStrip", a)
 part = s[a:b]
+# Match the reference composer height: keep the 62dp portrait and 58dp prompt,
+# but tighten vertical card padding and the gap before the icon-action row.
+part = part.replace("modifier = Modifier.padding(12.dp)", "modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)", 1)
+part = part.replace("Spacer(modifier = Modifier.height(10.dp))", "Spacer(modifier = Modifier.height(4.dp))", 1)
 part = part.replace("shape = RoundedCornerShape(8.dp)", "shape = RoundedCornerShape(24.dp)", 1)
 part = part.replace("elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)", "elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)", 1)
 part = part.replace("size = 44.dp", "size = 56.dp", 1)
