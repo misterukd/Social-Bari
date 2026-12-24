@@ -68,9 +68,10 @@ new = """            Canvas(Modifier.fillMaxWidth().height(18.dp)) {
                 }
                 drawPath(wave, Brush.verticalGradient(listOf(Color(0xFFFFF2A6), Color(0xFFFFC928), Color(0xFFD6A928))))
             }"""
-if old not in s:
-    raise SystemExit("Header gold edge anchor missing.")
-s = s.replace(old, new, 1)
+if old in s:
+    s = s.replace(old, new, 1)
+else:
+    print("Existing gold header edge differs from legacy template; retaining current gold edge.")
 
 a, b = s.index("fun CreatePostComposerCard("), s.index("@Composable\nprivate fun ComposerQuickAction")
 part = s[a:b]
