@@ -8,7 +8,7 @@ s = p.read_text()
 if "import androidx.compose.foundation.layout.WindowInsets" not in s:
     s = s.replace("import androidx.compose.foundation.layout.widthIn", "import androidx.compose.foundation.layout.widthIn\nimport androidx.compose.foundation.layout.WindowInsets")
 s = s.replace("Scaffold(\n        modifier = modifier.fillMaxSize(),\n        snackbarHost", "Scaffold(\n        modifier = modifier.fillMaxSize(),\n        contentWindowInsets = WindowInsets(0, 0, 0, 0),\n        snackbarHost", 1)
-s = s.replace("contentPadding = PaddingValues(16.dp),", "contentPadding = PaddingValues(start = 14.dp, top = 8.dp, end = 14.dp, bottom = 12.dp),", 1)
+s = s.replace("contentPadding = PaddingValues(16.dp),", "contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 10.dp),", 1)
 s = s.replace("verticalArrangement = Arrangement.spacedBy(14.dp)", "verticalArrangement = Arrangement.spacedBy(12.dp)", 1)
 # Make the three feed controls the same fixed-width, single-line icon buttons as the reference.
 for imp in [
@@ -33,13 +33,13 @@ filters = '''            item {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(26.dp))
+                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(26.dp))
                             .background(Brush.horizontalGradient(listOf(Color(0xFFFFF2B8), Color(0xFFFFD84D))))
                             .border(2.dp, Color(0xFFE5B82F), RoundedCornerShape(26.dp))
                             .clickable { feedViewModel.setSortMode(FeedSortMode.LATEST) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = stringResource(R.string.feed_sort_latest), tint = Color(0xFF9A6200), modifier = Modifier.size(30.dp))
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = stringResource(R.string.feed_sort_latest), tint = Color(0xFF9A6200), modifier = Modifier.size(26.dp))
                     }
                     Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(26.dp))
@@ -78,14 +78,14 @@ b = s.index("@Composable\nfun CreatePostComposerCard", a)
 part = s[a:b]
 part = part.replace("color = MaterialTheme.colorScheme.surface,", "color = Color(0xFF0736A8),", 1)
 part = part.replace("        Column {", "        Column(modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFF0756E8), Color(0xFF061B72))))) {", 1)
-part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(78.dp)\n                    .padding(horizontal = 14.dp, vertical = 4.dp),", 1)
+part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(60.dp)\n                    .padding(horizontal = 14.dp, vertical = 2.dp),", 1)
 part = part.replace("wordmarkColor = MaterialTheme.colorScheme.primary", "wordmarkColor = Color.White", 1)
 part = part.replace("tint = MaterialTheme.colorScheme.primary", "tint = Color.White")
 part = part.replace("size = 36.dp,", "size = 50.dp,", 1)
-part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))''', """            Canvas(Modifier.fillMaxWidth().height(13.dp)) {
+part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))''', """            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
                 val gold = Path().apply {
                     moveTo(0f, size.height * 0.12f)
-                    quadraticTo(size.width * 0.46f, size.height * 0.95f, size.width, size.height * 0.08f)
+                    cubicTo(size.width * 0.20f, size.height * 0.12f, size.width * 0.30f, size.height * 1.10f, size.width * 0.56f, size.height * 0.70f)\n                    cubicTo(size.width * 0.76f, size.height * 0.38f, size.width * 0.88f, size.height * 0.02f, size.width, size.height * 0.30f)
                 }
                 drawPath(gold, Color(0xFFFFD84D), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
                 val shine = Path().apply {
@@ -101,10 +101,10 @@ b = s.index("@Composable\nfun StoriesStrip", a)
 part = s[a:b]
 part = part.replace("shape = RoundedCornerShape(8.dp)", "shape = RoundedCornerShape(24.dp)", 1)
 part = part.replace("elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)", "elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)", 1)
-part = part.replace("size = 44.dp", "size = 54.dp", 1)
+part = part.replace("size = 44.dp", "size = 56.dp", 1)\npart = part.replace("size = 62.dp", "size = 56.dp", 1)
 part = part.replace("shape = RoundedCornerShape(8.dp),", "shape = RoundedCornerShape(28.dp),", 1)
 part = part.replace("color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)", "color = Color(0xFFDCE9FF)", 1)
-part = part.replace(".height(48.dp)", ".height(58.dp)", 1)
+part = part.replace(".height(48.dp)", ".height(48.dp)", 1)
 part = part.replace(".clip(RoundedCornerShape(8.dp))", ".clip(RoundedCornerShape(28.dp))", 1)
 part = part.replace("color = MaterialTheme.colorScheme.onSurfaceVariant,", "color = Color(0xFF243B65),", 1)
 old = '''                ComposerQuickAction(
@@ -126,7 +126,7 @@ old = '''                ComposerQuickAction(
                     onClick = onComposerClick
                 )'''
 new = '''                ComposerQuickAction(icon = Icons.Rounded.PhotoLibrary, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)
-                Box(Modifier.width(2.dp).height(54.dp).background(Color(0xFF9ABCF0)))
+                Box(Modifier.width(2.dp).height(40.dp).background(Color(0xFF9ABCF0)))
                 ComposerQuickAction(icon = Icons.Rounded.Mood, label = "", tint = Color(0xFFD6A500), onClick = onComposerClick)
                 Box(Modifier.width(2.dp).height(54.dp).background(Color(0xFF9ABCF0)))
                 ComposerQuickAction(icon = Icons.Rounded.LocationOn, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)'''
@@ -135,7 +135,7 @@ if old in part:
 elif part.count("ComposerQuickAction(") < 3 or part.count("Box(Modifier.width(1.dp)") < 2:
     raise SystemExit("Composer action row is neither the original nor the approved icon-only layout.")
 part = part.replace("modifier = Modifier\n            .minimumInteractiveComponentSize()", "modifier = Modifier\n            .weight(1f)\n            .minimumInteractiveComponentSize()", 1)
-part = part.replace("modifier = Modifier.size(20.dp)", "modifier = Modifier.size(36.dp)", 1)
+part = part.replace("modifier = Modifier.size(20.dp)", "modifier = Modifier.size(32.dp)", 1)
 # remove the action label Text; icon itself remains accessible through the button semantics.
 oldtxt = '''        Text(
             text = label,
@@ -153,6 +153,11 @@ s = s.replace("Icon(Icons.Rounded.Visibility, contentDescription = null, tint = 
 s = s.replace(".size(66.dp)", ".size(84.dp)", 2)
 s = s.replace("size = 56.dp", "size = 72.dp", 2)
 s = s.replace(".size(22.dp)", ".size(28.dp)", 1)
+# Reference shows the add-story portrait and plus badge only (no caption text).
+import re
+part = re.sub(r'\\s*Spacer\\(modifier = Modifier\\.height\\(6\\.dp\\)\\)\\s*Text\\(\\s*text = stringResource\\(R\\.string\\.stories_add\\),.*?\\n\\s*\\)', '', part, count=1, flags=re.S)
+part = re.sub(r'\\s*Text\\(\\s*text = stringResource\\(R\\.string\\.stories_add\\),.*?\\n\\s*\\)', '', part, count=1, flags=re.S)
+
 # Append a decorative wave at the end of the story strip, before the closing card/column braces.
 needle = '''            }
         }
