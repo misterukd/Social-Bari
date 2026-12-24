@@ -82,7 +82,7 @@ part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(7
 part = part.replace("wordmarkColor = MaterialTheme.colorScheme.primary", "wordmarkColor = Color.White", 1)
 part = part.replace("tint = MaterialTheme.colorScheme.primary", "tint = Color.White")
 part = part.replace("size = 36.dp,", "size = 50.dp,", 1)
-part = part.replace("            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)", """            Canvas(Modifier.fillMaxWidth().height(13.dp)) {
+part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))''', """            Canvas(Modifier.fillMaxWidth().height(13.dp)) {
                 val gold = Path().apply {
                     moveTo(0f, size.height * 0.12f)
                     quadraticTo(size.width * 0.46f, size.height * 0.95f, size.width, size.height * 0.08f)
@@ -174,6 +174,15 @@ wave = '''            }
                     quadraticTo(size.width * 0.62f, size.height * 0.82f, size.width, 0f)
                 }
                 drawPath(gold, Color(0xFFFFD84D), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
+fun CreateStoryDialog'''
+if needle not in s:
+    needle = '''            }
             }
         }
     }
