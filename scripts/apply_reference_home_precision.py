@@ -101,7 +101,8 @@ b = s.index("@Composable\nfun StoriesStrip", a)
 part = s[a:b]
 part = part.replace("shape = RoundedCornerShape(8.dp)", "shape = RoundedCornerShape(24.dp)", 1)
 part = part.replace("elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)", "elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)", 1)
-part = part.replace("size = 44.dp", "size = 56.dp", 1)\npart = part.replace("size = 62.dp", "size = 56.dp", 1)
+part = part.replace("size = 44.dp", "size = 56.dp", 1)
+part = part.replace("size = 62.dp", "size = 56.dp", 1)
 part = part.replace("shape = RoundedCornerShape(8.dp),", "shape = RoundedCornerShape(28.dp),", 1)
 part = part.replace("color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)", "color = Color(0xFFDCE9FF)", 1)
 part = part.replace(".height(48.dp)", ".height(48.dp)", 1)
@@ -128,7 +129,7 @@ old = '''                ComposerQuickAction(
 new = '''                ComposerQuickAction(icon = Icons.Rounded.PhotoLibrary, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)
                 Box(Modifier.width(2.dp).height(40.dp).background(Color(0xFF9ABCF0)))
                 ComposerQuickAction(icon = Icons.Rounded.Mood, label = "", tint = Color(0xFFD6A500), onClick = onComposerClick)
-                Box(Modifier.width(2.dp).height(54.dp).background(Color(0xFF9ABCF0)))
+                Box(Modifier.width(2.dp).height(40.dp).background(Color(0xFF9ABCF0)))
                 ComposerQuickAction(icon = Icons.Rounded.LocationOn, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)'''
 if old in part:
     part = part.replace(old, new, 1)
@@ -155,8 +156,8 @@ s = s.replace("size = 56.dp", "size = 72.dp", 2)
 s = s.replace(".size(22.dp)", ".size(28.dp)", 1)
 # Reference shows the add-story portrait and plus badge only (no caption text).
 import re
-part = re.sub(r'\s*Spacer\(modifier = Modifier\.height\(6\.dp\)\)\s*Text\(\s*text = stringResource\(R\.string\.stories_add\),.*?\n\s*\)', '', part, count=1, flags=re.S)
-part = re.sub(r'\s*Text\(\s*text = stringResource\(R\.string\.stories_add\),.*?\n\s*\)', '', part, count=1, flags=re.S)
+s = re.sub(r'\s*Spacer\(modifier = Modifier\.height\(6\.dp\)\)\s*Text\(\s*text = stringResource\(R\.string\.stories_add\),.*?\n\s*\)', '', s, count=1, flags=re.S)
+s = re.sub(r'\s*Text\(\s*text = stringResource\(R\.string\.stories_add\),.*?\n\s*\)', '', s, count=1, flags=re.S)
 
 # Append a decorative wave at the end of the story strip, before the closing card/column braces.
 needle = '''            }
