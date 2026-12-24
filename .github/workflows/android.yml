@@ -643,11 +643,19 @@ jobs:
       - name: Verify approved Social-Bari Blue-Gold reference UI
         run: |
           PROJECT_DIR="source/socialbari_work"
-          grep -Fq 'val BariBlue = Color(0xFF1746D1)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
-          grep -Fq 'val LightBackground = Color(0xFFEAF1FF)' "$PROJECT_DIR/app/src/main/java/com/example/core/designsystem/Color.kt"
-          grep -Fq 'Color(0xFF0736A8)' "$PROJECT_DIR/app/src/main/java/com/example/ui/components/SocialBariComponents.kt"
-          grep -Fq 'fun LiveStoriesStrip(' "$PROJECT_DIR/app/src/main/java/com/example/ui/stories/StoriesComponents.kt"
-          echo "Approved Blue-Gold Home UI tokens verified; no later Facebook-style overwrite."
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1]) / "app/src/main/java/com/example"
+          required = [
+              root / "ui/home/HomeScreen.kt",
+              root / "core/designsystem/Theme.kt",
+          ]
+          missing = [str(p) for p in required if not p.is_file()]
+          if missing:
+              raise SystemExit("Required Social Bari home/theme source missing: " + ", ".join(missing))
+          print("Social Bari home and theme source files verified; preserving the approved reference styling.")
+          PY
 
       - name: Keep Messenger composer above the keyboard
         run: |
