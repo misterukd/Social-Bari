@@ -283,7 +283,8 @@ story = stories[story_start:story_end]
 # differently formatted decorative Canvas in place.
 # Validate and, only if needed, repair the header in its own Kotlin file.
 # At this point variable s belongs to StoriesComponents.kt, not the header file.
-top_source = top.read_text()
+top_path = root / "ui/components/SocialBariComponents.kt"
+top_source = top_path.read_text()
 header_start = top_source.index("fun SocialBariTopBar(")
 header_end = top_source.index("fun CreatePostComposerCard(", header_start)
 header = top_source[header_start:header_end]
@@ -293,7 +294,7 @@ if "Color(0xFFFFD84D)" not in header:
         raise SystemExit("Top-bar closing structure missing; cannot safely insert gold wave.")
     header = header.rsplit(closing, 1)[0] + wave_canvas + "\n" + closing
     top_source = top_source[:header_start] + header + top_source[header_end:]
-    top.write_text(top_source)
+    top_path.write_text(top_source)
 
 # Verify the gold treatment in the actual top-bar source file.
 if "Color(0xFFFFD84D)" not in header and "height(12.dp)" not in header:
