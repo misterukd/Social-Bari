@@ -281,20 +281,21 @@ story = stories[story_start:story_end]
 # Enforce the gold wave at the actual end of SocialBariTopBar. This final
 # guard repairs cases where an earlier transformation left a divider or a
 # differently formatted decorative Canvas in place.
-header_start = s.index("fun SocialBariTopBar(")
-header_end = s.index("fun CreatePostComposerCard(", header_start)
-header = s[header_start:header_end]
+# Validate and, only if needed, repair the header in its own Kotlin file.
+# At this point variable s belongs to StoriesComponents.kt, not the header file.
+top_source = top.read_text()
+header_start = top_source.index("fun SocialBariTopBar(")
+header_end = top_source.index("fun CreatePostComposerCard(", header_start)
+header = top_source[header_start:header_end]
 if "Color(0xFFFFD84D)" not in header:
     closing = "        }\n    }\n}\n"
     if closing not in header:
         raise SystemExit("Top-bar closing structure missing; cannot safely insert gold wave.")
     header = header.rsplit(closing, 1)[0] + wave_canvas + "\n" + closing
-    s = s[:header_start] + header + s[header_end:]
-    p.write_text(s)
+    top_source = top_source[:header_start] + header + top_source[header_end:]
+    top.write_text(top_source)
 
-# Verify the gold treatment in the top-bar source. Earlier workflow stages may
-# already have transformed the Canvas wrapper, so accept the actual gold paint
-# token or the precision Canvas rather than requiring one exact wrapper string.
+# Verify the gold treatment in the actual top-bar source file.
 if "Color(0xFFFFD84D)" not in header and "height(12.dp)" not in header:
     raise SystemExit("Reference gold header treatment verification failed.")
 if "height(14.dp)" not in story:
