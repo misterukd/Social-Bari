@@ -274,9 +274,9 @@ home.write_text(home_source)
 # explicitly if an earlier source variant placed it outside the sliced segment.
 import re
 for function_name in ("SocialBariTopBar", "CreatePostComposerCard"):
-    pattern = rf"(?m)^(?!@Composable\\s*$)(fun {function_name}\\s*\\()"
-    s, count = re.subn(pattern, "@Composable\\n\\\\1", s, count=1)
-    if count == 0 and not re.search(rf"(?m)^@Composable\\s*\\nfun {function_name}\\s*\\(", s):
+    pattern = rf"(?m)^(?!@Composable\s*$)(fun {function_name}\s*\()"
+    s, count = re.subn(pattern, "@Composable\n\\1", s, count=1)
+    if count == 0 and not re.search(rf"(?m)^@Composable\s*\nfun {function_name}\s*\(", s):
         raise SystemExit(f"Missing Compose function declaration: {function_name}")
 
 # Verify the compact reference geometry in the final generated source.
