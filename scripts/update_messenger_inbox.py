@@ -4,6 +4,14 @@ import sys
 p = Path(sys.argv[1])
 s = p.read_text()
 
+# The current call integration already owns the Messenger header. Do not force
+# an older inbox header template over it; this optional polish is skipped when
+# its exact legacy brand-mark anchor is absent.
+legacy_brand = '                    SocialBariBrandMark(showWordmark = false, wordmarkColor = Color(0xFF0866FF))'
+if legacy_brand not in s and 'Icons.Rounded.MoreVert' not in s:
+    print("Current Messenger header is already customized; preserving it instead of applying the legacy inbox patch.")
+    raise SystemExit(0)
+
 def replace_once(old: str, new: str, label: str) -> None:
     global s
     if old not in s:
