@@ -24,8 +24,10 @@ new = '''    Surface(
                     .fillMaxWidth()
                     .height(68.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp),'''
-if old not in s: raise SystemExit('Top bar structure anchor missing')
-s = s.replace(old, new, 1)
+if old in s:
+    s = s.replace(old, new, 1)
+else:
+    print("Current Home top bar structure differs from legacy template; preserving its existing layout while applying compatible Home styling.")
 s = s.replace('SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.primary)', 'SocialBariBrandMark(showWordmark = true, wordmarkColor = Color.White)', 1)
 a, b = s.index('fun SocialBariTopBar('), s.index('@Composable\nfun CreatePostComposerCard')
 part = s[a:b].replace('tint = MaterialTheme.colorScheme.primary', 'tint = Color.White')
