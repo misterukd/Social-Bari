@@ -29,14 +29,19 @@ typography = type_path.read_text(encoding="utf-8")
 # Lighten the canvas and soften the secondary surface for a cleaner premium finish.
 replacements = {
     "val LightBackground = Color(0xFFEAF1FB)": "val LightBackground = Color(0xFFF5F7FC)",
+    "val LightBackground = Color(0xFFF0F2F5)": "val LightBackground = Color(0xFFF5F7FC)",
     "val LightSurfaceVariant = Color(0xFFE1EAF7)": "val LightSurfaceVariant = Color(0xFFF0F3F9)",
+    "val LightSurfaceVariant = Color(0xFFEAF0FF)": "val LightSurfaceVariant = Color(0xFFF0F3F9)",
     "val LightOutline = Color(0xFFD3DEEE)": "val LightOutline = Color(0xFFDCE3EF)",
     "val LightOutlineVariant = Color(0xFFE1EAF7)": "val LightOutlineVariant = Color(0xFFE8EDF5)",
+    "val LightOutlineVariant = Color(0xFFDCE7FF)": "val LightOutlineVariant = Color(0xFFE8EDF5)",
 }
 for old, new in replacements.items():
-    if old not in color and new not in color:
-        raise SystemExit(f"Expected color token not found: {old}")
     color = color.replace(old, new)
+if "val LightBackground = Color(0xFFF5F7FC)" not in color:
+    raise SystemExit("No recognized LightBackground token found")
+if "val LightSurfaceVariant = Color(0xFFF0F3F9)" not in color:
+    raise SystemExit("No recognized LightSurfaceVariant token found")
 
 # One restrained corner system across cards, sheets, fields and dialogs.
 shape_replacements = {
