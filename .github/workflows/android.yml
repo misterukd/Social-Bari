@@ -953,6 +953,9 @@ jobs:
       - name: Apply exact reference-inspired premium home layout
         run: python3 scripts/apply_reference_home_theme.py
 
+      - name: Refine home layout to match approved reference image
+        run: python3 scripts/apply_reference_exact_layout.py
+
       - name: Apply reference-image precision corrections
         run: python3 scripts/apply_reference_home_precision.py
 
