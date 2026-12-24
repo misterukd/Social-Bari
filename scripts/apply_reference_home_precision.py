@@ -102,8 +102,30 @@ else:
     old_box = '''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))'''
     if old_box in part:
         part = part.replace(old_box, wave_canvas, 1)
-    elif "Canvas(Modifier.fillMaxWidth().height(12.dp))" not in part:
-        raise SystemExit("Top-bar gold wave anchor missing: expected original divider or existing wave.")
+    elif "Canvas(Modifier.fillMaxWidth().height(12.dp))" in part:
+        pass
+    elif "Canvas(Modifier.fillMaxWidth().height(18.dp))" in part:
+        # The preceding exact-layout stage already converted the flat gold strip
+        # into an 18dp Canvas. Replace that complete Canvas block with the
+        # precision 12dp wave instead of searching for the original divider.
+        marker = "Canvas(Modifier.fillMaxWidth().height(18.dp))"
+        start = part.index(marker)
+        brace = part.index("{", start)
+        depth = 0
+        end = None
+        for i in range(brace, len(part)):
+            if part[i] == "{":
+                depth += 1
+            elif part[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = i + 1
+                    break
+        if end is None:
+            raise SystemExit("Existing top-bar Canvas block is unbalanced.")
+        part = part[:start] + wave_canvas + part[end:]
+    else:
+        raise SystemExit("Top-bar gold wave anchor missing: expected divider, 18dp Canvas or existing 12dp wave.")
 # Composer: photo/feeling/location become large icon-only cells with gold/blue dividers.
 a = s.index("fun CreatePostComposerCard(")
 b = s.index("@Composable\nfun StoriesStrip", a)
