@@ -125,7 +125,28 @@ else:
             raise SystemExit("Existing top-bar Canvas block is unbalanced.")
         part = part[:start] + wave_canvas + part[end:]
     else:
-        raise SystemExit("Top-bar gold wave anchor missing: expected divider, 18dp Canvas or existing 12dp wave.")
+        # Earlier layout stages can emit a Canvas with slightly different
+        # whitespace/height formatting. Locate the gold Canvas structurally,
+        # rather than failing because its wrapper string differs.
+        import re
+        marker_match = re.search(r"Canvas\\s*\\(\\s*Modifier\\.fillMaxWidth\\(\\)\\.height\\(\\s*\\d+\\.dp\\s*\\)\\s*\\)", part)
+        if not marker_match or not any(token in part for token in ("Color(0xFFFFC928)", "Color(0xFFFFD84D)", "Color(0xFFFFF2A6)")):
+            raise SystemExit("Top-bar gold wave anchor missing: no recognized gold Canvas in SocialBariTopBar.")
+        start = marker_match.start()
+        brace = part.index("{", marker_match.end())
+        depth = 0
+        end = None
+        for i in range(brace, len(part)):
+            if part[i] == "{":
+                depth += 1
+            elif part[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = i + 1
+                    break
+        if end is None:
+            raise SystemExit("Gold top-bar Canvas block is unbalanced.")
+        part = part[:start] + wave_canvas + part[end:]
 # Persist the edited Top Bar before the composer block is sliced and updated.
 s = s[:a] + part + s[b:]
 # Composer: photo/feeling/location become large icon-only cells with gold/blue dividers.
