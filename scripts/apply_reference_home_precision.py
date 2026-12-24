@@ -126,6 +126,8 @@ else:
         part = part[:start] + wave_canvas + part[end:]
     else:
         raise SystemExit("Top-bar gold wave anchor missing: expected divider, 18dp Canvas or existing 12dp wave.")
+# Persist the edited Top Bar before the composer block is sliced and updated.
+s = s[:a] + part + s[b:]
 # Composer: photo/feeling/location become large icon-only cells with gold/blue dividers.
 a = s.index("fun CreatePostComposerCard(")
 b = s.index("@Composable\nfun StoriesStrip", a)
