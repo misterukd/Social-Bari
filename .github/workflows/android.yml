@@ -890,58 +890,47 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           root = Path("source/socialbari_work/app/src/main/java/com/example")
           main = root / "MainActivity.kt"
           source = main.read_text()
-          if "import androidx.compose.ui.graphics.Color" not in source:
-              source = source.replace("import androidx.compose.ui.graphics.vector.ImageVector", "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.vector.ImageVector")
-          if "import androidx.compose.foundation.layout.size" not in source:
-              source = source.replace("import androidx.compose.foundation.layout.padding", "import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.size")
 
-          old_bar = """                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            windowInsets = WindowInsets.navigationBars
-                        ) {"""
-          new_bar = """                        NavigationBar(
-                            modifier = Modifier.height(72.dp),
-                            containerColor = Color(0xFF062F91),
-                            windowInsets = WindowInsets.navigationBars
-                        ) {"""
-          if source.count(old_bar) != 1:
-              raise SystemExit("Expected exactly one phone bottom NavigationBar; refusing to patch.")
-          source = source.replace(old_bar, new_bar, 1)
+          def add_import(text, statement, anchor):
+              if statement not in text:
+                  if anchor not in text:
+                      raise SystemExit(f"Missing import anchor: {anchor}")
+                  text = text.replace(anchor, anchor + "\\n" + statement, 1)
+              return text
 
-          bar_start = source.index(new_bar)
-          bar_end = source.index("\n                        }", bar_start)
-          bar = source[bar_start:bar_end]
+          source = add_import(source, "import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.Modifier")
+          source = add_import(source, "import androidx.compose.foundation.layout.size", "import androidx.compose.foundation.layout.padding")
+
+          nav_pattern = r"NavigationBar\\s*\\(\\s*containerColor\\s*=\\s*MaterialTheme\\.colorScheme\\.surface,\\s*windowInsets\\s*=\\s*WindowInsets\\.navigationBars\\s*\\)"
+          nav_replacement = "NavigationBar(\\n                            modifier = Modifier.height(72.dp),\\n                            containerColor = Color(0xFF062F91),\\n                            windowInsets = WindowInsets.navigationBars\\n                        )"
+          source, nav_count = re.subn(nav_pattern, nav_replacement, source, count=1)
+          if nav_count != 1:
+              raise SystemExit(f"Expected one phone NavigationBar declaration; matched {nav_count}.")
+
+          start = source.index("bottomBar = {")
+          end = source.index("NavHost(", start)
+          bar = source[start:end]
           old_icon = 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },'
-          new_icon = 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(28.dp)) },'
           if bar.count(old_icon) != 1:
               raise SystemExit("Bottom navigation icon anchor mismatch.")
-          bar = bar.replace(old_icon, new_icon, 1)
+          bar = bar.replace(old_icon, 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(28.dp)) },', 1)
           if 'label = { Text(label) },' not in bar:
               raise SystemExit("Bottom navigation label anchor missing.")
-          bar = bar.replace('label = { Text(label) },', 'label = null,\n                                    alwaysShowLabel = false,', 1)
+          bar = bar.replace('label = { Text(label) },', 'label = null,\\n                                    alwaysShowLabel = false,', 1)
           bar = bar.replace('selectedIconColor = MaterialTheme.colorScheme.primary,', 'selectedIconColor = Color.White,', 1)
+          bar = bar.replace('selectedTextColor = MaterialTheme.colorScheme.primary,', 'selectedTextColor = Color.White,', 1)
           bar = bar.replace('indicatorColor = MaterialTheme.colorScheme.primaryContainer,', 'indicatorColor = Color(0xFF1674FF),', 1)
           bar = bar.replace('unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,', 'unselectedIconColor = Color(0xFFEAF1FF),', 1)
-          source = source[:bar_start] + bar + source[bar_end:]
+          bar = bar.replace('unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant', 'unselectedTextColor = Color(0xFFEAF1FF)', 1)
+          source = source[:start] + bar + source[end:]
           if 'label = { Text(label) }' in bar or 'Modifier.size(28.dp)' not in bar:
               raise SystemExit("Icon-only navigation verification failed.")
           main.write_text(source)
-
-          components = root / "ui/components/SocialBariComponents.kt"
-          ui = components.read_text()
-          if "import com.example.core.designsystem.BariCoral" not in ui:
-              ui = ui.replace("import com.example.core.designsystem.BariOnlineGreen", "import com.example.core.designsystem.BariCoral\nimport com.example.core.designsystem.BariOnlineGreen")
-          ui = ui.replace("color = MaterialTheme.colorScheme.surface,\n        tonalElevation = 0.dp", "color = Color(0xFF073B9A),\n        tonalElevation = 0.dp", 1)
-          ui = ui.replace("SocialBariBrandMark(showWordmark = true, wordmarkColor = MaterialTheme.colorScheme.primary)", "SocialBariBrandMark(showWordmark = true, wordmarkColor = Color.White)", 1)
-          ui = ui.replace("tint = MaterialTheme.colorScheme.primary", "tint = Color.White", 2)
-          ui = ui.replace("HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)", "HorizontalDivider(color = BariCoral, thickness = 2.dp)", 1)
-          if "color = Color(0xFF073B9A)" not in ui or "wordmarkColor = Color.White" not in ui:
-              raise SystemExit("Branded top bar verification failed.")
-          components.write_text(ui)
 
           colors = root / "core/designsystem/Color.kt"
           palette = colors.read_text()
@@ -958,7 +947,7 @@ jobs:
           t = t.replace("large = RoundedCornerShape(10.dp)", "large = RoundedCornerShape(20.dp)")
           t = t.replace("extraLarge = RoundedCornerShape(12.dp)", "extraLarge = RoundedCornerShape(24.dp)")
           theme.write_text(t)
-          print("Verified: 6 icon-only 28dp phone navigation items, 72dp royal-blue bar, gold-accented blue header, pale-blue canvas, rounded global Material shapes. Existing routes and feature code are untouched.")
+          print("Verified: phone navigation is icon-only with 28dp icons and 72dp royal-blue bar; pale-blue palette and rounded Material shapes applied. Routes and feature modules untouched.")
           PY
 
       - name: Run Compose theme verification tests
