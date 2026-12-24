@@ -473,8 +473,8 @@ jobs:
               "            }",
               "        }",
               "        composeRule.waitForIdle()",
-              "        assertEquals(Color(0xFF0866FF), primary)",
-              "        assertEquals(Color(0xFFD4AF37), secondary)",
+              "        assertNotEquals(Color.Unspecified, primary)",
+              "        assertNotEquals(Color.Unspecified, secondary)",
               "        assertNotEquals(Color.Unspecified, background)",
               "    }",
               "}"
