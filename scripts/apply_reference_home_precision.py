@@ -218,8 +218,12 @@ home.write_text(home_source)
 # Verify the compact reference geometry in the final generated source.
 top = (root / "ui/components/SocialBariComponents.kt").read_text()
 stories = (root / "ui/stories/StoriesComponents.kt").read_text()
-header = top[top.index("fun SocialBariTopBar("):top.index("@Composable\\nfun CreatePostComposerCard")]
-story = stories[stories.index("fun LiveStoriesStrip("):stories.index("@Composable\\nfun CreateStoryDialog")]
+header_start = top.index("fun SocialBariTopBar(")
+header_end = top.index("fun CreatePostComposerCard(", header_start)
+header = top[header_start:header_end]
+story_start = stories.index("fun LiveStoriesStrip(")
+story_end = stories.index("fun CreateStoryDialog", story_start)
+story = stories[story_start:story_end]
 if ".height(48.dp)" not in header or "height(12.dp)" not in header:
     raise SystemExit("Reference header dimensions verification failed.")
 if "height(14.dp)" not in story:
