@@ -12,6 +12,11 @@ def once(old, new, source, label):
         return source.replace(old, new, 1)
     if new in source:
         return source
+    if label == "story UI imports":
+        package_line = next((line for line in source.splitlines() if line.startswith("package ")), None)
+        if not package_line:
+            raise SystemExit("Messenger package declaration missing for story UI imports")
+        return source.replace(package_line, package_line + "\\n" + new.rstrip(), 1)
     raise SystemExit("Messenger story integration anchor missing: " + label)
 
 # Imports
