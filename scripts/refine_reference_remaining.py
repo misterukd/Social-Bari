@@ -62,6 +62,8 @@ v = vp.read_text()
 if "tapToPlay: Boolean = false" not in v:
     v = v.replace("    showControls: Boolean = true\n)", "    showControls: Boolean = true,\n    tapToPlay: Boolean = false\n)", 1)
     v = v.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.background\nimport androidx.compose.foundation.clickable", 1)
+    if "import androidx.compose.foundation.layout.size" not in v:
+        v = v.replace("import androidx.compose.foundation.layout.padding", "import androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.size", 1)
     v = v.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\nimport androidx.compose.material.icons.rounded.PlayArrow", 1)
     v = v.replace("import androidx.compose.ui.unit.Dp", "import androidx.compose.ui.unit.Dp\nimport androidx.compose.ui.unit.dp", 1) if "import androidx.compose.ui.unit.dp" not in v else v
     v = v.replace("    var muted by remember { mutableStateOf(false) }", "    var muted by remember { mutableStateOf(false) }\n    var userStarted by remember(videoUrl) { mutableStateOf(false) }", 1)
