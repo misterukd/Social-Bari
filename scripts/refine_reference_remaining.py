@@ -16,7 +16,7 @@ def edit(rel, fn):
 def composer(s):
     import re
     a = s.index("fun CreatePostComposerCard(")
-    b = s.index("@Composable\\nfun StoriesStrip", a)
+    b = s.index("@Composable\nfun StoriesStrip", a)
     part = s[a:b]
     # Preserve the reference card's compact outer spacing and medium avatar.
     part = part.replace("Modifier.padding(12.dp)", "Modifier.padding(horizontal = 12.dp, vertical = 6.dp)", 1)
@@ -24,7 +24,7 @@ def composer(s):
     avatar_start = part.index("UserAvatar(")
     avatar_end = part.index(")", avatar_start) + 1
     avatar_call = part[avatar_start:avatar_end]
-    avatar_call, avatar_count = re.subn(r"size = \\d+\\.dp", "size = 56.dp", avatar_call, count=1)
+    avatar_call, avatar_count = re.subn(r"size = \d+\.dp", "size = 56.dp", avatar_call, count=1)
     if avatar_count != 1:
         raise SystemExit("Composer avatar size anchor missing")
     part = part[:avatar_start] + avatar_call + part[avatar_end:]
@@ -32,19 +32,19 @@ def composer(s):
     prompt_start = part.index("Surface(")
     prompt_end = part.index('testTag("composer_prompt_button")', prompt_start)
     prompt = part[prompt_start:prompt_end]
-    prompt, count = re.subn(r"\\.height\\(\\d+\\.dp\\)", ".height(48.dp)", prompt, count=1)
+    prompt, count = re.subn(r"\.height\(\d+\.dp\)", ".height(48.dp)", prompt, count=1)
     if count != 1:
         raise SystemExit("Composer prompt height anchor missing")
     part = part[:prompt_start] + prompt + part[prompt_end:]
     s = s[:a] + part + s[b:]
     # The icon-only action renderer keeps a 44dp touch target and 34dp artwork.
     a = s.index("private fun ComposerQuickAction(")
-    b = s.index("@Composable\\nfun StoriesStrip", a)
+    b = s.index("@Composable\nfun StoriesStrip", a)
     part = s[a:b]
-    part, count = re.subn(r"\\.height\\(\\d+\\.dp\\)", ".height(44.dp)", part, count=1)
+    part, count = re.subn(r"\.height\(\d+\.dp\)", ".height(44.dp)", part, count=1)
     if count != 1:
         raise SystemExit("Composer action height anchor missing")
-    part = re.sub(r"Modifier\\.size\\(\\d+\\.dp\\)", "Modifier.size(34.dp)", part, count=1)
+    part = re.sub(r"Modifier\.size\(\d+\.dp\)", "Modifier.size(34.dp)", part, count=1)
     return s[:a] + part + s[b:]
 
 edit("ui/components/SocialBariComponents.kt", composer)
