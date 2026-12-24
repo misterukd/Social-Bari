@@ -184,7 +184,7 @@ fun CreateStoryDialog'''
 if needle not in s: raise SystemExit("Stories bottom insertion anchor missing")
 s = s.replace(needle, wave, 1)
 # Ensure required Canvas/Path/Stroke imports exist.
-for imp in ["import androidx.compose.foundation.Canvas", "import androidx.compose.ui.graphics.Path", "import androidx.compose.ui.graphics.drawscope.Stroke"]:
+for imp in ["import androidx.compose.foundation.Canvas", "import androidx.compose.ui.graphics.Path", "import androidx.compose.ui.graphics.drawscope.Stroke", "import androidx.compose.ui.graphics.StrokeCap"]:
     if imp not in s:
         s = s.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\n" + imp, 1)
 p.write_text(s)
