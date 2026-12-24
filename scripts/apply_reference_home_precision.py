@@ -1,0 +1,192 @@
+from pathlib import Path
+root = Path("source/socialbari_work/app/src/main/java/com/example")
+
+# Home content must begin immediately below the app bar; nested Scaffold system insets
+# were adding a second top gap on Android.
+p = root / "ui/home/HomeScreen.kt"
+s = p.read_text()
+if "import androidx.compose.foundation.layout.WindowInsets" not in s:
+    s = s.replace("import androidx.compose.foundation.layout.widthIn", "import androidx.compose.foundation.layout.widthIn\nimport androidx.compose.foundation.layout.WindowInsets")
+s = s.replace("Scaffold(\n        modifier = modifier.fillMaxSize(),\n        snackbarHost", "Scaffold(\n        modifier = modifier.fillMaxSize(),\n        contentWindowInsets = WindowInsets(0, 0, 0, 0),\n        snackbarHost", 1)
+s = s.replace("contentPadding = PaddingValues(16.dp),", "contentPadding = PaddingValues(start = 14.dp, top = 8.dp, end = 14.dp, bottom = 12.dp),", 1)
+s = s.replace("verticalArrangement = Arrangement.spacedBy(14.dp)", "verticalArrangement = Arrangement.spacedBy(12.dp)", 1)
+# Make the three feed controls the same fixed-width, single-line icon buttons as the reference.
+for imp in [
+    "import androidx.compose.foundation.background",
+    "import androidx.compose.foundation.border",
+    "import androidx.compose.foundation.clickable",
+    "import androidx.compose.ui.draw.clip",
+    "import androidx.compose.ui.graphics.Brush",
+    "import androidx.compose.ui.graphics.Color",
+    "import androidx.compose.material.icons.rounded.LocalFireDepartment",
+    "import androidx.compose.material.icons.rounded.Star"
+]:
+    if imp not in s:
+        anchor = "import androidx.compose.foundation.layout.Arrangement"
+        s = s.replace(anchor, anchor + "\n" + imp, 1)
+start = s.index("            item {\n                Row(", s.index("LiveStoriesStrip("))
+end = s.index("\n            when (val ui = feedState)", start)
+filters = '''            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(26.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFFFF2B8), Color(0xFFFFD84D))))
+                            .border(2.dp, Color(0xFFE5B82F), RoundedCornerShape(26.dp))
+                            .clickable { feedViewModel.setSortMode(FeedSortMode.LATEST) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = stringResource(R.string.feed_sort_latest), tint = Color(0xFF9A6200), modifier = Modifier.size(34.dp))
+                    }
+                    Box(
+                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(26.dp))
+                            .background(Color(0xFFEAF2FF)).border(2.dp, Color(0xFF9ABCF0), RoundedCornerShape(26.dp))
+                            .clickable { feedViewModel.setSortMode(FeedSortMode.POPULAR) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Star, contentDescription = stringResource(R.string.feed_sort_popular), tint = Color(0xFF0646C8), modifier = Modifier.size(34.dp))
+                    }
+                    Box(
+                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(26.dp))
+                            .background(Color(0xFFEAF2FF)).border(2.dp, Color(0xFF9ABCF0), RoundedCornerShape(26.dp))
+                            .clickable { showSavedDialog = true }.testTag("home_saved_posts_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Bookmark, contentDescription = stringResource(R.string.feed_saved_items_title), tint = Color(0xFF0646C8), modifier = Modifier.size(34.dp))
+                    }
+                }
+            }
+'''
+s = s[:start] + filters + s[end:]
+# required height import
+if "import androidx.compose.foundation.layout.height" not in s:
+    s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth\nimport androidx.compose.foundation.layout.height", 1)
+p.write_text(s)
+
+# Header: larger white brand, full royal-blue gradient and flowing metallic-gold lower edge.
+p = root / "ui/components/SocialBariComponents.kt"
+s = p.read_text()
+if "import androidx.compose.ui.graphics.drawscope.Stroke" not in s:
+    s = s.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.drawscope.Stroke", 1)
+s = s.replace(".size(34.dp).clip(RoundedCornerShape(8.dp))", ".size(48.dp).clip(RoundedCornerShape(11.dp))", 1)
+s = s.replace("style = MaterialTheme.typography.titleLarge,\n                fontWeight = FontWeight.ExtraBold,\n                color = wordmarkColor", "style = MaterialTheme.typography.headlineSmall,\n                fontWeight = FontWeight.ExtraBold,\n                color = wordmarkColor", 1)
+a = s.index("fun SocialBariTopBar(")
+b = s.index("@Composable\nfun CreatePostComposerCard", a)
+part = s[a:b]
+part = part.replace("color = MaterialTheme.colorScheme.surface,", "color = Color(0xFF0736A8),", 1)
+part = part.replace("        Column {", "        Column(modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFF0756E8), Color(0xFF061B72))))) {", 1)
+part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(78.dp)\n                    .padding(horizontal = 14.dp, vertical = 4.dp),", 1)
+part = part.replace("wordmarkColor = MaterialTheme.colorScheme.primary", "wordmarkColor = Color.White", 1)
+part = part.replace("tint = MaterialTheme.colorScheme.primary", "tint = Color.White")
+part = part.replace("size = 36.dp,", "size = 50.dp,", 1)
+part = part.replace("            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.7.dp)", """            Canvas(Modifier.fillMaxWidth().height(13.dp)) {
+                val gold = Path().apply {
+                    moveTo(0f, size.height * 0.12f)
+                    quadraticTo(size.width * 0.46f, size.height * 0.95f, size.width, size.height * 0.08f)
+                }
+                drawPath(gold, Color(0xFFFFD84D), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
+                val shine = Path().apply {
+                    moveTo(0f, size.height * 0.30f)
+                    quadraticTo(size.width * 0.48f, size.height * 0.83f, size.width, size.height * 0.25f)
+                }
+                drawPath(shine, Color(0xFFFFF0A6), style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+            }""", 1)
+s = s[:a] + part + s[b:]
+# Composer: photo/feeling/location become large icon-only cells with gold/blue dividers.
+a = s.index("fun CreatePostComposerCard(")
+b = s.index("@Composable\nfun StoriesStrip", a)
+part = s[a:b]
+part = part.replace("shape = RoundedCornerShape(8.dp)", "shape = RoundedCornerShape(24.dp)", 1)
+part = part.replace("elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)", "elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)", 1)
+part = part.replace("size = 44.dp", "size = 54.dp", 1)
+part = part.replace("shape = RoundedCornerShape(8.dp),", "shape = RoundedCornerShape(28.dp),", 1)
+part = part.replace("color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)", "color = Color(0xFFDCE9FF)", 1)
+part = part.replace(".height(48.dp)", ".height(58.dp)", 1)
+part = part.replace(".clip(RoundedCornerShape(8.dp))", ".clip(RoundedCornerShape(28.dp))", 1)
+part = part.replace("color = MaterialTheme.colorScheme.onSurfaceVariant,", "color = Color(0xFF243B65),", 1)
+old = '''                ComposerQuickAction(
+                    icon = Icons.Rounded.PhotoLibrary,
+                    label = stringResource(R.string.composer_photo),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    onClick = onComposerClick
+                )
+                ComposerQuickAction(
+                    icon = Icons.Rounded.Mood,
+                    label = stringResource(R.string.composer_feeling),
+                    tint = MaterialTheme.colorScheme.secondary,
+                    onClick = onComposerClick
+                )
+                ComposerQuickAction(
+                    icon = Icons.Rounded.LocationOn,
+                    label = stringResource(R.string.composer_location),
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onComposerClick
+                )'''
+new = '''                ComposerQuickAction(icon = Icons.Rounded.PhotoLibrary, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)
+                Box(Modifier.width(2.dp).height(54.dp).background(Color(0xFF9ABCF0)))
+                ComposerQuickAction(icon = Icons.Rounded.Mood, label = "", tint = Color(0xFFD6A500), onClick = onComposerClick)
+                Box(Modifier.width(2.dp).height(54.dp).background(Color(0xFF9ABCF0)))
+                ComposerQuickAction(icon = Icons.Rounded.LocationOn, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)'''
+if old not in part: raise SystemExit("Composer action row anchor missing")
+part = part.replace(old, new, 1)
+part = part.replace("modifier = Modifier\n            .minimumInteractiveComponentSize()", "modifier = Modifier\n            .weight(1f)\n            .minimumInteractiveComponentSize()", 1)
+part = part.replace("modifier = Modifier.size(20.dp)", "modifier = Modifier.size(36.dp)", 1)
+# remove the action label Text; icon itself remains accessible through the button semantics.
+oldtxt = '''        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )'''
+part = part.replace(oldtxt, "", 1)
+s = s[:a] + part + s[b:]
+# Stories: replace eye with chevron, add bottom wave trim and larger add-story portrait.
+p = root / "ui/stories/StoriesComponents.kt"
+s = p.read_text()
+if "import androidx.compose.material.icons.rounded.ChevronRight" not in s:
+    s = s.replace("import androidx.compose.material.icons.rounded.Add", "import androidx.compose.material.icons.rounded.Add\nimport androidx.compose.material.icons.rounded.ChevronRight", 1)
+s = s.replace("Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))", "Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))", 1)
+s = s.replace(".size(66.dp)", ".size(84.dp)", 2)
+s = s.replace("size = 56.dp", "size = 72.dp", 2)
+s = s.replace(".size(22.dp)", ".size(28.dp)", 1)
+# Append a decorative wave at the end of the story strip, before the closing card/column braces.
+needle = '''            }
+        }
+    }
+}
+
+@Composable
+fun CreateStoryDialog'''
+wave = '''            }
+            Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                val blue = Path().apply {
+                    moveTo(0f, size.height * 0.85f)
+                    quadraticTo(size.width * 0.60f, size.height * 0.95f, size.width, 0f)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                drawPath(blue, Color(0xFF4B91ED))
+                val gold = Path().apply {
+                    moveTo(0f, size.height * 0.72f)
+                    quadraticTo(size.width * 0.62f, size.height * 0.82f, size.width, 0f)
+                }
+                drawPath(gold, Color(0xFFFFD84D), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+    }
+}
+
+@Composable
+fun CreateStoryDialog'''
+if needle not in s: raise SystemExit("Stories bottom insertion anchor missing")
+s = s.replace(needle, wave, 1)
+# Ensure required Canvas/Path/Stroke imports exist.
+for imp in ["import androidx.compose.foundation.Canvas", "import androidx.compose.ui.graphics.Path", "import androidx.compose.ui.graphics.drawscope.Stroke"]:
+    if imp not in s:
+        s = s.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\n" + imp, 1)
+p.write_text(s)
+
+print("Reference precision layout applied: wave header, icon-only composer, story wave, fixed icon filters, and corrected top spacing.")
