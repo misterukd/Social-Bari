@@ -169,10 +169,10 @@ part = s[a:b]
 part = part.replace("shape = RoundedCornerShape(22.dp)", "shape = RoundedCornerShape(24.dp)", 1)
 part = part.replace("Column {", "Column {", 1)
 part = part.replace("padding(horizontal = 18.dp, vertical = 14.dp)", "padding(horizontal = 18.dp, vertical = 11.dp)", 1)
-part = part.replace("Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color.White, Color(0xFFF1F6FF)))).padding(vertical = 16.dp))", "Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color.White, Color(0xFFF1F6FF)))).padding(top = 8.dp, bottom = 8.dp))", 1)
-part = part.replace(".size(82.dp)", ".size(112.dp)")
-part = part.replace("size = 70.dp", "size = 100.dp")
-part = part.replace(".size(26.dp)", ".size(30.dp)")
+part = part.replace("Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color.White, Color(0xFFF1F6FF)))).padding(vertical = 16.dp))", "Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color.White, Color(0xFFF1F6FF)))).padding(top = 4.dp, bottom = 4.dp))", 1)
+part = part.replace(".size(82.dp)", ".size(94.dp)")
+part = part.replace("size = 70.dp", "size = 82.dp")
+part = part.replace(".size(26.dp)", ".size(26.dp)")
 # Remove Add Story caption: reference uses only the portrait and floating plus.
 oldlabel = """                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -186,35 +186,7 @@ if oldlabel in part:
 # Increase add-story tile width and give the image reference-like breathing room.
 part = part.replace(".width(84.dp)", ".width(132.dp)", 1)
 part = part.replace(".padding(vertical = 4.dp)", ".padding(vertical = 4.dp)", 1)
-footer = """            Canvas(Modifier.fillMaxWidth().height(18.dp)) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(0f, h * 0.48f)
-                    cubicTo(w * 0.25f, h * 0.12f, w * 0.55f, h * 0.90f, w, h * 0.18f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(path, Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF1A6), Color(0xFF2F8BEA))))
-            }
-"""
-# Insert curved footer after the story row's content but before outer Card closes.
-needle = """            }
-        }
-    }
-}
-
-"""
-if needle not in part:
-    raise SystemExit("Stories closing structure anchor missing.")
-part = part.replace(needle, """            }
-""" + footer + """        }
-    }
-}
-
-""", 1)
-s = s[:a] + part + s[b:]
+# The following precision step draws the single reference-style story footer wave.\ns = s[:a] + part + s[b:]
 p.write_text(s)
 
 # Feed filter controls: icon-only, fixed equal-height buttons like the reference.
