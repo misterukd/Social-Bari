@@ -13,6 +13,8 @@ for line in [
     "import android.content.ContentValues",
     "import android.graphics.Bitmap",
     "import android.provider.MediaStore",
+    "import androidx.compose.ui.graphics.Color",
+    "import androidx.compose.ui.unit.sp",
     "import androidx.compose.material.icons.rounded.CameraAlt",
     "import androidx.compose.material.icons.rounded.ThumbUp",
     "import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt",
