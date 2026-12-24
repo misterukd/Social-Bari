@@ -950,6 +950,9 @@ jobs:
           print("Verified: phone navigation is icon-only with 28dp icons and 72dp royal-blue bar; pale-blue palette and rounded Material shapes applied. Routes and feature modules untouched.")
           PY
 
+      - name: Apply exact reference-inspired premium home layout
+        run: python3 scripts/apply_reference_home_theme.py
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
