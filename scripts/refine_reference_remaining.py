@@ -51,6 +51,20 @@ def header(s):
     b = s.index("@Composable\nfun CreatePostComposerCard", a)
     part = s[a:b]
     part = part.replace("Canvas(Modifier.fillMaxWidth().height(12.dp))", "Canvas(Modifier.fillMaxWidth().height(9.dp))", 1)
+    # The current screenshot shows an oversized empty blue band between the
+    # toolbar controls and the gold wave. Normalize the toolbar row to one
+    # 52dp height (remove stacked 68dp/48dp height modifiers) while preserving
+    # the status-bar inset, horizontal padding, logo and action controls.
+    row_start = part.index("Row(")
+    modifier_start = part.index("modifier = Modifier", row_start)
+    modifier_end = part.index(",\\n", modifier_start)
+    row_modifier = part[modifier_start:modifier_end]
+    import re
+    row_modifier = re.sub(r"\\.height\\(\\d+\\.dp\\)", "", row_modifier)
+    row_modifier = row_modifier.replace(".fillMaxWidth()", ".fillMaxWidth()\\n                    .height(52.dp)", 1)
+    part = part[:modifier_start] + row_modifier + part[modifier_end:]
+    if ".height(68.dp)" in part or row_modifier.count(".height(52.dp)") != 1:
+        raise SystemExit("Header height normalization failed; refusing to build with the oversized band.")
     return s[:a] + part + s[b:]
 
 edit("ui/components/SocialBariComponents.kt", header)
