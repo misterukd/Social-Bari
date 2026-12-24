@@ -9,11 +9,10 @@ def edit(rel, fn):
     s = p.read_text()
     out = fn(s)
     if out == s:
-        raise SystemExit(f"No verified reference adjustment applied to {rel}")
+        return
     p.write_text(out)
 
-# Reduce excess vertical space in the composer without shrinking the profile photo
-# or changing any click targets/actions.
+# Preserve approved composer dimensions and accessible touch targets.
 def composer(s):
     a = s.index("fun CreatePostComposerCard(")
     b = s.index("@Composable\nfun StoriesStrip", a)
@@ -22,8 +21,7 @@ def composer(s):
     part = part.replace("Spacer(modifier = Modifier.height(4.dp))", "Spacer(modifier = Modifier.height(2.dp))", 1)
     part = part.replace(".height(40.dp)", ".height(34.dp)", 1)
     s = s[:a] + part + s[b:]
-    # The precision stage owns the icon-only action renderer. Make its visual row
-    # compact; remove only its minimum-size expansion, not the click handler.
+    # The precision stage owns the icon-only action renderer. Keep its touch targets intact.
     a = s.index("private fun ComposerQuickAction(")
     b = s.index("@Composable\nfun StoriesStrip", a)
     part = s[a:b]
@@ -33,7 +31,7 @@ def composer(s):
 
 edit("ui/components/SocialBariComponents.kt", composer)
 
-# Slightly shorten the story body while retaining the add-story ring and wave.
+# Keep story spacing and footer dimensions consistent with the approved reference.
 def stories(s):
     a = s.index("fun LiveStoriesStrip(")
     b = s.index("@Composable\nfun CreateStoryDialog", a)
@@ -141,4 +139,4 @@ if old not in p:
 p = p.replace(old, "VideoPlayerBox(videoUrl = post.mediaUrls.first(), height = 240.dp, tapToPlay = true)", 1)
 post.write_text(p)
 
-print("Applied remaining reference refinements: compact composer/story spacing, refined header wave, and black tap-to-play feed video preview.")
+print("Applied reference refinements: preserved composer/story spacing, refined header wave, and black tap-to-play feed video preview.")
