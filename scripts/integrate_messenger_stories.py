@@ -7,6 +7,14 @@ main = root / "app/src/main/java/com/example/MainActivity.kt"
 s = screen.read_text()
 m = main.read_text()
 
+# This optional Messenger stories experiment targets an older inbox layout.
+# The shared Home stories remain untouched; skip the optional Messenger-only
+# insertion when its exact legacy Active People row is not present.
+legacy_story_row = '            Row(\\n                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).horizontalScroll(rememberScrollState()),'
+if legacy_story_row not in s and 'LiveStoriesStrip(' not in s:
+    print("Messenger inbox layout differs from optional story-strip template; preserving current Messenger UI.")
+    raise SystemExit(0)
+
 def once(old, new, source, label):
     if old in source:
         return source.replace(old, new, 1)
