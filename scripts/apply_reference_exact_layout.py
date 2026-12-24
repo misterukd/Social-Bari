@@ -159,10 +159,10 @@ p.write_text(s)
 
 # Stories: compact card with the large add-story portrait and a curved blue/gold footer.
 p, s = read("ui/stories/StoriesComponents.kt")
-if "import androidx.compose.foundation.Canvas\\n" not in s:
-    s = s.replace("import androidx.compose.foundation.background\\n", "import androidx.compose.foundation.Canvas\\nimport androidx.compose.foundation.background\\n", 1)
-if "import androidx.compose.ui.graphics.Path\\n" not in s:
-    s = s.replace("import androidx.compose.ui.graphics.Color\\n", "import androidx.compose.ui.graphics.Color\\nimport androidx.compose.ui.graphics.Path\\n", 1)
+if "import androidx.compose.foundation.Canvas" not in s:
+    s = s.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas" + chr(10) + "import androidx.compose.foundation.background", 1)
+if "import androidx.compose.ui.graphics.Path" not in s:
+    s = s.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color" + chr(10) + "import androidx.compose.ui.graphics.Path", 1)
 a = s.index("fun LiveStoriesStrip(")
 b = s.index("@Composable\nfun CreateStoryDialog", a)
 part = s[a:b]
@@ -219,8 +219,8 @@ p.write_text(s)
 
 # Feed filter controls: icon-only, fixed equal-height buttons like the reference.
 p, s = read("ui/home/HomeScreen.kt")
-if "import androidx.compose.foundation.layout.height\\n" not in s:
-    s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth\\n", "import androidx.compose.foundation.layout.fillMaxWidth\\nimport androidx.compose.foundation.layout.height\\n", 1)
+if "import androidx.compose.foundation.layout.height" not in s:
+    s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth" + chr(10) + "import androidx.compose.foundation.layout.height", 1)
 old = """                        label = { Text(stringResource(R.string.feed_sort_latest), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
                         modifier = Modifier.weight(1f)"""
 new = """                        label = { },
