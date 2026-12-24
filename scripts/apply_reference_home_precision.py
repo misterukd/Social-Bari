@@ -155,8 +155,8 @@ s = s.replace("size = 56.dp", "size = 72.dp", 2)
 s = s.replace(".size(22.dp)", ".size(28.dp)", 1)
 # Reference shows the add-story portrait and plus badge only (no caption text).
 import re
-part = re.sub(r'\\s*Spacer\\(modifier = Modifier\\.height\\(6\\.dp\\)\\)\\s*Text\\(\\s*text = stringResource\\(R\\.string\\.stories_add\\),.*?\\n\\s*\\)', '', part, count=1, flags=re.S)
-part = re.sub(r'\\s*Text\\(\\s*text = stringResource\\(R\\.string\\.stories_add\\),.*?\\n\\s*\\)', '', part, count=1, flags=re.S)
+part = re.sub(r'\s*Spacer\(modifier = Modifier\.height\(6\.dp\)\)\s*Text\(\s*text = stringResource\(R\.string\.stories_add\),.*?\n\s*\)', '', part, count=1, flags=re.S)
+part = re.sub(r'\s*Text\(\s*text = stringResource\(R\.string\.stories_add\),.*?\n\s*\)', '', part, count=1, flags=re.S)
 
 # Append a decorative wave at the end of the story strip, before the closing card/column braces.
 needle = '''            }
