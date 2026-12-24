@@ -847,13 +847,7 @@ print("Final approved login layout verified: radiant S header, two-tone wordmark
 # Do not replace AuthScreen.kt with the earlier Google-only mockup.
 
 
-# Apply the requested Facebook-like visual system after legacy premium patches,
-# so no earlier blue/gold styling step can overwrite the final design tokens.
-import subprocess
-subprocess.run(
-    [sys.executable, str(Path(__file__).with_name("facebook_style_redesign.py")), str(java_root)],
-    check=True
-)
+# Preserve the approved Social-Bari Blue-Gold design; do not run the Facebook-style overwrite here.
 
 
 # Keep the Messenger search field visibly outlined as requested.
