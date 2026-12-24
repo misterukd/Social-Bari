@@ -953,6 +953,9 @@ jobs:
       - name: Apply exact reference-inspired premium home layout
         run: python3 scripts/apply_reference_home_theme.py
 
+      - name: Apply reference-image precision corrections
+        run: python3 scripts/apply_reference_home_precision.py
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
