@@ -14,20 +14,31 @@ def edit(rel, fn):
 
 # Preserve approved composer dimensions and accessible touch targets.
 def composer(s):
+    import re
     a = s.index("fun CreatePostComposerCard(")
-    b = s.index("@Composable\nfun StoriesStrip", a)
+    b = s.index("@Composable\\nfun StoriesStrip", a)
     part = s[a:b]
+    # Preserve the reference card's compact outer spacing and medium avatar.
+    part = part.replace("Modifier.padding(12.dp)", "Modifier.padding(horizontal = 12.dp, vertical = 6.dp)", 1)
     part = part.replace("padding(horizontal = 12.dp, vertical = 3.dp)", "padding(horizontal = 12.dp, vertical = 6.dp)", 1)
-    part = part.replace("Spacer(modifier = Modifier.height(2.dp))", "Spacer(modifier = Modifier.height(4.dp))", 1)
-    part = part.replace(".height(40.dp)", ".height(48.dp)", 1)
     part = part.replace("size = 52.dp", "size = 56.dp", 1)
+    # Set the prompt pill's height structurally; earlier stages may leave it at 40, 48 or 58dp.
+    prompt_start = part.index("Surface(")
+    prompt_end = part.index('testTag("composer_prompt_button")', prompt_start)
+    prompt = part[prompt_start:prompt_end]
+    prompt, count = re.subn(r"\\.height\\(\\d+\\.dp\\)", ".height(48.dp)", prompt, count=1)
+    if count != 1:
+        raise SystemExit("Composer prompt height anchor missing")
+    part = part[:prompt_start] + prompt + part[prompt_end:]
     s = s[:a] + part + s[b:]
-    # The precision stage owns the icon-only action renderer. Keep its touch targets intact.
+    # The icon-only action renderer keeps a 44dp touch target and 34dp artwork.
     a = s.index("private fun ComposerQuickAction(")
-    b = s.index("@Composable\nfun StoriesStrip", a)
+    b = s.index("@Composable\\nfun StoriesStrip", a)
     part = s[a:b]
-    part = part.replace(".height(48.dp)", ".height(44.dp)", 1)
-    part = part.replace("Modifier.size(32.dp)", "Modifier.size(34.dp)", 1)
+    part, count = re.subn(r"\\.height\\(\\d+\\.dp\\)", ".height(44.dp)", part, count=1)
+    if count != 1:
+        raise SystemExit("Composer action height anchor missing")
+    part = re.sub(r"Modifier\\.size\\(\\d+\\.dp\\)", "Modifier.size(34.dp)", part, count=1)
     return s[:a] + part + s[b:]
 
 edit("ui/components/SocialBariComponents.kt", composer)
