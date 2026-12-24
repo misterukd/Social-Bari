@@ -33,29 +33,29 @@ filters = '''            item {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(26.dp))
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(26.dp))
                             .background(Brush.horizontalGradient(listOf(Color(0xFFFFF2B8), Color(0xFFFFD84D))))
                             .border(2.dp, Color(0xFFE5B82F), RoundedCornerShape(26.dp))
                             .clickable { feedViewModel.setSortMode(FeedSortMode.LATEST) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = stringResource(R.string.feed_sort_latest), tint = Color(0xFF9A6200), modifier = Modifier.size(34.dp))
+                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = stringResource(R.string.feed_sort_latest), tint = Color(0xFF9A6200), modifier = Modifier.size(30.dp))
                     }
                     Box(
-                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(26.dp))
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(26.dp))
                             .background(Color(0xFFEAF2FF)).border(2.dp, Color(0xFF9ABCF0), RoundedCornerShape(26.dp))
                             .clickable { feedViewModel.setSortMode(FeedSortMode.POPULAR) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Star, contentDescription = stringResource(R.string.feed_sort_popular), tint = Color(0xFF0646C8), modifier = Modifier.size(34.dp))
+                        Icon(Icons.Rounded.Star, contentDescription = stringResource(R.string.feed_sort_popular), tint = Color(0xFF0646C8), modifier = Modifier.size(30.dp))
                     }
                     Box(
-                        Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(26.dp))
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(26.dp))
                             .background(Color(0xFFEAF2FF)).border(2.dp, Color(0xFF9ABCF0), RoundedCornerShape(26.dp))
                             .clickable { showSavedDialog = true }.testTag("home_saved_posts_button"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Bookmark, contentDescription = stringResource(R.string.feed_saved_items_title), tint = Color(0xFF0646C8), modifier = Modifier.size(34.dp))
+                        Icon(Icons.Rounded.Bookmark, contentDescription = stringResource(R.string.feed_saved_items_title), tint = Color(0xFF0646C8), modifier = Modifier.size(30.dp))
                     }
                 }
             }
