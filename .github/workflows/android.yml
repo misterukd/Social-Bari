@@ -488,10 +488,6 @@ jobs:
           echo "Navigation color patch step reached"
           echo "Story color patch step completed"
 
-      - name: Apply Simple Premium design-system refinement
-        run: |
-          python3 build_assets/apply_simple_premium_theme.py source/socialbari_work
-
           # Strong, visible Blue-Gold card system across every Material 3 screen.
           python3 - "$PROJECT_DIR" <<'PY'
           from pathlib import Path
@@ -1374,6 +1370,10 @@ jobs:
       - name: Add Profile copy and share actions
         run: |
           python3 scripts/add_profile_share_actions.py
+
+      - name: Apply Simple Premium design-system refinement
+        run: |
+          python3 build_assets/apply_simple_premium_theme.py source/socialbari_work
 
       - name: Archive complete Android source for full theme audit
         run: |
