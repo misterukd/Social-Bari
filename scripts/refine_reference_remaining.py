@@ -157,10 +157,10 @@ components = (root / "ui/components/SocialBariComponents.kt").read_text()
 home = (root / "ui/home/HomeScreen.kt").read_text()
 stories = (root / "ui/stories/StoriesComponents.kt").read_text()
 checks = {
-    "full-height 48dp composer prompt": ".height(48.dp)" in components[components.index("fun CreatePostComposerCard("):components.index("@Composable\\nfun StoriesStrip")],
-    "56dp composer avatar": "size = 56.dp" in components[components.index("fun CreatePostComposerCard("):components.index("@Composable\\nfun StoriesStrip")],
-    "44dp composer action target": ".height(44.dp)" in components[components.index("private fun ComposerQuickAction("):components.index("@Composable\\nfun StoriesStrip")],
-    "56dp header row": ".height(56.dp)" in components[components.index("fun SocialBariTopBar("):components.index("@Composable\\nfun CreatePostComposerCard")],
+    "full-height 48dp composer prompt": ".height(48.dp)" in components[components.index("fun CreatePostComposerCard("):components.index("fun StoriesStrip(")],
+    "56dp composer avatar": "size = 56.dp" in components[components.index("fun CreatePostComposerCard("):components.index("fun StoriesStrip(")],
+    "44dp composer action target": ".height(44.dp)" in components[components.index("private fun ComposerQuickAction("):components.index("fun StoriesStrip(")],
+    "56dp header row": ".height(56.dp)" in components[components.index("fun SocialBariTopBar("):components.index("fun CreatePostComposerCard(")],
     "14dp story wave": "Canvas(Modifier.fillMaxWidth().height(14.dp))" in stories,
     "equal 44dp feed filters": home.count(".height(44.dp)") >= 3,
 }
