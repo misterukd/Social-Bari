@@ -130,8 +130,10 @@ new = '''                ComposerQuickAction(icon = Icons.Rounded.PhotoLibrary, 
                 ComposerQuickAction(icon = Icons.Rounded.Mood, label = "", tint = Color(0xFFD6A500), onClick = onComposerClick)
                 Box(Modifier.width(2.dp).height(54.dp).background(Color(0xFF9ABCF0)))
                 ComposerQuickAction(icon = Icons.Rounded.LocationOn, label = "", tint = Color(0xFF0756E8), onClick = onComposerClick)'''
-if old not in part: raise SystemExit("Composer action row anchor missing")
-part = part.replace(old, new, 1)
+if old in part:
+    part = part.replace(old, new, 1)
+elif part.count("ComposerQuickAction(") < 3 or part.count("Box(Modifier.width(1.dp)") < 2:
+    raise SystemExit("Composer action row is neither the original nor the approved icon-only layout.")
 part = part.replace("modifier = Modifier\n            .minimumInteractiveComponentSize()", "modifier = Modifier\n            .weight(1f)\n            .minimumInteractiveComponentSize()", 1)
 part = part.replace("modifier = Modifier.size(20.dp)", "modifier = Modifier.size(36.dp)", 1)
 # remove the action label Text; icon itself remains accessible through the button semantics.
