@@ -17,19 +17,30 @@ def composer(s):
     a = s.index("fun CreatePostComposerCard(")
     b = s.index("@Composable\nfun StoriesStrip", a)
     part = s[a:b]
-    part = part.replace("padding(horizontal = 12.dp, vertical = 6.dp)", "padding(horizontal = 12.dp, vertical = 3.dp)", 1)
-    part = part.replace("Spacer(modifier = Modifier.height(4.dp))", "Spacer(modifier = Modifier.height(2.dp))", 1)
-    part = part.replace(".height(40.dp)", ".height(34.dp)", 1)
+    part = part.replace("padding(horizontal = 12.dp, vertical = 3.dp)", "padding(horizontal = 12.dp, vertical = 6.dp)", 1)
+    part = part.replace("Spacer(modifier = Modifier.height(2.dp))", "Spacer(modifier = Modifier.height(4.dp))", 1)
+    part = part.replace(".height(40.dp)", ".height(48.dp)", 1)
     s = s[:a] + part + s[b:]
     # The precision stage owns the icon-only action renderer. Keep its touch targets intact.
     a = s.index("private fun ComposerQuickAction(")
     b = s.index("@Composable\nfun StoriesStrip", a)
     part = s[a:b]
-    part = part.replace(".height(48.dp)", ".height(36.dp)", 1)
-    part = part.replace("            .minimumInteractiveComponentSize()\n", "", 1)
+    part = part.replace(".height(48.dp)", ".height(44.dp)", 1)
+    part = part.replace("Modifier.size(32.dp)", "Modifier.size(34.dp)", 1)
     return s[:a] + part + s[b:]
 
 edit("ui/components/SocialBariComponents.kt", composer)
+
+# Keep the Home filter pills equal-sized and close to the approved 1st screenshot.
+def filters(s):
+    a = s.index("LiveStoriesStrip(")
+    b = s.index("when (val ui = feedState)", a)
+    part = s[a:b]
+    part = part.replace(".height(40.dp)", ".height(44.dp)")
+    part = part.replace(".height(48.dp)", ".height(44.dp)")
+    return s[:a] + part + s[b:]
+
+edit("ui/home/HomeScreen.kt", filters)
 
 # Keep story spacing and footer dimensions consistent with the approved reference.
 def stories(s):
@@ -37,7 +48,7 @@ def stories(s):
     b = s.index("@Composable\nfun CreateStoryDialog", a)
     part = s[a:b]
     part = part.replace("padding(top = 4.dp, bottom = 4.dp)", "padding(top = 1.dp, bottom = 1.dp)", 1)
-    part = part.replace("Canvas(Modifier.fillMaxWidth().height(14.dp))", "Canvas(Modifier.fillMaxWidth().height(18.dp))", 1)
+    part = part.replace("Canvas(Modifier.fillMaxWidth().height(18.dp))", "Canvas(Modifier.fillMaxWidth().height(14.dp))", 1)
     return s[:a] + part + s[b:]
 
 edit("ui/stories/StoriesComponents.kt", stories)
@@ -48,7 +59,7 @@ def header(s):
     a = s.index("fun SocialBariTopBar(")
     b = s.index("@Composable\nfun CreatePostComposerCard", a)
     part = s[a:b]
-    part = part.replace("Canvas(Modifier.fillMaxWidth().height(12.dp))", "Canvas(Modifier.fillMaxWidth().height(9.dp))", 1)
+    part = part.replace("Canvas(Modifier.fillMaxWidth().height(9.dp))", "Canvas(Modifier.fillMaxWidth().height(12.dp))", 1)
     # The current screenshot shows an oversized empty blue band between the
     # toolbar controls and the gold wave. Normalize the toolbar row to one
     # 52dp height (remove stacked 68dp/48dp height modifiers) while preserving
@@ -60,6 +71,8 @@ def header(s):
     import re
     row_modifier = re.sub(r"\.height\(\d+\.dp\)", "", row_modifier)
     row_modifier = row_modifier.replace(".fillMaxWidth()", ".fillMaxWidth()\n                    .height(52.dp)", 1)
+    part = part[:modifier_start] + row_modifier + part[modifier_end:]
+    row_modifier = row_modifier.replace(".padding(horizontal = 14.dp, vertical = 2.dp)", ".padding(horizontal = 14.dp)", 1)
     part = part[:modifier_start] + row_modifier + part[modifier_end:]
     if ".height(68.dp)" in part or row_modifier.count(".height(52.dp)") != 1:
         raise SystemExit("Header height normalization failed; refusing to build with the oversized band.")
@@ -138,5 +151,21 @@ if old not in p:
     raise SystemExit("Feed post video call anchor missing")
 p = p.replace(old, "VideoPlayerBox(videoUrl = post.mediaUrls.first(), height = 240.dp, tapToPlay = true)", 1)
 post.write_text(p)
+
+# Hard checks: fail the build rather than silently shipping a mismatched home layout.
+components = (root / "ui/components/SocialBariComponents.kt").read_text()
+home = (root / "ui/home/HomeScreen.kt").read_text()
+stories = (root / "ui/stories/StoriesComponents.kt").read_text()
+checks = {
+    "full-height 48dp composer prompt": ".height(48.dp)" in components[components.index("fun CreatePostComposerCard("):components.index("@Composable\\nfun StoriesStrip")],
+    "56dp composer avatar": "size = 56.dp" in components[components.index("fun CreatePostComposerCard("):components.index("@Composable\\nfun StoriesStrip")],
+    "44dp composer action target": ".height(44.dp)" in components[components.index("private fun ComposerQuickAction("):components.index("@Composable\\nfun StoriesStrip")],
+    "56dp header row": ".height(56.dp)" in components[components.index("fun SocialBariTopBar("):components.index("@Composable\\nfun CreatePostComposerCard")],
+    "14dp story wave": "Canvas(Modifier.fillMaxWidth().height(14.dp))" in stories,
+    "equal 44dp feed filters": home.count(".height(44.dp)") >= 3,
+}
+failed = [name for name, ok in checks.items() if not ok]
+if failed:
+    raise SystemExit("Approved first-reference layout verification failed: " + ", ".join(failed))
 
 print("Applied reference refinements: preserved composer/story spacing, refined header wave, and black tap-to-play feed video preview.")
