@@ -70,11 +70,11 @@ def header(s):
     row_modifier = part[modifier_start:modifier_end]
     import re
     row_modifier = re.sub(r"\.height\(\d+\.dp\)", "", row_modifier)
-    row_modifier = row_modifier.replace(".fillMaxWidth()", ".fillMaxWidth()\n                    .height(52.dp)", 1)
+    row_modifier = row_modifier.replace(".fillMaxWidth()", ".fillMaxWidth()\n                    .height(56.dp)", 1)
     part = part[:modifier_start] + row_modifier + part[modifier_end:]
     row_modifier = row_modifier.replace(".padding(horizontal = 14.dp, vertical = 2.dp)", ".padding(horizontal = 14.dp)", 1)
     part = part[:modifier_start] + row_modifier + part[modifier_end:]
-    if ".height(68.dp)" in part or row_modifier.count(".height(52.dp)") != 1:
+    if ".height(68.dp)" in part or row_modifier.count(".height(56.dp)") != 1:
         raise SystemExit("Header height normalization failed; refusing to build with the oversized band.")
     return s[:a] + part + s[b:]
 
