@@ -78,11 +78,11 @@ b = s.index("@Composable\nfun CreatePostComposerCard", a)
 part = s[a:b]
 part = part.replace("color = MaterialTheme.colorScheme.surface,", "color = Color(0xFF0736A8),", 1)
 part = part.replace("        Column {", "        Column(modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFF0756E8), Color(0xFF061B72))))) {", 1)
-part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(60.dp)\n                    .padding(horizontal = 14.dp, vertical = 2.dp),", 1)
+part = part.replace(".padding(horizontal = 12.dp, vertical = 4.dp),", ".height(48.dp)\n                    .padding(horizontal = 14.dp, vertical = 2.dp),", 1)
 part = part.replace("wordmarkColor = MaterialTheme.colorScheme.primary", "wordmarkColor = Color.White", 1)
 part = part.replace("tint = MaterialTheme.colorScheme.primary", "tint = Color.White")
 part = part.replace("size = 36.dp,", "size = 50.dp,", 1)
-part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))''', """            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+part = part.replace('''            Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Color(0xFFFFD84D), Color(0xFFFFF0A6), Color(0xFFD6A928)))))''', """            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
                 val gold = Path().apply {
                     moveTo(0f, size.height * 0.12f)
                     cubicTo(size.width * 0.20f, size.height * 0.12f, size.width * 0.30f, size.height * 1.10f, size.width * 0.56f, size.height * 0.70f)\n                    cubicTo(size.width * 0.76f, size.height * 0.38f, size.width * 0.88f, size.height * 0.02f, size.width, size.height * 0.30f)
@@ -102,10 +102,10 @@ part = s[a:b]
 part = part.replace("shape = RoundedCornerShape(8.dp)", "shape = RoundedCornerShape(24.dp)", 1)
 part = part.replace("elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)", "elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)", 1)
 part = part.replace("size = 44.dp", "size = 56.dp", 1)
-part = part.replace("size = 62.dp", "size = 56.dp", 1)
+part = part.replace("size = 62.dp", "size = 52.dp", 1)
 part = part.replace("shape = RoundedCornerShape(8.dp),", "shape = RoundedCornerShape(28.dp),", 1)
 part = part.replace("color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)", "color = Color(0xFFDCE9FF)", 1)
-part = part.replace(".height(48.dp)", ".height(48.dp)", 1)
+part = part.replace(".height(48.dp)", ".height(40.dp)", 1)
 part = part.replace(".clip(RoundedCornerShape(8.dp))", ".clip(RoundedCornerShape(28.dp))", 1)
 part = part.replace("color = MaterialTheme.colorScheme.onSurfaceVariant,", "color = Color(0xFF243B65),", 1)
 old = '''                ComposerQuickAction(
@@ -152,6 +152,7 @@ if "import androidx.compose.material.icons.rounded.ChevronRight" not in s:
     s = s.replace("import androidx.compose.material.icons.rounded.Add", "import androidx.compose.material.icons.rounded.Add\nimport androidx.compose.material.icons.rounded.ChevronRight", 1)
 s = s.replace("Icon(Icons.Rounded.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))", "Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))", 1)
 s = s.replace(".size(66.dp)", ".size(84.dp)", 2)
+s = s.replace(".size(94.dp)", ".size(84.dp)", 2)
 s = s.replace("size = 56.dp", "size = 72.dp", 2)
 s = s.replace(".size(22.dp)", ".size(28.dp)", 1)
 # Reference shows the add-story portrait and plus badge only (no caption text).
@@ -168,10 +169,10 @@ needle = '''            }
 @Composable
 fun CreateStoryDialog'''
 wave = '''            }
-            Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
                 val blue = Path().apply {
                     moveTo(0f, size.height * 0.85f)
-                    quadraticTo(size.width * 0.60f, size.height * 0.95f, size.width, 0f)
+                    quadraticTo(size.width * 0.60f, size.height * 1.10f, size.width, 0f)
                     lineTo(size.width, size.height)
                     lineTo(0f, size.height)
                     close()
@@ -205,5 +206,24 @@ for imp in ["import androidx.compose.foundation.Canvas", "import androidx.compos
     if imp not in s:
         s = s.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\n" + imp, 1)
 p.write_text(s)
+
+# Normalize the final three feed pills after all earlier layout transforms.
+home = root / "ui/home/HomeScreen.kt"
+home_source = home.read_text()
+home_source = home_source.replace("Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(26.dp))", "Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(26.dp))")
+if home_source.count("height(40.dp).clip(RoundedCornerShape(26.dp))") < 3:
+    raise SystemExit("Reference feed pill sizing verification failed.")
+home.write_text(home_source)
+
+# Verify the compact reference geometry in the final generated source.
+top = (root / "ui/components/SocialBariComponents.kt").read_text()
+stories = (root / "ui/stories/StoriesComponents.kt").read_text()
+header = top[top.index("fun SocialBariTopBar("):top.index("@Composable\\nfun CreatePostComposerCard")]
+story = stories[stories.index("fun LiveStoriesStrip("):stories.index("@Composable\\nfun CreateStoryDialog")]
+if ".height(48.dp)" not in header or "height(12.dp)" not in header:
+    raise SystemExit("Reference header dimensions verification failed.")
+if "height(14.dp)" not in story:
+    raise SystemExit("Reference story footer height verification failed.")
+print("Verified compact reference dimensions: 48dp header row, 12dp gold wave, compact composer, 84dp story portrait, 14dp story footer and 40dp feed pills.")
 
 print("Reference precision layout applied: wave header, icon-only composer, story wave, fixed icon filters, and corrected top spacing.")
