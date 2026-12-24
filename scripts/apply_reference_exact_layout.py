@@ -168,7 +168,7 @@ b = s.index("@Composable\nfun CreateStoryDialog", a)
 part = s[a:b]
 part = part.replace("shape = RoundedCornerShape(22.dp)", "shape = RoundedCornerShape(24.dp)", 1)
 part = part.replace("Column {", "Column {", 1)
-part = part.replace("padding(horizontal = 18.dp, vertical = 14.dp)", "padding(horizontal = 18.dp, vertical = 11.dp)", 1)
+part = part.replace("padding(horizontal = 18.dp, vertical = 14.dp)", "padding(horizontal = 18.dp, vertical = 7.dp)", 1)
 part = part.replace("Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color.White, Color(0xFFF1F6FF)))).padding(vertical = 16.dp))", "Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color.White, Color(0xFFF1F6FF)))).padding(top = 4.dp, bottom = 4.dp))", 1)
 part = part.replace(".size(82.dp)", ".size(94.dp)")
 part = part.replace("size = 70.dp", "size = 82.dp")
@@ -186,7 +186,8 @@ if oldlabel in part:
 # Increase add-story tile width and give the image reference-like breathing room.
 part = part.replace(".width(84.dp)", ".width(132.dp)", 1)
 part = part.replace(".padding(vertical = 4.dp)", ".padding(vertical = 4.dp)", 1)
-# The following precision step draws the single reference-style story footer wave.\ns = s[:a] + part + s[b:]
+# The following precision step draws the single reference-style story footer wave.
+s = s[:a] + part + s[b:]
 p.write_text(s)
 
 # Feed filter controls: icon-only, fixed equal-height buttons like the reference.
