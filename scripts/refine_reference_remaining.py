@@ -20,6 +20,7 @@ def composer(s):
     part = part.replace("padding(horizontal = 12.dp, vertical = 3.dp)", "padding(horizontal = 12.dp, vertical = 6.dp)", 1)
     part = part.replace("Spacer(modifier = Modifier.height(2.dp))", "Spacer(modifier = Modifier.height(4.dp))", 1)
     part = part.replace(".height(40.dp)", ".height(48.dp)", 1)
+    part = part.replace("size = 52.dp", "size = 56.dp", 1)
     s = s[:a] + part + s[b:]
     # The precision stage owns the icon-only action renderer. Keep its touch targets intact.
     a = s.index("private fun ComposerQuickAction(")
