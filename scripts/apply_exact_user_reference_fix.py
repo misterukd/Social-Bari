@@ -59,7 +59,7 @@ home.write_text(s)
 # of whitespace/indentation and keep only one status-bar inset.
 s = components.read_text()
 a = s.index("fun SocialBariTopBar(")
-b = s.index("@Composable\\nfun CreatePostComposerCard", a)
+b = s.index("@Composable\nfun CreatePostComposerCard", a)
 part = s[a:b]
 
 # Put the status-bar inset on the whole header container when it has not
