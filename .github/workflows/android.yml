@@ -966,6 +966,8 @@ jobs:
 
       - name: Refine remaining reference details and tap-to-play video preview
         run: python3 scripts/refine_reference_remaining.py
+      - name: Apply final screenshot-matched home UI revision
+        run: python3 scripts/apply_reference_home_revision.py
 
       - name: Run Compose theme verification tests
         env:
