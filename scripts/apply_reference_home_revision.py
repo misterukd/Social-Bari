@@ -86,51 +86,6 @@ def composer(s):
                         "Spacer(modifier = Modifier.height(10.dp))", 1)
     part = part.replace("Spacer(modifier = Modifier.height(8.dp))",
                         "Spacer(modifier = Modifier.height(4.dp))", 1)
-    old = '''            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                ComposerQuickAction(
-                    icon = Icons.Rounded.PhotoLibrary,
-                    label = stringResource(R.string.composer_photo),
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    onClick = onComposerClick
-                )
-                ComposerQuickAction(
-                    icon = Icons.Rounded.Mood,
-                    label = stringResource(R.string.composer_feeling),
-                    tint = MaterialTheme.colorScheme.secondary,
-                    onClick = onComposerClick
-                )
-                ComposerQuickAction(
-                    icon = Icons.Rounded.LocationOn,
-                    label = stringResource(R.string.composer_location),
-                    tint = MaterialTheme.colorScheme.primary,
-                    onClick = onComposerClick
-                )
-            }'''
-    new = '''            Row(modifier = Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    IconButton(onClick = onComposerClick) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = stringResource(R.string.composer_photo), tint = Color(0xFF0755D9), modifier = Modifier.size(30.dp))
-                    }
-                }
-                Box(Modifier.width(1.dp).height(32.dp).background(Color(0xFF9CB7DC)))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    IconButton(onClick = onComposerClick) {
-                        Icon(Icons.Rounded.Mood, contentDescription = stringResource(R.string.composer_feeling), tint = Color(0xFFD5A928), modifier = Modifier.size(30.dp))
-                    }
-                }
-                Box(Modifier.width(1.dp).height(32.dp).background(Color(0xFF9CB7DC)))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    IconButton(onClick = onComposerClick) {
-                        Icon(Icons.Rounded.LocationOn, contentDescription = stringResource(R.string.composer_location), tint = Color(0xFF0755D9), modifier = Modifier.size(30.dp))
-                    }
-                }
-            }'''
-    if old not in part:
-        raise SystemExit("Composer action row anchor missing.")
-    part = part.replace(old, new, 1)
     return s[:a] + part + s[b:]
 
 def stories(s):
