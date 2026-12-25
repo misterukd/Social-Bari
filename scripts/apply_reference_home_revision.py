@@ -198,28 +198,22 @@ def nav(s):
     if old not in s:
         raise SystemExit("Bottom navigation container anchor missing.")
     s = s.replace(old, new, 1)
-    old = '''                                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },
-                                    label = { Text(label) },
-                          colors = NavigationBarItemDefaults.colors(
-                              selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                              selectedTextColor = MaterialTheme.colorScheme.secondary,
-                              indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                              unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                              unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                          ),'''
-    new = '''                                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(27.dp)) },
-                                    label = null,
-                                    alwaysShowLabel = false,
-                          colors = NavigationBarItemDefaults.colors(
-                              selectedIconColor = Color(0xFF5B3C00),
-                              selectedTextColor = Color(0xFF5B3C00),
-                              indicatorColor = Color(0xFFFFE9A0),
-                              unselectedIconColor = Color.White,
-                              unselectedTextColor = Color.White
-                          ),'''
-    if old not in s:
-        raise SystemExit("Bottom navigation item anchor missing.")
-    return s.replace(old, new, 1)
+    old_icon = 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },'
+    if old_icon in s:
+        s = s.replace(old_icon, 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(27.dp)) },', 1)
+    elif 'modifier = Modifier.size(27.dp)' not in s:
+        raise SystemExit("Bottom navigation icon anchor missing.")
+    # An earlier approved workflow step may already have made the bar icon-only.
+    if 'label = { Text(label) },' in s:
+        s = s.replace('label = { Text(label) },', 'label = null,\n                                    alwaysShowLabel = false,', 1)
+    elif 'label = null,' not in s:
+        raise SystemExit("Bottom navigation label state is unknown.")
+    s = s.replace('selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,', 'selectedIconColor = Color(0xFF5B3C00),', 1)
+    s = s.replace('selectedTextColor = MaterialTheme.colorScheme.secondary,', 'selectedTextColor = Color(0xFF5B3C00),', 1)
+    s = s.replace('indicatorColor = MaterialTheme.colorScheme.secondaryContainer,', 'indicatorColor = Color(0xFFFFE9A0),', 1)
+    s = s.replace('unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,', 'unselectedIconColor = Color.White,', 1)
+    s = s.replace('unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant', 'unselectedTextColor = Color.White', 1)
+    return s
 
 def palette(s):
     values = {
