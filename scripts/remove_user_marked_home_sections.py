@@ -40,42 +40,20 @@ a = components.index("fun SocialBariTopBar(")
 b = components.index("@Composable\nfun CreatePostComposerCard", a)
 topbar = components[a:b]
 
-# The gold strip is drawn by the sole Canvas in this top-bar function.
-if "Canvas(" in topbar:
-    canvas_at = topbar.index("Canvas(")
-    open_at = topbar.index("(", canvas_at)
-    depth = 0
-    in_string = False
-    escaped = False
-    close_at = None
-    for i in range(open_at, len(topbar)):
-        ch = topbar[i]
-        if in_string:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_string = False
-            continue
-        if ch == '"':
-            in_string = True
-        elif ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-            if depth == 0:
-                close_at = i + 1
-                break
-    if close_at is None:
-        raise SystemExit("Header gold-wave Canvas parentheses are unbalanced.")
-    line_start = topbar.rfind("\n", 0, canvas_at) + 1
-    line_end = topbar.find("\n", close_at)
-    if line_end < 0:
-        line_end = close_at
-    else:
-        line_end += 1
-    topbar = topbar[:line_start] + topbar[line_end:]
+# The gold strip is drawn by a Canvas in this top-bar function. Keep the
+# Canvas call and its drawing lambda syntactically intact, but collapse its
+# height to zero so the decorative separator is not visible.
+import re
+canvas_matches = list(re.finditer(r"Canvas\\((.*?)\\)\\s*\\{", topbar, re.DOTALL))
+if len(canvas_matches) > 1:
+    raise SystemExit(f"Expected at most one top-bar decorative Canvas, found {len(canvas_matches)}.")
+if canvas_matches:
+    match = canvas_matches[0]
+    args = match.group(1)
+    args_new, n = re.subn(r"\\.height\\(\\s*\\d+(?:\\.\\d+)?\\.dp\\s*\\)", ".height(0.dp)", args, count=1)
+    if n != 1:
+        raise SystemExit("Could not safely collapse the decorative header Canvas height.")
+    topbar = topbar[:match.start(1)] + args_new + topbar[match.end(1):]
     components = components[:a] + topbar + components[b:]
     components_path.write_text(components)
 
@@ -89,7 +67,7 @@ if any(x in remaining for x in ("FeedSortMode.LATEST", "FeedSortMode.POPULAR", "
 topbar_check = components_path.read_text()
 a = topbar_check.index("fun SocialBariTopBar(")
 b = topbar_check.index("@Composable\nfun CreatePostComposerCard", a)
-if "Canvas(" in topbar_check[a:b]:
-    raise SystemExit("Decorative header separator remains in SocialBariTopBar.")
+if re.search(r"Canvas\\(.*?\\.height\\(\\s*(?!0\\.dp)\\d+(?:\\.\\d+)?\\.dp\\s*\\)", topbar_check[a:b], re.DOTALL):
+    raise SystemExit("Decorative header Canvas still has visible height.")
 
 print("Removed the marked gold header separator and the complete Fire / Star / Bookmark filter row. Composer, Stories, posts, and bottom navigation remain unchanged.")
