@@ -974,8 +974,6 @@ jobs:
         run: python3 scripts/remove_user_marked_home_sections.py
       - name: Apply app-wide compact UI scale
         run: python3 scripts/apply_compact_ui_scale.py
-      - name: Apply fit-to-screen Home layout
-        run: python3 scripts/apply_home_fit_layout.py
 
       - name: Run Compose theme verification tests
         env:
