@@ -21,11 +21,11 @@ else:
     marker = next(n for n in needles if n in segment)
     pos = segment.index(marker)
     item_start = segment.rfind("            item {", 0, pos)
-    item_end = segment.find("\n            when (val ui = feedState)", 0)
-    if item_start < 0 or item_end < 0:
+    item_end = len(segment)
+    if item_start < 0:
         raise SystemExit("Could not safely locate the complete feed filter item.")
     # Confirm this item is the Fire / Star / Bookmark row before deleting it.
-    candidate = segment[item_start:]
+    candidate = segment[item_start:item_end]
     if not all(x in candidate for x in needles):
         raise SystemExit("Filter item boundary does not contain all three marked controls.")
     home = home[:stories_at + item_start] + home[stories_at + item_end:]
