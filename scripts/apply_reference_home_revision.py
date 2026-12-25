@@ -196,9 +196,13 @@ def nav(s):
                             containerColor = Color(0xFF082F91),
                             windowInsets = WindowInsets.navigationBars
                         ) {'''
-    if old not in s:
-        raise SystemExit("Bottom navigation container anchor missing.")
-    s = s.replace(old, new, 1)
+    if old in s:
+        s = s.replace(old, new, 1)
+    else:
+        # The earlier reference-layout pass already replaced this NavigationBar.
+        # Keep its verified 72dp royal-blue, icon-only implementation.
+        if "NavigationBar(" not in s or "label = null," not in s:
+            raise SystemExit("Bottom navigation is neither legacy nor already reference-styled.")
     old_icon = 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },'
     if old_icon in s:
         s = s.replace(old_icon, 'icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label, modifier = Modifier.size(27.dp)) },', 1)
