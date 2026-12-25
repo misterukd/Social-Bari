@@ -968,6 +968,8 @@ jobs:
         run: python3 scripts/refine_reference_remaining.py
       - name: Apply final screenshot-matched home UI revision
         run: python3 scripts/apply_reference_home_revision.py
+      - name: Match the supplied final Home reference (remove hero, restore full header)
+        run: python3 scripts/apply_exact_user_reference_fix.py
 
       - name: Run Compose theme verification tests
         env:
