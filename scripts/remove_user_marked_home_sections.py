@@ -44,13 +44,13 @@ topbar = components[a:b]
 # Canvas call and its drawing lambda syntactically intact, but collapse its
 # height to zero so the decorative separator is not visible.
 import re
-canvas_matches = list(re.finditer(r"Canvas\\((.*?)\\)\\s*\\{", topbar, re.DOTALL))
+canvas_matches = list(re.finditer(r"Canvas\((.*?)\)\s*\{", topbar, re.DOTALL))
 if len(canvas_matches) > 1:
     raise SystemExit(f"Expected at most one top-bar decorative Canvas, found {len(canvas_matches)}.")
 if canvas_matches:
     match = canvas_matches[0]
     args = match.group(1)
-    args_new, n = re.subn(r"\\.height\\(\\s*\\d+(?:\\.\\d+)?\\.dp\\s*\\)", ".height(0.dp)", args, count=1)
+    args_new, n = re.subn(r"\.height\(\s*\d+(?:\.\d+)?\.dp\s*\)", ".height(0.dp)", args, count=1)
     if n != 1:
         raise SystemExit("Could not safely collapse the decorative header Canvas height.")
     topbar = topbar[:match.start(1)] + args_new + topbar[match.end(1):]
@@ -67,7 +67,7 @@ if any(x in remaining for x in ("FeedSortMode.LATEST", "FeedSortMode.POPULAR", "
 topbar_check = components_path.read_text()
 a = topbar_check.index("fun SocialBariTopBar(")
 b = topbar_check.index("@Composable\nfun CreatePostComposerCard", a)
-if re.search(r"Canvas\\(.*?\\.height\\(\\s*(?!0\\.dp)\\d+(?:\\.\\d+)?\\.dp\\s*\\)", topbar_check[a:b], re.DOTALL):
+if re.search(r"Canvas\(.*?\.height\(\s*(?!0\.dp)\d+(?:\.\d+)?\.dp\s*\)", topbar_check[a:b], re.DOTALL):
     raise SystemExit("Decorative header Canvas still has visible height.")
 
 print("Removed the marked gold header separator and the complete Fire / Star / Bookmark filter row. Composer, Stories, posts, and bottom navigation remain unchanged.")
