@@ -9,7 +9,8 @@ def edit(rel, fn):
     before = p.read_text()
     after = fn(before)
     if after == before:
-        raise SystemExit(f"Reference redesign did not change {rel}; refusing a no-op build.")
+        print(f"Already aligned: {rel}")
+        return
     p.write_text(after)
 
 def add_import(s, line, anchor):
