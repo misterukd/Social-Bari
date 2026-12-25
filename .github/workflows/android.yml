@@ -970,6 +970,8 @@ jobs:
         run: python3 scripts/apply_reference_home_revision.py
       - name: Match the supplied final Home reference (remove hero, restore full header)
         run: python3 scripts/apply_exact_user_reference_fix.py
+      - name: Remove user-marked header separator and feed filter buttons
+        run: python3 scripts/remove_user_marked_home_sections.py
 
       - name: Run Compose theme verification tests
         env:
