@@ -54,38 +54,35 @@ if "Your community, closer." in s or "Share moments. Stay connected." in s:
     raise SystemExit("Unwanted Home promotional banner text remains.")
 home.write_text(s)
 
-# Give the complete top header its own status-bar inset. The old modifier put
-# statusBarsPadding inside a fixed-height row, shrinking/cropping the logo row.
+# Restore the full logo/header row. Earlier reference scripts may have
+# changed the exact modifier chain, so normalize the row height independently
+# of whitespace/indentation and keep only one status-bar inset.
 s = components.read_text()
 a = s.index("fun SocialBariTopBar(")
-b = s.index("@Composable\nfun CreatePostComposerCard", a)
+b = s.index("@Composable\\nfun CreatePostComposerCard", a)
 part = s[a:b]
-part = part.replace(
-    "modifier = modifier.fillMaxWidth(),",
-    "modifier = modifier.fillMaxWidth().statusBarsPadding(),",
-    1
-)
-part = part.replace(
-    ".statusBarsPadding()\n                    .height(68.dp)",
-    ".height(68.dp)",
-    1
-)
-part = part.replace(
-    ".statusBarsPadding()\n                    .height(48.dp)",
-    ".height(68.dp)",
-    1
-)
-part = part.replace(
-    ".height(48.dp)\n                    .padding(horizontal = 14.dp, vertical = 2.dp)",
-    ".height(68.dp)\n                    .padding(horizontal = 14.dp, vertical = 2.dp)",
-    1
-)
-if "modifier = modifier.fillMaxWidth().statusBarsPadding()" not in part:
-    raise SystemExit("Top header status-bar inset could not be relocated.")
-if ".height(68.dp)" not in part:
-    raise SystemExit("Full-height Social Bari header row was not applied.")
-if ".statusBarsPadding()" in part and "modifier = modifier.fillMaxWidth().statusBarsPadding()" not in part:
-    raise SystemExit("A second status-bar inset remains inside the header row.")
+
+# Put the status-bar inset on the whole header container when it has not
+# already been applied there.
+outer = "modifier = modifier.fillMaxWidth(),"
+outer_inset = "modifier = modifier.fillMaxWidth().statusBarsPadding(),"
+if outer in part:
+    part = part.replace(outer, outer_inset, 1)
+
+# Remove nested insets from the fixed-height logo row and normalize any
+# legacy 48/52dp row to the intended 68dp reference height.
+part = part.replace(".statusBarsPadding()", "", 1) if part.count(".statusBarsPadding()") > 1 else part
+part = part.replace("height(48.dp)", "height(68.dp)")
+part = part.replace("height(52.dp)", "height(68.dp)")
+part = part.replace("height(56.dp)", "height(68.dp)")
+
+if "height(68.dp)" not in part:
+    raise SystemExit("Could not locate the Social Bari logo row height to expand.")
+if "statusBarsPadding()" not in part:
+    raise SystemExit("Top header status-bar inset is missing.")
+if part.count("statusBarsPadding()") > 1:
+    raise SystemExit("Duplicate status-bar inset remains in the header.")
+
 s = s[:a] + part + s[b:]
 components.write_text(s)
 
