@@ -41,7 +41,6 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
           PROJECT_DIR="source/socialbari_work"
-          python3 scripts/patch_messenger_brand_icon.py "$PROJECT_DIR"
           # Repair escaped newlines in every Messenger Kotlin package/import header
           # before any feature script reads or rewrites those files.
           python3 - "$PROJECT_DIR/app/src/main/java/com/example/ui/messenger" <<'PY'
@@ -1044,6 +1043,10 @@ jobs:
             source/socialbari_work/app/build/test-results/testDebugUnitTest/**
           if-no-files-found: warn
 
+
+      - name: Apply Social Bari Messenger brand icon
+        run: |
+          python3 scripts/patch_messenger_brand_icon.py source/socialbari_work
 
       - name: Build Android APK
         run: |
