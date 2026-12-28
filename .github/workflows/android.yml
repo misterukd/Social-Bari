@@ -1054,6 +1054,9 @@ jobs:
       - name: Apply Facebook-inspired Social Bari Feed layout
         run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
 
+      - name: Apply final user screenshot-matched Facebook Home reference
+        run: python3 scripts/apply_final_facebook_home_reference.py
+
       - name: Verify final Facebook-style UI source and archive the patched source
         run: |
           BASE="source/socialbari_work/app/src/main/java/com/example"
