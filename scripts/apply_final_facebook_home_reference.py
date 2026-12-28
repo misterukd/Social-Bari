@@ -13,7 +13,7 @@ fun SocialBariTopBar(fullName:String,photoUrl:String?,onSearchClick:()->Unit,onM
    if (isHome) {
     IconButton(onClick=onMenuClick,modifier=Modifier.size(42.dp).testTag("topbar_menu_button")) { Icon(Icons.Rounded.Menu,contentDescription="Menu",tint=Color(0xFF050505),modifier=Modifier.size(30.dp)) }
     Text("Feed",modifier=Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium,color=Color(0xFF050505),fontWeight=FontWeight.Bold,maxLines=1)
-    IconButton(onClick=onCreatePostClick,modifier=Modifier.size(42.dp).testTag("topbar_create_button")) { Icon(Icons.Rounded.Add,contentDescription="Create",tint=Color(0xFF050505),modifier=Modifier.size(30.dp)) }
+    IconButton(onClick=onCreatePostClick,modifier=Modifier.size(42.dp).testTag("topbar_create_button")) { Icon(Icons.Rounded.AddCircleOutline,contentDescription="Create",tint=Color(0xFF050505),modifier=Modifier.size(36.dp)) }
     IconButton(onClick=onSearchClick,modifier=Modifier.size(42.dp).testTag("topbar_search_button")) { Icon(Icons.Rounded.Search,contentDescription=stringResource(R.string.cd_search),tint=Color(0xFF050505),modifier=Modifier.size(30.dp)) }
     IconButton(onClick=onMessengerClick,modifier=Modifier.size(42.dp).testTag("topbar_messenger_button")) { MessengerBrandIcon(modifier=Modifier.size(30.dp),contentDescription=stringResource(R.string.cd_messenger)) }
    } else {
@@ -27,6 +27,11 @@ fun SocialBariTopBar(fullName:String,photoUrl:String?,onSearchClick:()->Unit,onM
 }
 '''
 s = s[:a] + new + s[b:]
+add_import = "import androidx.compose.material.icons.rounded.AddCircleOutline"
+if add_import not in s:
+    package_end = s.find("\n")
+    if package_end < 0: raise SystemExit("Components package declaration missing")
+    s = s[:package_end + 1] + add_import + "\n" + s[package_end + 1:]
 # Avoid duplicate Menu imports introduced by previous UI passes.
 lines=s.splitlines(); seen=set(); out=[]
 for line in lines:
