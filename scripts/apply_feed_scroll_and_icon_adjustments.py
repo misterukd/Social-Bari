@@ -15,7 +15,7 @@ def add_import(source, statement):
     package = re.search(r"(?m)^package [^\n]+\n", source)
     if not package:
         raise SystemExit("Kotlin package declaration missing while adding " + statement)
-    return source[:package.end()] + "\n" + statement + source[package.end():]
+    return source[:package.end()] + statement + "\n" + source[package.end():]
 
 def matching_brace(source, open_at):
     depth = 0
@@ -96,38 +96,32 @@ if "onScroll: (Boolean) -> Unit" not in home:
 
 home = add_import(home, "import androidx.compose.runtime.snapshotFlow")
 home = add_import(home, "import androidx.compose.foundation.lazy.rememberLazyListState")
-# Locate the first LazyColumn belonging to HomeScreen.
+# Locate the real HomeScreen body using the complete function signature.
 home_start = home.index("fun HomeScreen(")
-lazy_at = home.find("LazyColumn(", home_start)
-if lazy_at < 0:
-    raise SystemExit("HomeScreen LazyColumn not found.")
-lazy_open = lazy_at + len("LazyColumn(")
-lazy_close = matching_brace(home, home.index("{", lazy_open)) if "{" in home[lazy_open:] else -1
-# Insert list state at the start of HomeScreen's body, once.
-body_open = home.index("{", home.index(")", home_start))
-if "val feedListState = rememberLazyListState()" not in home[body_open:lazy_at]:
+sig = re.search(r"(@Composable\s+fun HomeScreen\s*\()(.*?)(\)\s*\{)", home, re.S)
+if not sig:
+    raise SystemExit("HomeScreen composable signature not found.")
+body_open = sig.end(3) - 1
+if "val feedListState = rememberLazyListState()" not in home[body_open:body_open+900]:
     home = home[:body_open+1] + """
     val feedListState = rememberLazyListState()
     LaunchedEffect(feedListState) {
         var previousPosition = 0
         snapshotFlow { feedListState.firstVisibleItemIndex * 100000 + feedListState.firstVisibleItemScrollOffset }
             .collect { position ->
-                if (position <= 0) {
-                    onScroll(false)
-                } else if (position > previousPosition) {
-                    onScroll(true)
-                } else if (position < previousPosition) {
-                    onScroll(false)
-                }
+                if (position <= 0) onScroll(false)
+                else if (position > previousPosition) onScroll(true)
+                else if (position < previousPosition) onScroll(false)
                 previousPosition = position
             }
     }
 """ + home[body_open+1:]
-# Recompute first LazyColumn after insertion and attach the state.
-lazy_at = home.find("LazyColumn(", home.index("fun HomeScreen("))
+lazy_at = home.find("LazyColumn(", home_start)
+if lazy_at < 0:
+    raise SystemExit("HomeScreen LazyColumn not found.")
 lazy_open = lazy_at + len("LazyColumn(")
 if "state = feedListState" not in home[lazy_open:lazy_open+500]:
-    home = home[:lazy_open] + "\n        state = feedListState," + home[lazy_open:]
+    home = home[:lazy_open] + "\n            state = feedListState," + home[lazy_open:]
 home = add_import(home, "import kotlinx.coroutines.flow.collect")
 
 # Parent holds header visibility and receives scroll direction from HomeScreen.
@@ -139,17 +133,18 @@ if "var homeTopBarVisible by remember" not in main:
     line_end = main.find("\n", pos)
     main = main[:line_end+1] + "    var homeTopBarVisible by remember { mutableStateOf(true) }\n" + main[line_end+1:]
 
-# Add the scroll callback to the HomeScreen destination call.
-call_at = main.find("HomeScreen(")
+# Add the scroll callback after the onAuthorClick lambda, using balanced braces.
+call_at = main.find("HomeScreen(", main.find("composable(SocialBariRoutes.HOME)"))
 if call_at < 0:
     raise SystemExit("HomeScreen destination call not found in MainActivity.")
-open_at = call_at + len("HomeScreen")
-close_at = matching_brace(main, main.index("(", open_at))
-call = main[call_at:close_at+1]
-if "onScroll =" not in call:
-    call = call[:-1] + "\n                        onScroll = { scrollingDown -> homeTopBarVisible = !scrollingDown }\n                    )"
-    main = main[:call_at] + call + main[close_at+1:]
-
+author_at = main.find("onAuthorClick = {", call_at)
+if author_at < 0:
+    raise SystemExit("HomeScreen onAuthorClick argument not found.")
+author_open = main.find("{", author_at)
+author_close = matching_brace(main, author_open)
+if "onScroll =" not in main[call_at:author_close+1]:
+    insertion = "\n                            onScroll = { scrollingDown -> homeTopBarVisible = !scrollingDown },"
+    main = main[:author_close+1] + "," + insertion + main[author_close+1:]
 # Animate the whole topBar slot out of layout while scrolling down, so content
 # can use the released space; it returns when the user scrolls upward.
 main = add_import(main, "import androidx.compose.animation.AnimatedVisibility")
