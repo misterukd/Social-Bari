@@ -148,7 +148,7 @@ def main(s):
  s="\n".join(cleaned)+"\n"
  s=s.replace('icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },','icon = { if(tab.route==SocialBariRoutes.PROFILE) UserAvatar(fullName=profile.fullName,photoUrl=profile.photoUrl,size=30.dp) else Icon(if(selected) tab.selectedIcon else tab.unselectedIcon,contentDescription=label) },',1)
  # Remove any previous inactive-color override before inserting exactly one.
- s=re.sub(r"(?m)^[ \t]*colors\\s*=\\s*NavigationBarItemDefaults\\.colors\\(.*\\),[ \t]*\\n", "", s)
+ s=re.sub(r"(?m)^[ \t]*colors\s*=\s*NavigationBarItemDefaults\.colors\(.*\),[ \t]*\n", "", s)
  # Normalize the earlier icon-only shell patch before applying the Facebook-style labeled bar.
  # That earlier step sets label=null and alwaysShowLabel=false; keeping its flag
  # and adding another named argument caused Kotlin's ARGUMENT_PASSED_TWICE failure.
