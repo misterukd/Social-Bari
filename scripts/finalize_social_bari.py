@@ -194,6 +194,78 @@ chunk = chunk.replace(
 s = s[:start] + chunk + s[end:]
 components.write_text(s)
 
+# Facebook-style Home header: preserve Social Bari branding and expose Menu.
+menu_import = "import androidx.compose.material.icons.rounded.Menu"
+if menu_import not in s:
+    s = s.replace(
+        "import androidx.compose.material.icons.rounded.Search",
+        "import androidx.compose.material.icons.rounded.Search\\n" + menu_import,
+        1
+    )
+old_profile = """                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable(onClick = onProfileClick)
+                            .padding(4.dp)
+                            .testTag("topbar_profile_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        UserAvatar(
+                            fullName = fullName,
+                            photoUrl = photoUrl,
+                            size = 36.dp,
+                            showOnlineDot = true
+                        )
+                    }"""
+new_menu = """                    IconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("topbar_menu_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Menu,
+                            contentDescription = "Menu",
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }"""
+if old_profile not in s:
+    raise SystemExit("Home header profile action anchor missing")
+s = s.replace(old_profile, new_menu, 1)
+old_sig = """    onProfileClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primary,"""
+new_sig = """    onMenuClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = Color(0xFF0866FF),"""
+if old_sig not in s:
+    raise SystemExit("Top bar callback signature anchor missing")
+s = s.replace(old_sig, new_sig, 1)
+components.write_text(s)
+
+main_activity = java_root / "MainActivity.kt"
+main_source = main_activity.read_text()
+old_call = """                            onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },
+                            modifier = Modifier.statusBarsPadding()"""
+new_call = """                            onMenuClick = { navController.navigate(SocialBariRoutes.MENU) },
+                            modifier = Modifier.statusBarsPadding()"""
+if old_call not in main_source:
+    raise SystemExit("Main top-level header callback anchor missing")
+main_activity.write_text(main_source.replace(old_call, new_call, 1))
+
+verified = components.read_text()
+for required in ("topbar_search_button", "topbar_messenger_button", "topbar_menu_button", "Color(0xFF0866FF)"):
+    if required not in verified:
+        raise SystemExit("Facebook header verification failed: " + required)
+print("Facebook-style Home header verified: Social Bari logo + Search + Messenger + Menu.")
+
 home = java_root / "ui/home/HomeScreen.kt"
 s = home.read_text()
 hero = """            item {
