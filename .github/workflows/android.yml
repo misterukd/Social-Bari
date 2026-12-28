@@ -580,14 +580,14 @@ jobs:
                       print("---")
           PY
 
-      - name: Apply Facebook-style Friends screen
-        run: python3 scripts/patch_facebook_friends_screen.py source/socialbari_work/app/src/main/java/com/example
-
       - name: Apply verified premium UI redesign
         run: python3 scripts/redesign_social_bari_ui.py source/socialbari_work/app/src/main/java/com/example
 
       - name: Apply final Messenger and approved screen corrections
         run: python3 scripts/finalize_social_bari.py source/socialbari_work/app/src/main/java/com/example
+
+      - name: Apply Facebook-style Friends screen
+        run: python3 scripts/patch_facebook_friends_screen.py source/socialbari_work/app/src/main/java/com/example
 
       - name: Opt in to Material 3 experimental APIs used by Messenger UI
         run: |
