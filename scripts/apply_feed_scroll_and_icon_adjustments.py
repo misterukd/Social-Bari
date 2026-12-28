@@ -47,14 +47,32 @@ b = components.index("@Composable\nfun CreatePostComposerCard", a)
 header = components[a:b]
 if "topbar_create_button" not in header or "topbar_messenger_button" not in header:
     raise SystemExit("Expected Feed header controls were not found.")
-header, n = re.subn(
-    r'(topbar_create_button"\)\s*\{\s*Icon\(Icons\.Rounded\.AddCircleOutline,[^\n]*modifier=Modifier\.size\()36(\.dp\))',
-    r'\g<1>30\2',
-    header,
-    count=1
-)
-if n != 1:
-    raise SystemExit("Could not uniquely reduce the Feed plus icon from 36dp to 30dp.")
+# Match the plus icon by its dedicated test tag, not by a specific
+# Material icon variant or one-line formatting.
+if "topbar_create_button" not in header:
+    raise SystemExit("Feed plus button test tag not found.")
+plus_at = header.find("topbar_create_button")
+icon_at = header.find("Icon(", plus_at)
+if icon_at < 0:
+    raise SystemExit("Feed plus button Icon call not found.")
+icon_end = header.find("\\n            }", icon_at)
+if icon_end < 0:
+    icon_end = min(len(header), icon_at + 1600)
+icon_block = header[icon_at:icon_end]
+if re.search(r"Modifier\\.size\\(30\\.dp\\)", icon_block):
+    pass  # Already at the requested size.
+else:
+    icon_block, n = re.subn(
+        r"(Modifier\\.size\\()36(\\.dp\\))",
+        r"\\g<1>30\\2",
+        icon_block,
+        count=1
+    )
+    if n != 1:
+        raise SystemExit(
+            "Feed plus icon size was not safely identifiable; refusing to alter another control."
+        )
+    header = header[:icon_at] + icon_block + header[icon_end:]
 components = components[:a] + header + components[b:]
 
 # Enlarge all bottom navigation artwork while keeping its tap targets and layout.
