@@ -1057,6 +1057,9 @@ jobs:
       - name: Apply final user screenshot-matched Facebook Home reference
         run: python3 scripts/apply_final_facebook_home_reference.py
 
+      - name: Apply requested Feed header, navigation and scroll behavior
+        run: python3 scripts/apply_feed_scroll_and_icon_adjustments.py
+
       - name: Verify final Facebook-style UI source and archive the patched source
         run: |
           BASE="source/socialbari_work/app/src/main/java/com/example"
