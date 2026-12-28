@@ -606,6 +606,16 @@ print("Reference login screen applied: centered brand, no language/mode tabs, Go
 # The previous test required Login/Create tabs, which this design intentionally removes.
 reference_test = project_root / "app/src/test/java/com/example/ExampleRobolectricTest.kt"
 test_source = reference_test.read_text()
+# Keep the Robolectric top-bar invocation aligned with the renamed menu callback.
+# The production composable no longer accepts onProfileClick.
+test_source = test_source.replace(
+    "onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },",
+    "onMenuClick = { navController.navigate(SocialBariRoutes.MENU) },",
+)
+test_source = test_source.replace(
+    "onProfileClick = {},",
+    "onMenuClick = {},",
+)
 # Robolectric has no google-services.json resources. Initialize a test-only FirebaseApp
 # before composing AuthScreen; production continues to use the real app Firebase config.
 if "import com.google.firebase.FirebaseApp" not in test_source:
