@@ -1,3 +1,4 @@
+# Social Bari Facebook-inspired navigation/feed transformation.
 from pathlib import Path
 import sys
 import re
