@@ -40,6 +40,7 @@ jobs:
 
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
+          python3 scripts/inspect_messenger_assets.py "$PROJECT_DIR"
 
           PROJECT_DIR="source/socialbari_work"
           # Repair escaped newlines in every Messenger Kotlin package/import header
