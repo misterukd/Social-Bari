@@ -10,15 +10,14 @@ def topbar(s):
  a=s.index("@Composable\nfun SocialBariTopBar("); b=s.index("\n@Composable\nfun CreatePostComposerCard(",a)
  n=r'''@Composable
 fun SocialBariTopBar(fullName:String,photoUrl:String?,onSearchClick:()->Unit,onMessengerClick:()->Unit,onProfileClick:()->Unit,onMenuClick:()->Unit,onCreatePostClick:()->Unit,isHome:Boolean,modifier:Modifier=Modifier) {
- Surface(modifier=modifier.fillMaxWidth(),color=Color.White,tonalElevation=0.dp,shadowElevation=1.dp) {
-  Row(modifier=Modifier.fillMaxWidth().height(56.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-   IconButton(onClick=onMenuClick,modifier=Modifier.size(42.dp).testTag("topbar_menu_button")) { Icon(Icons.Rounded.Menu,contentDescription="Menu",tint=Color(0xFF16181C),modifier=Modifier.size(30.dp)) }
-   Text(if(isHome) "Feed" else stringResource(R.string.app_name),modifier=Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold,color=Color(0xFF101114),maxLines=1)
-   IconButton(onClick=onCreatePostClick,modifier=Modifier.size(42.dp).testTag("topbar_create_button")) { Icon(Icons.Rounded.Add,contentDescription="Create",tint=Color(0xFF16181C),modifier=Modifier.size(29.dp)) }
-   IconButton(onClick=onSearchClick,modifier=Modifier.size(42.dp).testTag("topbar_search_button")) { Icon(Icons.Rounded.Search,contentDescription=stringResource(R.string.cd_search),tint=Color(0xFF16181C),modifier=Modifier.size(29.dp)) }
-   Surface(modifier=Modifier.size(42.dp).clip(CircleShape).clickable(onClick=onMessengerClick).testTag("topbar_messenger_button"),color=Color(0xFF101114),shape=CircleShape) {
-    Box(contentAlignment=Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.Chat,contentDescription=stringResource(R.string.cd_messenger),tint=Color.White,modifier=Modifier.size(23.dp)) }
+ Surface(modifier=modifier.fillMaxWidth(),color=Color(0xFF0866FF),tonalElevation=0.dp,shadowElevation=2.dp) {
+  Row(modifier=Modifier.fillMaxWidth().height(60.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   SocialBariBrandMark(showWordmark=true,wordmarkColor=Color.White,modifier=Modifier.weight(1f))
+   IconButton(onClick=onSearchClick,modifier=Modifier.size(42.dp).testTag("topbar_search_button")) { Icon(Icons.Rounded.Search,contentDescription=stringResource(R.string.cd_search),tint=Color.White,modifier=Modifier.size(28.dp)) }
+   Surface(modifier=Modifier.size(40.dp).clip(CircleShape).clickable(onClick=onMessengerClick).testTag("topbar_messenger_button"),color=Color.White,shape=CircleShape) {
+    Box(contentAlignment=Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.Chat,contentDescription=stringResource(R.string.cd_messenger),tint=Color(0xFF0866FF),modifier=Modifier.size(23.dp)) }
    }
+   IconButton(onClick=onMenuClick,modifier=Modifier.size(42.dp).testTag("topbar_menu_button")) { Icon(Icons.Rounded.Menu,contentDescription="Menu",tint=Color.White,modifier=Modifier.size(30.dp)) }
   }
  }
 }
@@ -102,12 +101,11 @@ def main(s):
     )"""
  new="""    var createPostRequest by remember { mutableStateOf(0) }
     val tabs = listOf(
-        MainNavTab(SocialBariRoutes.VIDEO,R.string.nav_video,Icons.Rounded.OndemandVideo,Icons.Outlined.OndemandVideo),
         MainNavTab(SocialBariRoutes.HOME,R.string.nav_home,Icons.Rounded.Home,Icons.Outlined.Home),
         MainNavTab(SocialBariRoutes.FRIENDS,R.string.nav_friends,Icons.Rounded.People,Icons.Outlined.PeopleOutline),
-        MainNavTab(SocialBariRoutes.DASHBOARD,R.string.nav_dashboard,Icons.Rounded.Dashboard,Icons.Outlined.Dashboard),
+        MainNavTab(SocialBariRoutes.VIDEO,R.string.nav_video,Icons.Rounded.OndemandVideo,Icons.Outlined.OndemandVideo),
         MainNavTab(SocialBariRoutes.NOTIFICATIONS,R.string.nav_notifications,Icons.Rounded.Notifications,Icons.Outlined.Notifications),
-        MainNavTab(SocialBariRoutes.PROFILE,R.string.nav_menu,Icons.Rounded.People,Icons.Outlined.PeopleOutline)
+        MainNavTab(SocialBariRoutes.MENU,R.string.nav_menu,Icons.Rounded.Menu,Icons.Outlined.Menu)
     )"""
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
@@ -146,7 +144,7 @@ def main(s):
   cleaned.append(line)
  s="\n".join(cleaned)+"\n"
  s=s.replace('icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },','icon = { if(tab.route==SocialBariRoutes.PROFILE) UserAvatar(fullName=profile.fullName,photoUrl=profile.photoUrl,size=30.dp) else Icon(if(selected) tab.selectedIcon else tab.unselectedIcon,contentDescription=label) },',1)
- s=s.replace("label = { Text(label) },\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,\n                              selectedTextColor = MaterialTheme.colorScheme.secondary,\n                              indicatorColor = MaterialTheme.colorScheme.secondaryContainer,\n                              unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,\n                              unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant","label = null,\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = Color(0xFF0866FF),\n                              selectedTextColor = Color(0xFF0866FF),\n                              indicatorColor = Color.Transparent,\n                              unselectedIconColor = Color(0xFF606770),\n                              unselectedTextColor = Color(0xFF606770)",1)
+ s=s.replace("label = { Text(label) },\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,\n                              selectedTextColor = MaterialTheme.colorScheme.secondary,\n                              indicatorColor = MaterialTheme.colorScheme.secondaryContainer,\n                              unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,\n                              unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant","label = { Text(label,maxLines=1) },\n                          alwaysShowLabel = true,\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = Color(0xFF0866FF),\n                              selectedTextColor = Color(0xFF0866FF),\n                              indicatorColor = Color.Transparent,\n                              unselectedIconColor = Color(0xFF606770),\n                              unselectedTextColor = Color(0xFF606770)",1)
  s=s.replace("""                            onAuthorClick = { uid ->
                                 if (uid == profile.userId) navController.navigate(SocialBariRoutes.PROFILE)
                                 else navController.navigate(SocialBariRoutes.userProfileRoute(uid))
@@ -157,6 +155,10 @@ def main(s):
                             },
                             createPostRequest = createPostRequest
                         )""",1)
+ # Override the earlier workflow shell pass so the final bottom bar is white.
+ s=re.sub(r"NavigationBar\s*\(\s*modifier = Modifier.height\(72.dp\),\s*containerColor = Color\(0xFF062F91\),\s*windowInsets = WindowInsets.navigationBars\s*\)", "NavigationBar(\n                            modifier = Modifier.height(68.dp),\n                            containerColor = Color.White,\n                            windowInsets = WindowInsets.navigationBars\n                        )", s, count=1)
+ if "alwaysShowLabel = true" not in s:
+  raise SystemExit("Bottom navigation labels verification failed")
  return s
 edit("ui/components/SocialBariComponents.kt",topbar); edit("ui/components/SocialBariComponents.kt",composer)
 edit("ui/stories/StoriesComponents.kt",stories); edit("ui/home/HomeScreen.kt",home)
