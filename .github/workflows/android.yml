@@ -3,8 +3,6 @@ name: Build Social Bari Premium APK
 # Rebuild with approved reference-home layout; optional styling mismatches must not stop APK compilation.
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
   push:
     branches:
