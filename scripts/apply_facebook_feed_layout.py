@@ -148,7 +148,7 @@ def main(s):
  # Normalize the earlier icon-only shell patch before applying the Facebook-style labeled bar.
  # That earlier step sets label=null and alwaysShowLabel=false; keeping its flag
  # and adding another named argument caused Kotlin's ARGUMENT_PASSED_TWICE failure.
- s=re.sub(r'(?m)^[ \\t]*alwaysShowLabel\\s*=\\s*(?:true|false),[ \\t]*\\n', '', s)
+ s=re.sub(r'(?m)^[ \t]*alwaysShowLabel\s*=\s*(?:true|false),[ \t]*\n', '', s)
  s=s.replace('label = null,', 'label = { Text(label) },', 1)
  # Preserve visible text labels and set exactly one alwaysShowLabel argument.
  s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
