@@ -153,9 +153,11 @@ for rel in ("ui/friends/FriendsScreen.kt", "ui/notifications/NotificationsScreen
     new = """                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.ExtraBold"""
-    if old not in s:
+    if old in s:
+        s = s.replace(old, new, 1)
+    elif "style = MaterialTheme.typography.titleLarge" not in s:
         raise SystemExit(f"Section heading anchor missing: {rel}")
-    p.write_text(s.replace(old, new, 1))
+    p.write_text(s)
 
 # All secondary screen app bars share the same royal-blue/white/gold treatment.
 topbar_files = (
