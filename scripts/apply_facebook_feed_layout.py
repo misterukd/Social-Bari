@@ -111,16 +111,22 @@ def main(s):
     )"""
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
- old_call = """                            onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },
-                            modifier = Modifier.statusBarsPadding()"""
- new_call = """                            onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },
-                            onMenuClick = { navigateToTab(SocialBariRoutes.MENU) },
-                            onCreatePostClick = { navigateToTab(SocialBariRoutes.HOME); createPostRequest++ },
-                            isHome = currentRoute == SocialBariRoutes.HOME,
-                            modifier = Modifier.statusBarsPadding()"""
- if old_call not in s:
-  raise SystemExit("Exact SocialBariTopBar callsite anchor not found")
- s=s.replace(old_call,new_call,1)
+ call_start = s.index("SocialBariTopBar(", s.index("topBar = {"))
+ call_end = s.index("modifier = Modifier.statusBarsPadding()", call_start)
+ call = s[call_start:call_end]
+ if "onMenuClick =" not in call:
+  profile_pattern = re.compile(r"(?m)^(\\s*)onProfileClick = \\{ navController\\.navigate\\(SocialBariRoutes\\.PROFILE\\) \\},\\s*$")
+  match = profile_pattern.search(call)
+  if not match:
+   raise SystemExit("SocialBariTopBar profile argument not found in topBar call")
+  indent = match.group(1)
+  additions = (
+   f"{indent}onMenuClick = {{ navigateToTab(SocialBariRoutes.MENU) }},\\n"
+   f"{indent}onCreatePostClick = {{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }},\\n"
+   f"{indent}isHome = currentRoute == SocialBariRoutes.HOME,\\n"
+  )
+  insert_at = call_start + match.end()
+  s = s[:insert_at] + "\\n" + additions.rstrip("\\n") + s[insert_at:]
  lines=s.splitlines(); seen=set(); cleaned=[]
  for line in lines:
   if line.startswith("import "):
