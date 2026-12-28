@@ -91,6 +91,14 @@ if "import androidx.compose.material.icons.rounded.AccountCircle" not in m:
     m = m.replace("import androidx.compose.material.icons.rounded.Home", "import androidx.compose.material.icons.rounded.AccountCircle\nimport androidx.compose.material.icons.rounded.Home",1)
 if "import androidx.compose.material.icons.outlined.AccountCircle" not in m:
     m = m.replace("import androidx.compose.material.icons.outlined.Home", "import androidx.compose.material.icons.outlined.AccountCircle\nimport androidx.compose.material.icons.outlined.Home",1)
+# Match the Facebook reference bottom bar: white surface, six icon-only slots, blue selected state.
+m = m.replace('label = { Text(label) },', 'label = null,')
+m = m.replace('containerColor = MaterialTheme.colorScheme.primaryContainer,', 'containerColor = Color.White,')
+m = m.replace('selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer', 'selectedIconColor = Color(0xFF0866FF)')
+m = m.replace('selectedTextColor = MaterialTheme.colorScheme.secondary', 'selectedTextColor = Color(0xFF0866FF)')
+m = m.replace('indicatorColor = MaterialTheme.colorScheme.secondaryContainer', 'indicatorColor = Color.Transparent')
+m = m.replace('unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant', 'unselectedIconColor = Color(0xFF606770)')
+m = m.replace('unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant', 'unselectedTextColor = Color(0xFF606770)')
 # Keep bottom bar white and icons/text Facebook-grey/blue; no legacy gold.
 m = m.replace("selectedIconColor = Color(0xFF5B3C00)", "selectedIconColor = Color(0xFF0866FF)")
 m = m.replace("selectedTextColor = Color(0xFF5B3C00)", "selectedTextColor = Color(0xFF0866FF)")
