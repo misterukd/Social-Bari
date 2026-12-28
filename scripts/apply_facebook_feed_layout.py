@@ -144,21 +144,21 @@ def main(s):
   cleaned.append(line)
  s="\n".join(cleaned)+"\n"
  s=s.replace('icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },','icon = { if(tab.route==SocialBariRoutes.PROFILE) UserAvatar(fullName=profile.fullName,photoUrl=profile.photoUrl,size=30.dp) else Icon(if(selected) tab.selectedIcon else tab.unselectedIcon,contentDescription=label) },',1)
- s=s.replace("label = { Text(label) },\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,\n                              selectedTextColor = MaterialTheme.colorScheme.secondary,\n                              indicatorColor = MaterialTheme.colorScheme.secondaryContainer,\n                              unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,\n                              unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant","label = { Text(label,maxLines=1) },\n                          alwaysShowLabel = true,\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = Color(0xFF0866FF),\n                              selectedTextColor = Color(0xFF0866FF),\n                              indicatorColor = Color.Transparent,\n                              unselectedIconColor = Color(0xFF606770),\n                              unselectedTextColor = Color(0xFF606770)",1)
- s=s.replace("""                            onAuthorClick = { uid ->
-                                if (uid == profile.userId) navController.navigate(SocialBariRoutes.PROFILE)
-                                else navController.navigate(SocialBariRoutes.userProfileRoute(uid))
-                            }
-                        )""","""                            onAuthorClick = { uid ->
-                                if (uid == profile.userId) navController.navigate(SocialBariRoutes.PROFILE)
-                                else navController.navigate(SocialBariRoutes.userProfileRoute(uid))
-                            },
-                            createPostRequest = createPostRequest
-                        )""",1)
- # Override the earlier workflow shell pass so the final bottom bar is white.
- s=re.sub(r"NavigationBar\s*\(\s*modifier = Modifier.height\(72.dp\),\s*containerColor = Color\(0xFF062F91\),\s*windowInsets = WindowInsets.navigationBars\s*\)", "NavigationBar(\n                            modifier = Modifier.height(68.dp),\n                            containerColor = Color.White,\n                            windowInsets = WindowInsets.navigationBars\n                        )", s, count=1)
- if "alwaysShowLabel = true" not in s:
-  raise SystemExit("Bottom navigation labels verification failed")
+ label_style = "label = { Text(label,maxLines=1) },\\n                                    alwaysShowLabel = true,"
+ null_label = "label = null,\\n                                    alwaysShowLabel = false,"
+ if label_style not in s:
+  if null_label in s:
+   s=s.replace(null_label,label_style,1)
+  else:
+   raise SystemExit("Bottom navigation label source anchor not found")
+ s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
+ s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier.height(68.dp)",1)
+
+ nav_start = s.find("NavigationBar(")
+ nav_end = s.find("NavHost(", nav_start)
+ nav_source = s[nav_start:nav_end] if nav_start >= 0 and nav_end > nav_start else ""
+ if "alwaysShowLabel = true" not in nav_source or "containerColor = Color.White" not in nav_source:
+  raise SystemExit("Bottom navigation style verification failed: expected visible labels and white bar")
  return s
 edit("ui/components/SocialBariComponents.kt",topbar); edit("ui/components/SocialBariComponents.kt",composer)
 edit("ui/stories/StoriesComponents.kt",stories); edit("ui/home/HomeScreen.kt",home)
