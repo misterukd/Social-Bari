@@ -37,7 +37,7 @@ components.write_text("\n".join(out)+"\n")
 
 main = root / "MainActivity.kt"
 m = main.read_text()
-# Six Facebook-style bottom destinations: Reels, Feed, Friends, Dashboard, Alerts, Profile.
+# Six Facebook-style bottom destinations: Reels, Feed, Friends, Dashboard, Alerts, Menu/Profile entry.
 start = m.index("    val tabs = listOf(")
 end = m.index("\n    )", start) + 6
 tabs = '''    val tabs = listOf(
@@ -46,7 +46,7 @@ tabs = '''    val tabs = listOf(
         MainNavTab(SocialBariRoutes.FRIENDS,R.string.nav_friends,Icons.Rounded.People,Icons.Outlined.PeopleOutline),
         MainNavTab(SocialBariRoutes.DASHBOARD,R.string.nav_dashboard,Icons.Rounded.Dashboard,Icons.Outlined.Dashboard),
         MainNavTab(SocialBariRoutes.NOTIFICATIONS,R.string.nav_notifications,Icons.Rounded.Notifications,Icons.Outlined.Notifications),
-        MainNavTab(SocialBariRoutes.PROFILE,R.string.nav_profile,Icons.Rounded.AccountCircle,Icons.Outlined.AccountCircle)
+        MainNavTab(SocialBariRoutes.MENU,R.string.nav_menu,Icons.Rounded.AccountCircle,Icons.Outlined.AccountCircle)
     )'''
 m = m[:start] + tabs + m[end:]
 # Add the account-circle vector imports only once.
@@ -75,4 +75,6 @@ check = components.read_text()
 for marker in ['Text("Feed"', 'topbar_create_button', 'topbar_search_button', 'topbar_messenger_button', 'Color.White']:
     if marker not in check: raise SystemExit("Home header verification failed: " + marker)
 if m.count("MainNavTab(") < 6: raise SystemExit("Six bottom navigation destinations were not installed")
+if "R.string.nav_profile" in m: raise SystemExit("Undefined nav_profile string resource remains")
+if "R.string.nav_menu" not in m: raise SystemExit("Existing Menu destination resource missing")
 print("Verified Facebook-reference Home header, six bottom destinations, and flush feed spacing.")
