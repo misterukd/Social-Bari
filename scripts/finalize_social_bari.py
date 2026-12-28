@@ -199,7 +199,7 @@ menu_import = "import androidx.compose.material.icons.rounded.Menu"
 if menu_import not in s:
     s = s.replace(
         "import androidx.compose.material.icons.rounded.Search",
-        "import androidx.compose.material.icons.rounded.Search\\n" + menu_import,
+        "import androidx.compose.material.icons.rounded.Search\n" + menu_import,
         1
     )
 old_profile = """                    Box(
