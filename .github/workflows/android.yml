@@ -1051,6 +1051,16 @@ jobs:
       - name: Apply Facebook-inspired Social Bari Feed layout
         run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
 
+      - name: Verify Facebook-inspired Feed changes are present in Android source
+        run: |
+          BASE="source/socialbari_work/app/src/main/java/com/example"
+          grep -Fq 'topbar_messenger_button' "$BASE/ui/components/SocialBariComponents.kt"
+          grep -Fq "What's on your mind?" "$BASE/ui/components/SocialBariComponents.kt"
+          grep -Fq 'add_story_card' "$BASE/ui/stories/StoriesComponents.kt"
+          grep -Fq 'createPostRequest' "$BASE/ui/home/HomeScreen.kt"
+          grep -Fq 'createPostRequest = createPostRequest' "$BASE/MainActivity.kt"
+          echo "Verified: Facebook-inspired Feed changes are present before APK compilation."
+
       - name: Build Android APK
         run: |
           cd source/socialbari_work
