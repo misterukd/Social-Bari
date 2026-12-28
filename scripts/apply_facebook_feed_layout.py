@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import re
 root=Path(sys.argv[1]); base=root/"app/src/main/java/com/example"
 def f(rel): return base/rel
 def edit(rel,fn):
@@ -110,15 +111,24 @@ def main(s):
     )"""
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
- s=s.replace("onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },\n                            modifier = Modifier.statusBarsPadding()","onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },\n                            onMenuClick = { navigateToTab(SocialBariRoutes.MENU) },\n                            onCreatePostClick = { navigateToTab(SocialBariRoutes.HOME); createPostRequest++ },\n                            isHome = currentRoute == SocialBariRoutes.HOME,\n                            modifier = Modifier.statusBarsPadding()",1)
- call_start=s.find("                        SocialBariTopBar(")
- if call_start < 0: raise SystemExit("Top bar call not found")
- call_end=s.find("\n                        )",call_start)
- if call_end < 0: raise SystemExit("Top bar call close not found")
- call=s[call_start:call_end]
- for name,value in [("onMenuClick","{ navigateToTab(SocialBariRoutes.MENU) }"),("onCreatePostClick","{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }"),("isHome","currentRoute == SocialBariRoutes.HOME")]:
-  if name+" =" not in call: call += "\n                            "+name+" = "+value+","
- s=s[:call_start]+call+s[call_end:]
+ # Patch only the SocialBariTopBar callsite. The prior indentation-based
+ # slicing could stop at a nested composable and append named arguments elsewhere.
+ pattern = r'(^[ \\t]*onProfileClick\\s*=\\s*\\{[^\\n]*\\},[ \\t]*$)'
+ def add_topbar_args(match):
+  line = match.group(0)
+  indent = re.match(r'^[ \\t]*', line).group(0)
+  following = s[match.end():match.end()+600]
+  additions = []
+  if "onMenuClick =" not in following:
+   additions.append("onMenuClick = { navigateToTab(SocialBariRoutes.MENU) },")
+  if "onCreatePostClick =" not in following:
+   additions.append("onCreatePostClick = { navigateToTab(SocialBariRoutes.HOME); createPostRequest++ },")
+  if "isHome =" not in following:
+   additions.append("isHome = currentRoute == SocialBariRoutes.HOME,")
+  return line + "".join("\\n" + indent + item for item in additions)
+ s, patched = re.subn(pattern, add_topbar_args, s, count=1, flags=re.MULTILINE)
+ if patched != 1:
+  raise SystemExit("Could not find the SocialBariTopBar onProfileClick argument")
  lines=s.splitlines(); seen=set(); cleaned=[]
  for line in lines:
   if line.startswith("import "):
