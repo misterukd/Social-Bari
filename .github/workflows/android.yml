@@ -1048,6 +1048,9 @@ jobs:
         run: |
           python3 scripts/patch_messenger_brand_icon.py source/socialbari_work
 
+      - name: Apply Facebook-inspired Social Bari Feed layout
+        run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
+
       - name: Build Android APK
         run: |
           cd source/socialbari_work
