@@ -121,12 +121,12 @@ def main(s):
    raise SystemExit("SocialBariTopBar profile argument not found in topBar call")
   indent = match.group(1)
   additions = (
-   f"{indent}onMenuClick = {{ navigateToTab(SocialBariRoutes.MENU) }},\\n"
-   f"{indent}onCreatePostClick = {{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }},\\n"
-   f"{indent}isHome = currentRoute == SocialBariRoutes.HOME,\\n"
+   f"{indent}onMenuClick = {{ navigateToTab(SocialBariRoutes.MENU) }},\n"
+   f"{indent}onCreatePostClick = {{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }},\n"
+   f"{indent}isHome = currentRoute == SocialBariRoutes.HOME,\n"
   )
   insert_at = call_start + match.end()
-  s = s[:insert_at] + "\\n" + additions.rstrip("\\n") + s[insert_at:]
+  s = s[:insert_at] + "\n" + additions.rstrip("\n") + s[insert_at:]
  lines=s.splitlines(); seen=set(); cleaned=[]
  for line in lines:
   if line.startswith("import "):
