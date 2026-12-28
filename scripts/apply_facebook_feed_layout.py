@@ -111,11 +111,13 @@ def main(s):
     )"""
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
- call_start = s.index("SocialBariTopBar(", s.index("topBar = {"))
- call_end = s.index("modifier = Modifier.statusBarsPadding()", call_start)
+ call_start = s.index("SocialBariTopBar(")
+ call_end = s.find("\n                    )", call_start)
+ if call_end < 0:
+  raise SystemExit("SocialBariTopBar closing call not found")
  call = s[call_start:call_end]
  if "onMenuClick =" not in call:
-  profile_pattern = re.compile(r"(?m)^(\\s*)onProfileClick = \\{ navController\\.navigate\\(SocialBariRoutes\\.PROFILE\\) \\},\\s*$")
+  profile_pattern = re.compile(r"(?m)^(\s*)onProfileClick = \{ navController\.navigate\(SocialBariRoutes\.PROFILE\) \},\s*$")
   match = profile_pattern.search(call)
   if not match:
    raise SystemExit("SocialBariTopBar profile argument not found in topBar call")
