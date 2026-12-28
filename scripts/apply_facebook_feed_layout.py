@@ -7,11 +7,13 @@ def f(rel): return base/rel
 def edit(rel,fn):
  p=f(rel); s=p.read_text(); p.write_text(fn(s))
 def topbar(s):
+ if "import androidx.compose.foundation.layout.statusBarsPadding" not in s:
+  s=s.replace("import androidx.compose.foundation.layout.size\\n","import androidx.compose.foundation.layout.size\\nimport androidx.compose.foundation.layout.statusBarsPadding\\n",1)
  s=s.replace("import androidx.compose.material.icons.rounded.LocationOn\n","import androidx.compose.material.icons.rounded.LocationOn\nimport androidx.compose.material.icons.rounded.Menu\n")
  a=s.index("@Composable\nfun SocialBariTopBar("); b=s.index("\n@Composable\nfun CreatePostComposerCard(",a)
  n=r'''@Composable
 fun SocialBariTopBar(fullName:String,photoUrl:String?,onSearchClick:()->Unit,onMessengerClick:()->Unit,onProfileClick:()->Unit,onMenuClick:()->Unit,onCreatePostClick:()->Unit,isHome:Boolean,modifier:Modifier=Modifier) {
- Surface(modifier=modifier.fillMaxWidth(),color=Color(0xFF0866FF),tonalElevation=0.dp,shadowElevation=2.dp) {
+ Surface(modifier=modifier.fillMaxWidth().statusBarsPadding(),color=Color(0xFF0866FF),tonalElevation=0.dp,shadowElevation=2.dp) {
   Row(modifier=Modifier.fillMaxWidth().height(60.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    SocialBariBrandMark(showWordmark=true,wordmarkColor=Color.White,modifier=Modifier.weight(1f))
    IconButton(onClick=onSearchClick,modifier=Modifier.size(42.dp).testTag("topbar_search_button")) { Icon(Icons.Rounded.Search,contentDescription=stringResource(R.string.cd_search),tint=Color.White,modifier=Modifier.size(28.dp)) }
@@ -154,13 +156,13 @@ def main(s):
  s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
 
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
- s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier.height(68.dp)",1)
+ s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier",1)
 
  nav_start = s.find("NavigationBar(")
  nav_end = s.find("NavHost(", nav_start)
  nav_source = s[nav_start:nav_end] if nav_start >= 0 and nav_end > nav_start else ""
- if "alwaysShowLabel = true" not in nav_source or "containerColor = Color.White" not in nav_source:
-  raise SystemExit("Bottom navigation style verification failed: expected visible labels and white bar")
+ if "alwaysShowLabel = true" not in nav_source or "containerColor = Color.White" not in nav_source or "modifier = Modifier.height(68.dp)" in nav_source:
+  raise SystemExit("Bottom navigation style verification failed: expected visible labels, white bar, and natural Material height")
  return s
 edit("ui/components/SocialBariComponents.kt",topbar); edit("ui/components/SocialBariComponents.kt",composer)
 edit("ui/stories/StoriesComponents.kt",stories); edit("ui/home/HomeScreen.kt",home)
