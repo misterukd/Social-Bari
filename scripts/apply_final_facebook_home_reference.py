@@ -37,6 +37,38 @@ components.write_text("\n".join(out)+"\n")
 
 main = root / "MainActivity.kt"
 m = main.read_text()
+# Make the Home tab a guaranteed return-to-feed action, even from nested screens.
+old_nav = """    val navigateToTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }"""
+new_nav = """    val navigateToTab: (String) -> Unit = { route ->
+        if (route == SocialBariRoutes.HOME) {
+            // Always return to the actual Home destination; do not restore a stale
+            // saved tab stack that can leave the user on another screen.
+            navController.navigate(SocialBariRoutes.HOME) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    inclusive = false
+                    saveState = false
+                }
+                launchSingleTop = true
+                restoreState = false
+            }
+        } else {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }"""
+if old_nav not in m: raise SystemExit("Existing navigateToTab block not found exactly; refusing unsafe patch")
+m = m.replace(old_nav, new_nav, 1)
+if "route == SocialBariRoutes.HOME" not in m or "restoreState = false" not in m:
+    raise SystemExit("Home navigation guard verification failed")
 # Six Facebook-style bottom destinations: Reels, Feed, Friends, Dashboard, Alerts, Menu/Profile entry.
 start = m.index("    val tabs = listOf(")
 end = m.index("\n    )", start) + 6
