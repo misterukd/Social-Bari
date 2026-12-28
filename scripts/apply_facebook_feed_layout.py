@@ -93,7 +93,7 @@ def posts(s):
  s=s.replace(".heightIn(min = 180.dp, max = 320.dp)",".heightIn(min = 220.dp, max = 420.dp)",1)
  return s
 def main(s):
- s=s.replace("import androidx.compose.runtime.getValue\n","import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n").replace("import androidx.compose.ui.graphics.vector.ImageVector\n","import androidx.compose.ui.graphics.vector.ImageVector\n").replace("import com.example.ui.components.SocialBariTopBar\n","import com.example.ui.components.SocialBariTopBar\nimport com.example.ui.components.UserAvatar\n")
+ s=s.replace("import androidx.compose.runtime.getValue\n","import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\nimport androidx.compose.material3.NavigationBarItemDefaults\n").replace("import androidx.compose.ui.graphics.vector.ImageVector\n","import androidx.compose.ui.graphics.vector.ImageVector\n").replace("import com.example.ui.components.SocialBariTopBar\n","import com.example.ui.components.SocialBariTopBar\nimport com.example.ui.components.UserAvatar\n")
  old="""    val tabs = listOf(
         MainNavTab(SocialBariRoutes.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
         MainNavTab(SocialBariRoutes.DASHBOARD, R.string.nav_dashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
@@ -153,7 +153,7 @@ def main(s):
  s=re.sub(r'(?m)^[ \t]*alwaysShowLabel\s*=\s*(?:true|false),[ \t]*\n', '', s)
  s=s.replace('label = null,', 'label = { Text(label) },', 1)
  # Preserve visible text labels and set exactly one alwaysShowLabel argument.
- s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
+ s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,\n                                    colors = NavigationBarItemDefaults.colors(unselectedIconColor = Color(0xFF606770), unselectedTextColor = Color(0xFF606770)),", 1)
 
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
  s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier",1)
@@ -161,8 +161,8 @@ def main(s):
  nav_start = s.find("NavigationBar(")
  nav_end = s.find("NavHost(", nav_start)
  nav_source = s[nav_start:nav_end] if nav_start >= 0 and nav_end > nav_start else ""
- if "alwaysShowLabel = true" not in nav_source or "containerColor = Color.White" not in nav_source or "modifier = Modifier.height(68.dp)" in nav_source:
-  raise SystemExit("Bottom navigation style verification failed: expected visible labels, white bar, and natural Material height")
+ if "alwaysShowLabel = true" not in nav_source or "containerColor = Color.White" not in nav_source or "unselectedIconColor = Color(0xFF606770)" not in nav_source or "unselectedTextColor = Color(0xFF606770)" not in nav_source or "modifier = Modifier.height(68.dp)" in nav_source:
+  raise SystemExit("Bottom navigation style verification failed: expected visible labels, white bar, readable inactive icons, and natural Material height")
  return s
 edit("ui/components/SocialBariComponents.kt",topbar); edit("ui/components/SocialBariComponents.kt",composer)
 edit("ui/stories/StoriesComponents.kt",stories); edit("ui/home/HomeScreen.kt",home)
