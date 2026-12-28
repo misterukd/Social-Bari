@@ -125,19 +125,21 @@ def main(s):
  if call_end < 0:
   raise SystemExit("SocialBariTopBar closing call not found")
  call = s[call_start:call_end]
- if "onMenuClick =" not in call:
-  profile_pattern = re.compile(r"(?m)^(\s*)onProfileClick = \{ navController\.navigate\(SocialBariRoutes\.PROFILE\) \},\s*$")
-  match = profile_pattern.search(call)
-  if not match:
-   raise SystemExit("SocialBariTopBar profile argument not found in topBar call")
-  indent = match.group(1)
-  additions = (
-   f"{indent}onMenuClick = {{ navigateToTab(SocialBariRoutes.MENU) }},\n"
-   f"{indent}onCreatePostClick = {{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }},\n"
-   f"{indent}isHome = currentRoute == SocialBariRoutes.HOME,\n"
-  )
-  insert_at = call_start + match.end()
-  s = s[:insert_at] + "\n" + additions.rstrip("\n") + s[insert_at:]
+ indent_match = re.search(r"(?m)^(\s*)onMessengerClick = .*?,\s*$", call)
+ if not indent_match:
+  raise SystemExit("SocialBariTopBar messenger argument not found in topBar call")
+ indent = indent_match.group(1)
+ required_args = [
+  ("onProfileClick =", f"{indent}onProfileClick = {{ navController.navigate(SocialBariRoutes.PROFILE) }},"),
+  ("onMenuClick =", f"{indent}onMenuClick = {{ navigateToTab(SocialBariRoutes.MENU) }},"),
+  ("onCreatePostClick =", f"{indent}onCreatePostClick = {{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }},"),
+  ("isHome =", f"{indent}isHome = currentRoute == SocialBariRoutes.HOME,"),
+ ]
+ missing_args = [line for marker, line in required_args if marker not in call]
+ if missing_args:
+  insert_at = call_start + indent_match.end()
+  additions = "\n" + "\n".join(missing_args)
+  s = s[:insert_at] + additions + s[insert_at:]
  lines=s.splitlines(); seen=set(); cleaned=[]
  for line in lines:
   if line.startswith("import "):
