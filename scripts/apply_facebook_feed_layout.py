@@ -93,7 +93,7 @@ def posts(s):
  s=s.replace(".heightIn(min = 180.dp, max = 320.dp)",".heightIn(min = 220.dp, max = 420.dp)",1)
  return s
 def main(s):
- s=s.replace("import androidx.compose.runtime.getValue\n","import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\nimport androidx.compose.material3.NavigationBarItemDefaults\n").replace("import androidx.compose.ui.graphics.vector.ImageVector\n","import androidx.compose.ui.graphics.vector.ImageVector\n").replace("import com.example.ui.components.SocialBariTopBar\n","import com.example.ui.components.SocialBariTopBar\nimport com.example.ui.components.UserAvatar\n")
+ s=s.replace("import androidx.compose.runtime.getValue\n","import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n").replace("import androidx.compose.ui.graphics.vector.ImageVector\n","import androidx.compose.ui.graphics.vector.ImageVector\n").replace("import com.example.ui.components.SocialBariTopBar\n","import com.example.ui.components.SocialBariTopBar\nimport com.example.ui.components.UserAvatar\n")
  old="""    val tabs = listOf(
         MainNavTab(SocialBariRoutes.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
         MainNavTab(SocialBariRoutes.DASHBOARD, R.string.nav_dashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
@@ -155,7 +155,9 @@ def main(s):
  s=re.sub(r'(?m)^[ \t]*alwaysShowLabel\s*=\s*(?:true|false),[ \t]*\n', '', s)
  s=s.replace('label = null,', 'label = { Text(label) },', 1)
  # Preserve visible text labels and set exactly one alwaysShowLabel argument.
- s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,\n                                    colors = NavigationBarItemDefaults.colors(unselectedIconColor = Color(0xFF606770), unselectedTextColor = Color(0xFF606770)),", 1)
+ s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
+s=s.replace("unselectedIconColor = Color(0xFFEAF1FF)", "unselectedIconColor = Color(0xFF606770)", 1)
+s=s.replace("unselectedTextColor = Color(0xFFEAF1FF)", "unselectedTextColor = Color(0xFF606770)", 1)
 
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
  s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier",1)
