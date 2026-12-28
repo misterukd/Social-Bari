@@ -1054,6 +1054,29 @@ jobs:
       - name: Apply Facebook-inspired Social Bari Feed layout
         run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
 
+      - name: Verify final Facebook-style UI source and archive the patched source
+        run: |
+          BASE="source/socialbari_work/app/src/main/java/com/example"
+          grep -Fq 'height(60.dp)' "$BASE/ui/components/SocialBariComponents.kt"
+          grep -Fq 'topbar_menu_button' "$BASE/ui/components/SocialBariComponents.kt"
+          grep -Fq 'containerColor = Color.White' "$BASE/MainActivity.kt"
+          grep -Fq 'onProfileClick =' "$BASE/MainActivity.kt"
+          grep -Fq 'onCreatePostClick =' "$BASE/MainActivity.kt"
+          grep -Fq 'PaddingValues(0.dp)' "$BASE/ui/home/HomeScreen.kt"
+          mkdir -p .diagnostics/post-ui
+          cp "$BASE/MainActivity.kt" .diagnostics/post-ui/
+          cp "$BASE/ui/components/SocialBariComponents.kt" .diagnostics/post-ui/
+          cp "$BASE/ui/home/HomeScreen.kt" .diagnostics/post-ui/
+          cd source
+          zip -qr ../Social-Bari-Post-UI-Source.zip socialbari_work
+          cd ..
+      - name: Upload post-UI source audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: Social-Bari-Post-UI-Source-Audit
+          path: Social-Bari-Post-UI-Source.zip
+          if-no-files-found: error
+
       - name: Check Facebook-inspired Feed source markers
         run: |
           BASE="source/socialbari_work/app/src/main/java/com/example"
