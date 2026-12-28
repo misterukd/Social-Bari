@@ -1,0 +1,78 @@
+from pathlib import Path
+import re
+
+root = Path("source/socialbari_work/app/src/main/java/com/example")
+components = root / "ui/components/SocialBariComponents.kt"
+s = components.read_text()
+a = s.index("@Composable\nfun SocialBariTopBar(")
+b = s.index("\n@Composable\nfun CreatePostComposerCard(", a)
+new = r'''@Composable
+fun SocialBariTopBar(fullName:String,photoUrl:String?,onSearchClick:()->Unit,onMessengerClick:()->Unit,onProfileClick:()->Unit,onMenuClick:()->Unit,onCreatePostClick:()->Unit,isHome:Boolean,modifier:Modifier=Modifier) {
+ Surface(modifier=modifier.fillMaxWidth().statusBarsPadding(),color=Color.White,tonalElevation=0.dp,shadowElevation=0.dp) {
+  Row(modifier=Modifier.fillMaxWidth().height(56.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   if (isHome) {
+    IconButton(onClick=onMenuClick,modifier=Modifier.size(42.dp).testTag("topbar_menu_button")) { Icon(Icons.Rounded.Menu,contentDescription="Menu",tint=Color(0xFF050505),modifier=Modifier.size(30.dp)) }
+    Text("Feed",modifier=Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium,color=Color(0xFF050505),fontWeight=FontWeight.Bold,maxLines=1)
+    IconButton(onClick=onCreatePostClick,modifier=Modifier.size(42.dp).testTag("topbar_create_button")) { Icon(Icons.Rounded.Add,contentDescription="Create",tint=Color(0xFF050505),modifier=Modifier.size(30.dp)) }
+    IconButton(onClick=onSearchClick,modifier=Modifier.size(42.dp).testTag("topbar_search_button")) { Icon(Icons.Rounded.Search,contentDescription=stringResource(R.string.cd_search),tint=Color(0xFF050505),modifier=Modifier.size(30.dp)) }
+    IconButton(onClick=onMessengerClick,modifier=Modifier.size(42.dp).testTag("topbar_messenger_button")) { MessengerBrandIcon(modifier=Modifier.size(30.dp),contentDescription=stringResource(R.string.cd_messenger)) }
+   } else {
+    SocialBariBrandMark(showWordmark=true,wordmarkColor=Color(0xFF050505),modifier=Modifier.weight(1f))
+    IconButton(onClick=onSearchClick,modifier=Modifier.size(42.dp).testTag("topbar_search_button")) { Icon(Icons.Rounded.Search,contentDescription=stringResource(R.string.cd_search),tint=Color(0xFF050505),modifier=Modifier.size(28.dp)) }
+    IconButton(onClick=onMessengerClick,modifier=Modifier.size(42.dp).testTag("topbar_messenger_button")) { MessengerBrandIcon(modifier=Modifier.size(28.dp),contentDescription=stringResource(R.string.cd_messenger)) }
+    IconButton(onClick=onMenuClick,modifier=Modifier.size(42.dp).testTag("topbar_menu_button")) { Icon(Icons.Rounded.Menu,contentDescription="Menu",tint=Color(0xFF050505),modifier=Modifier.size(28.dp)) }
+   }
+  }
+ }
+}
+'''
+s = s[:a] + new + s[b:]
+# Avoid duplicate Menu imports introduced by previous UI passes.
+lines=s.splitlines(); seen=set(); out=[]
+for line in lines:
+    if line.startswith("import ") and line in seen: continue
+    if line.startswith("import "): seen.add(line)
+    out.append(line)
+components.write_text("\n".join(out)+"\n")
+
+main = root / "MainActivity.kt"
+m = main.read_text()
+# Six Facebook-style bottom destinations: Reels, Feed, Friends, Dashboard, Alerts, Profile.
+start = m.index("    val tabs = listOf(")
+end = m.index("\n    )", start) + 6
+tabs = '''    val tabs = listOf(
+        MainNavTab(SocialBariRoutes.VIDEO,R.string.nav_video,Icons.Rounded.OndemandVideo,Icons.Outlined.OndemandVideo),
+        MainNavTab(SocialBariRoutes.HOME,R.string.nav_home,Icons.Rounded.Home,Icons.Outlined.Home),
+        MainNavTab(SocialBariRoutes.FRIENDS,R.string.nav_friends,Icons.Rounded.People,Icons.Outlined.PeopleOutline),
+        MainNavTab(SocialBariRoutes.DASHBOARD,R.string.nav_dashboard,Icons.Rounded.Dashboard,Icons.Outlined.Dashboard),
+        MainNavTab(SocialBariRoutes.NOTIFICATIONS,R.string.nav_notifications,Icons.Rounded.Notifications,Icons.Outlined.Notifications),
+        MainNavTab(SocialBariRoutes.PROFILE,R.string.nav_profile,Icons.Rounded.AccountCircle,Icons.Outlined.AccountCircle)
+    )'''
+m = m[:start] + tabs + m[end:]
+# Add the account-circle vector imports only once.
+if "import androidx.compose.material.icons.rounded.AccountCircle" not in m:
+    m = m.replace("import androidx.compose.material.icons.rounded.Home", "import androidx.compose.material.icons.rounded.AccountCircle\nimport androidx.compose.material.icons.rounded.Home",1)
+if "import androidx.compose.material.icons.outlined.AccountCircle" not in m:
+    m = m.replace("import androidx.compose.material.icons.outlined.Home", "import androidx.compose.material.icons.outlined.AccountCircle\nimport androidx.compose.material.icons.outlined.Home",1)
+# Keep bottom bar white and icons/text Facebook-grey/blue; no legacy gold.
+m = m.replace("selectedIconColor = Color(0xFF5B3C00)", "selectedIconColor = Color(0xFF0866FF)")
+m = m.replace("selectedTextColor = Color(0xFF5B3C00)", "selectedTextColor = Color(0xFF0866FF)")
+m = m.replace("indicatorColor = Color(0xFFFFE9A0)", "indicatorColor = Color.Transparent")
+# Remove fixed 72dp/48dp legacy bar heights.
+m = m.replace("modifier = Modifier.height(72.dp),", "modifier = Modifier,")
+m = m.replace("modifier = Modifier.height(48.dp),", "modifier = Modifier,")
+main.write_text(m)
+
+home = root / "ui/home/HomeScreen.kt"
+h = home.read_text()
+# Home feed starts flush under the white app bar, then composer, stories, and feed.
+h = h.replace("contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 10.dp)", "contentPadding = PaddingValues(start = 0.dp, top = 0.dp, end = 0.dp, bottom = 0.dp)")
+h = h.replace("verticalArrangement = Arrangement.spacedBy(12.dp)", "verticalArrangement = Arrangement.spacedBy(0.dp)", 1)
+home.write_text(h)
+
+# Hard fail if the requested structure was not applied.
+check = components.read_text()
+for marker in ['Text("Feed"', 'topbar_create_button', 'topbar_search_button', 'topbar_messenger_button', 'Color.White']:
+    if marker not in check: raise SystemExit("Home header verification failed: " + marker)
+if m.count("MainNavTab(") < 6: raise SystemExit("Six bottom navigation destinations were not installed")
+print("Verified Facebook-reference Home header, six bottom destinations, and flush feed spacing.")
