@@ -142,3 +142,64 @@ if m.count("MainNavTab(") < 6: raise SystemExit("Six bottom navigation destinati
 if "R.string.nav_profile" in m: raise SystemExit("Undefined nav_profile string resource remains")
 if "R.string.nav_menu" not in m: raise SystemExit("Existing Menu destination resource missing")
 print("Verified Facebook-reference Home header, six bottom destinations, and flush feed spacing.")
+
+
+# Final release correction: keep story cards at a readable Facebook-like size and
+# make Android system bars blend with the white Facebook-style app chrome.
+stories = root / "ui/stories/StoriesComponents.kt"
+st = stories.read_text()
+story_replacements = [
+    ("Modifier.width(72.dp).height(142.dp)", "Modifier.width(112.dp).height(200.dp)"),
+    (".height(104.dp)", ".height(150.dp)"),
+    (".height(38.dp)", ".height(50.dp)"),
+]
+for old, new in story_replacements:
+    if old not in st:
+        raise SystemExit("Final story sizing anchor missing: " + old)
+    st = st.replace(old, new, 1)
+if "Modifier.width(112.dp).height(200.dp)" not in st:
+    raise SystemExit("Facebook-like story size verification failed")
+stories.write_text(st)
+
+theme_path = root / "core/designsystem/Theme.kt"
+theme = theme_path.read_text()
+old_bars = """                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+                if (!darkTheme) {
+                    window.statusBarColor = android.graphics.Color.rgb(7, 54, 168)
+                    window.navigationBarColor = android.graphics.Color.rgb(5, 22, 70)
+                }"""
+new_bars = """                val barsController = WindowCompat.getInsetsController(window, view)
+                barsController.isAppearanceLightStatusBars = !darkTheme
+                barsController.isAppearanceLightNavigationBars = !darkTheme
+                if (!darkTheme) {
+                    window.statusBarColor = android.graphics.Color.WHITE
+                    window.navigationBarColor = android.graphics.Color.WHITE
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        window.isStatusBarContrastEnforced = false
+                        window.isNavigationBarContrastEnforced = false
+                    }
+                }"""
+if old_bars not in theme:
+    raise SystemExit("System-bar color block missing; refusing to silently skip the fix")
+theme = theme.replace(old_bars, new_bars, 1)
+theme_path.write_text(theme)
+
+# Release assertions are deliberately blocking: an APK must not be produced
+# when the key home chrome or system-bar requirements were not applied.
+main = (root / "MainActivity.kt").read_text()
+components = (root / "ui/components/SocialBariComponents.kt").read_text()
+for marker in [
+    'Text("Feed"',
+    'topbar_create_button',
+    'topbar_search_button',
+    'topbar_messenger_button',
+]:
+    if marker not in components:
+        raise SystemExit("Home top-bar verification failed: " + marker)
+if main.count("MainNavTab(") < 6:
+    raise SystemExit("Six functional bottom navigation destinations are missing")
+if "label = null" not in main or "Color(0xFF0866FF)" not in main:
+    raise SystemExit("Icon-only Facebook-style bottom navigation colors were not applied")
+if "isAppearanceLightStatusBars = !darkTheme" not in theme or "isAppearanceLightNavigationBars = !darkTheme" not in theme:
+    raise SystemExit("Light system-bar icon verification failed")
+print("PASS: story sizing, six-tab home navigation, top-bar actions, and white Android system bars verified.")
