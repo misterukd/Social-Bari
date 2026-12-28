@@ -1,4 +1,3 @@
-# Social Bari Facebook-inspired navigation/feed transformation.
 from pathlib import Path
 import sys
 import re
@@ -156,8 +155,8 @@ def main(s):
  s=s.replace('label = null,', 'label = { Text(label) },', 1)
  # Preserve visible text labels and set exactly one alwaysShowLabel argument.
  s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
-s=s.replace("unselectedIconColor = Color(0xFFEAF1FF)", "unselectedIconColor = Color(0xFF606770)", 1)
-s=s.replace("unselectedTextColor = Color(0xFFEAF1FF)", "unselectedTextColor = Color(0xFF606770)", 1)
+ s=s.replace("unselectedIconColor = Color(0xFFEAF1FF)", "unselectedIconColor = Color(0xFF606770)", 1)
+ s=s.replace("unselectedTextColor = Color(0xFFEAF1FF)", "unselectedTextColor = Color(0xFF606770)", 1)
 
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
  s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier",1)
