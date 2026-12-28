@@ -115,6 +115,25 @@ h = h.replace("contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.
 h = h.replace("verticalArrangement = Arrangement.spacedBy(12.dp)", "verticalArrangement = Arrangement.spacedBy(0.dp)", 1)
 home.write_text(h)
 
+# Compress the oversized story cards to the compact Facebook-style story strip.
+stories = root / "ui/stories/StoriesComponents.kt"
+st = stories.read_text()
+story_before = st
+for old, new in [
+    ("Modifier.width(116.dp).height(210.dp)", "Modifier.width(72.dp).height(142.dp)"),
+    (".height(158.dp)", ".height(104.dp)"),
+    (".height(58.dp)", ".height(38.dp)"),
+    ("Modifier.offset(y=(-12).dp).size(34.dp)", "Modifier.offset(y=(-8).dp).size(30.dp)"),
+    ("Modifier.offset(y=(-5).dp)", "Modifier.offset(y=(-3).dp)"),
+    ("padding(vertical=10.dp)", "padding(vertical=6.dp)")
+]:
+    st = st.replace(old, new)
+if st == story_before:
+    raise SystemExit("Story card layout anchors were not found; refusing a no-op UI patch.")
+if "Modifier.width(72.dp).height(142.dp)" not in st or ".height(104.dp)" not in st:
+    raise SystemExit("Compact story-card verification failed.")
+stories.write_text(st)
+
 # Hard fail if the requested structure was not applied.
 check = components.read_text()
 for marker in ['Text("Feed"', 'topbar_create_button', 'topbar_search_button', 'topbar_messenger_button', 'Color.White']:
