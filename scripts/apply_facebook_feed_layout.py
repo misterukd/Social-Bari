@@ -146,7 +146,7 @@ def main(s):
  s="\n".join(cleaned)+"\n"
  s=s.replace('icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },','icon = { if(tab.route==SocialBariRoutes.PROFILE) UserAvatar(fullName=profile.fullName,photoUrl=profile.photoUrl,size=30.dp) else Icon(if(selected) tab.selectedIcon else tab.unselectedIcon,contentDescription=label) },',1)
  # Preserve an existing text label declaration; force labels visible on every item.
- s=s.replace("NavigationBarItem(", "NavigationBarItem(\\n                                    alwaysShowLabel = true,", 1)
+ s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
 
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
  s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier.height(68.dp)",1)
