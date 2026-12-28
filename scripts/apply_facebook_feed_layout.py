@@ -144,13 +144,9 @@ def main(s):
   cleaned.append(line)
  s="\n".join(cleaned)+"\n"
  s=s.replace('icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },','icon = { if(tab.route==SocialBariRoutes.PROFILE) UserAvatar(fullName=profile.fullName,photoUrl=profile.photoUrl,size=30.dp) else Icon(if(selected) tab.selectedIcon else tab.unselectedIcon,contentDescription=label) },',1)
- # Workflow transformations vary the indentation and may omit alwaysShowLabel.
- if "label = { Text(label,maxLines=1) }" not in s:
-  s, label_count = re.subn(r"label\\s*=\\s*null", "label = { Text(label,maxLines=1) },\\n                                    alwaysShowLabel = true", s, count=1)
-  if label_count == 0:
-   raise SystemExit("Bottom navigation label source anchor not found: no icon-only label declaration")
- else:
-  s=re.sub(r"label\\s*=\\s*null", "label = { Text(label,maxLines=1) },\\n                                    alwaysShowLabel = true", s, count=1)
+ # Preserve an existing text label declaration; force labels visible on every item.
+ s=s.replace("NavigationBarItem(", "NavigationBarItem(\\n                                    alwaysShowLabel = true,", 1)
+
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
  s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier.height(68.dp)",1)
 
