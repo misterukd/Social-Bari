@@ -414,7 +414,7 @@ checks = {
     "conversation missing-doc rule": "(resource == null || request.auth.uid in existing().participantIds)" in rules,
     "missing-doc regression test": "This missing-document lookup is required before creating a direct chat." in tests,
     "direct-chat participant check": "Direct conversation participants do not match the selected friend." in repo_path.read_text(),
-    "blue Home header": "color = MaterialTheme.colorScheme.primary" in components.read_text(),
+    "blue Home header": "color = Color(0xFF0866FF)" in components.read_text(),
     "approved Home hero": "Your community, closer." in home.read_text(),
     "Login wordmark": "style = MaterialTheme.typography.headlineMedium" in auth.read_text(),
     "white bottom navigation": "containerColor = MaterialTheme.colorScheme.surface,\n                            windowInsets = WindowInsets.navigationBars" in main.read_text(),
