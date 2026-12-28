@@ -112,7 +112,16 @@ def main(s):
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
  call_start = s.index("SocialBariTopBar(")
- call_end = s.find("\n                    )", call_start)
+ depth = 0
+ call_end = -1
+ for pos in range(call_start, len(s)):
+  if s[pos] == "(":
+   depth += 1
+  elif s[pos] == ")":
+   depth -= 1
+   if depth == 0:
+    call_end = pos
+    break
  if call_end < 0:
   raise SystemExit("SocialBariTopBar closing call not found")
  call = s[call_start:call_end]
