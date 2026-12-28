@@ -151,7 +151,7 @@ def main(s):
  s=re.sub(r'(?m)^[ \\t]*alwaysShowLabel\\s*=\\s*(?:true|false),[ \\t]*\\n', '', s)
  s=s.replace('label = null,', 'label = { Text(label) },', 1)
  # Preserve visible text labels and set exactly one alwaysShowLabel argument.
- s=s.replace("NavigationBarItem(", "NavigationBarItem(\\n                                    alwaysShowLabel = true,", 1)
+ s=s.replace("NavigationBarItem(", "NavigationBarItem(\n                                    alwaysShowLabel = true,", 1)
 
  s=s.replace("containerColor = Color(0xFF062F91)","containerColor = Color.White",1)
  s=s.replace("modifier = Modifier.height(72.dp)","modifier = Modifier.height(68.dp)",1)
