@@ -111,24 +111,16 @@ def main(s):
     )"""
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
- # Patch only the SocialBariTopBar callsite. The prior indentation-based
- # slicing could stop at a nested composable and append named arguments elsewhere.
- pattern = r'(^[ \\t]*onProfileClick\\s*=\\s*\\{[^\\n]*\\},[ \\t]*$)'
- def add_topbar_args(match):
-  line = match.group(0)
-  indent = re.match(r'^[ \\t]*', line).group(0)
-  following = s[match.end():match.end()+600]
-  additions = []
-  if "onMenuClick =" not in following:
-   additions.append("onMenuClick = { navigateToTab(SocialBariRoutes.MENU) },")
-  if "onCreatePostClick =" not in following:
-   additions.append("onCreatePostClick = { navigateToTab(SocialBariRoutes.HOME); createPostRequest++ },")
-  if "isHome =" not in following:
-   additions.append("isHome = currentRoute == SocialBariRoutes.HOME,")
-  return line + "".join("\\n" + indent + item for item in additions)
- s, patched = re.subn(pattern, add_topbar_args, s, count=1, flags=re.MULTILINE)
- if patched != 1:
-  raise SystemExit("Could not find the SocialBariTopBar onProfileClick argument")
+ old_call = """                            onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },
+                            modifier = Modifier.statusBarsPadding()"""
+ new_call = """                            onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },
+                            onMenuClick = { navigateToTab(SocialBariRoutes.MENU) },
+                            onCreatePostClick = { navigateToTab(SocialBariRoutes.HOME); createPostRequest++ },
+                            isHome = currentRoute == SocialBariRoutes.HOME,
+                            modifier = Modifier.statusBarsPadding()"""
+ if old_call not in s:
+  raise SystemExit("Exact SocialBariTopBar callsite anchor not found")
+ s=s.replace(old_call,new_call,1)
  lines=s.splitlines(); seen=set(); cleaned=[]
  for line in lines:
   if line.startswith("import "):
