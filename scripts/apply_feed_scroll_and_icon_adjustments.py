@@ -55,24 +55,22 @@ plus_at = header.find("topbar_create_button")
 icon_at = header.find("Icon(", plus_at)
 if icon_at < 0:
     raise SystemExit("Feed plus button Icon call not found.")
-icon_end = header.find("\\n            }", icon_at)
+# The current top-bar Icon call is formatted on one line. Restrict the
+# replacement to that call and use literal matching so regex escaping or
+# unrelated controls can never affect the result.
+icon_end = header.find("}", icon_at)
 if icon_end < 0:
-    icon_end = min(len(header), icon_at + 1600)
+    raise SystemExit("Feed plus button Icon call is not closed.")
 icon_block = header[icon_at:icon_end]
-if re.search(r"Modifier\.size\\(30\.dp\\)", icon_block):
+if "Modifier.size(30.dp)" in icon_block:
     pass  # Already at the requested size.
-else:
-    icon_block, n = re.subn(
-        r"(Modifier\.size\\()36(\.dp\\))",
-        r"\\g<1>30\\2",
-        icon_block,
-        count=1
-    )
-    if n != 1:
-        raise SystemExit(
-            "Feed plus icon size was not safely identifiable; refusing to alter another control."
-        )
+elif "Modifier.size(36.dp)" in icon_block:
+    icon_block = icon_block.replace("Modifier.size(36.dp)", "Modifier.size(30.dp)", 1)
     header = header[:icon_at] + icon_block + header[icon_end:]
+else:
+    raise SystemExit(
+        "Feed plus icon size was not safely identifiable; refusing to alter another control."
+    )
 components = components[:a] + header + components[b:]
 
 # Enlarge all bottom navigation artwork while keeping its tap targets and layout.
