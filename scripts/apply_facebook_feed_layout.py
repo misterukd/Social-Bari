@@ -90,7 +90,7 @@ def posts(s):
  s=s.replace(".heightIn(min = 180.dp, max = 320.dp)",".heightIn(min = 220.dp, max = 420.dp)",1)
  return s
 def main(s):
- s=s.replace("import androidx.compose.runtime.getValue\n","import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n").replace("import androidx.compose.ui.graphics.vector.ImageVector\n","import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.vector.ImageVector\n").replace("import com.example.ui.components.SocialBariTopBar\n","import com.example.ui.components.SocialBariTopBar\nimport com.example.ui.components.UserAvatar\n")
+ s=s.replace("import androidx.compose.runtime.getValue\n","import androidx.compose.runtime.getValue\nimport androidx.compose.runtime.setValue\n").replace("import androidx.compose.ui.graphics.vector.ImageVector\n","import androidx.compose.ui.graphics.vector.ImageVector\n").replace("import com.example.ui.components.SocialBariTopBar\n","import com.example.ui.components.SocialBariTopBar\nimport com.example.ui.components.UserAvatar\n")
  old="""    val tabs = listOf(
         MainNavTab(SocialBariRoutes.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
         MainNavTab(SocialBariRoutes.DASHBOARD, R.string.nav_dashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
@@ -111,6 +111,21 @@ def main(s):
  if old not in s: raise SystemExit("nav tabs block not found")
  s=s.replace(old,new,1)
  s=s.replace("onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },\n                            modifier = Modifier.statusBarsPadding()","onProfileClick = { navController.navigate(SocialBariRoutes.PROFILE) },\n                            onMenuClick = { navigateToTab(SocialBariRoutes.MENU) },\n                            onCreatePostClick = { navigateToTab(SocialBariRoutes.HOME); createPostRequest++ },\n                            isHome = currentRoute == SocialBariRoutes.HOME,\n                            modifier = Modifier.statusBarsPadding()",1)
+ call_start=s.find("                        SocialBariTopBar(")
+ if call_start < 0: raise SystemExit("Top bar call not found")
+ call_end=s.find("\n                        )",call_start)
+ if call_end < 0: raise SystemExit("Top bar call close not found")
+ call=s[call_start:call_end]
+ for name,value in [("onMenuClick","{ navigateToTab(SocialBariRoutes.MENU) }"),("onCreatePostClick","{ navigateToTab(SocialBariRoutes.HOME); createPostRequest++ }"),("isHome","currentRoute == SocialBariRoutes.HOME")]:
+  if name+" =" not in call: call += "\n                            "+name+" = "+value+","
+ s=s[:call_start]+call+s[call_end:]
+ lines=s.splitlines(); seen=set(); cleaned=[]
+ for line in lines:
+  if line.startswith("import "):
+   if line in seen: continue
+   seen.add(line)
+  cleaned.append(line)
+ s="\n".join(cleaned)+"\n"
  s=s.replace('icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = label) },','icon = { if(tab.route==SocialBariRoutes.PROFILE) UserAvatar(fullName=profile.fullName,photoUrl=profile.photoUrl,size=30.dp) else Icon(if(selected) tab.selectedIcon else tab.unselectedIcon,contentDescription=label) },',1)
  s=s.replace("label = { Text(label) },\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,\n                              selectedTextColor = MaterialTheme.colorScheme.secondary,\n                              indicatorColor = MaterialTheme.colorScheme.secondaryContainer,\n                              unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,\n                              unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant","label = null,\n                          colors = NavigationBarItemDefaults.colors(\n                              selectedIconColor = Color(0xFF0866FF),\n                              selectedTextColor = Color(0xFF0866FF),\n                              indicatorColor = Color.Transparent,\n                              unselectedIconColor = Color(0xFF606770),\n                              unselectedTextColor = Color(0xFF606770)",1)
  s=s.replace("""                            onAuthorClick = { uid ->
