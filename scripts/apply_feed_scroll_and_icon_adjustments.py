@@ -59,11 +59,11 @@ icon_end = header.find("\\n            }", icon_at)
 if icon_end < 0:
     icon_end = min(len(header), icon_at + 1600)
 icon_block = header[icon_at:icon_end]
-if re.search(r"Modifier\\.size\\(30\\.dp\\)", icon_block):
+if re.search(r"Modifier\.size\\(30\.dp\\)", icon_block):
     pass  # Already at the requested size.
 else:
     icon_block, n = re.subn(
-        r"(Modifier\\.size\\()36(\\.dp\\))",
+        r"(Modifier\.size\\()36(\.dp\\))",
         r"\\g<1>30\\2",
         icon_block,
         count=1
