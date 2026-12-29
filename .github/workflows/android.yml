@@ -627,14 +627,15 @@ jobs:
           grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
           grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
           ! grep -q 'auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
-          # Remove the thin blue outline baked into the square logo artwork for launcher icons only.
-          # Keep the original in-app/login logo untouched; crop the outer 11px rim from its 96px source.
+          # Keep the border-free 74x74 logo artwork fully inside Android's adaptive-icon safe zone.
+          # The previous full-bleed crop was clipped again by Android's launcher mask.
           test "$(identify -format '%wx%h' "$RESOURCE_DIR/social_bari_logo.png")" = "96x96"
-          convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize 432x432 "$RESOURCE_DIR/ic_socialbari_foreground.png"
+          convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize 268x268 -gravity center -background none -extent 432x432 PNG32:"$RESOURCE_DIR/ic_socialbari_foreground.png"
           for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
             density="${spec%%:*}"; pixels="${spec##*:}"
+            safe_pixels=$((pixels * 62 / 100))
             mkdir -p "$RES_DIR/mipmap-$density"
-            convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize "${pixels}x${pixels}" "$RES_DIR/mipmap-$density/ic_launcher.png"
+            convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize "${safe_pixels}x${safe_pixels}" -gravity center -background none -extent "${pixels}x${pixels}" PNG32:"$RES_DIR/mipmap-$density/ic_launcher.png"
             cp "$RES_DIR/mipmap-$density/ic_launcher.png" "$RES_DIR/mipmap-$density/ic_launcher_round.png"
           done
           identify "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
@@ -646,7 +647,7 @@ jobs:
           cat > "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@drawable/ic_launcher_background" />
+              <background android:drawable="@android:color/transparent" />
               <foreground android:drawable="@drawable/ic_socialbari_foreground" />
           </adaptive-icon>
           XML
