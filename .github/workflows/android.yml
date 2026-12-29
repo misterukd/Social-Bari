@@ -615,8 +615,12 @@ jobs:
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           python3 -c 'from PIL import Image' >/dev/null 2>&1 || python3 -m pip install --user --quiet Pillow
           command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
-          # Render the clean Social Bari vector master at high resolution.
-          convert -background none build_assets/social_bari_logo.svg -resize 1024x1024! PNG32:"$RESOURCE_DIR/social_bari_logo.png"
+          # Render SVG gradients with CairoSVG (ImageMagick's SVG delegate drops these gradients).
+          python3 -c 'import cairosvg' >/dev/null 2>&1 || python3 -m pip install --user --quiet CairoSVG
+          python3 - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(url="build_assets/social_bari_logo.svg", write_to="source/socialbari_work/app/src/main/res/drawable/social_bari_logo.png", output_width=1024, output_height=1024)
+          PY
           cp "$RESOURCE_DIR/social_bari_logo.png" "$RESOURCE_DIR/ic_socialbari_foreground.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
