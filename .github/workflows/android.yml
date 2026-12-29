@@ -633,7 +633,7 @@ jobs:
                   dark_blue_rim = near_edge and r < 85 and g < 145 and b > 80 and b > r * 1.5
                   if dark_blue_rim:
                       sx = min(w - 1, x + 3) if x <= 8 else (max(0, x - 3) if x >= w - 9 else x)
-                      sy = min(h - 1, y + 3) if y <= 8 else (max(0, y - 3) if y >= h - 9 else y)
+                      sy = min(h - 1, y + 1) if y <= 8 else (max(0, y - 3) if y >= h - 9 else y)
                       px[x, y] = px[sx, sy]
           src.save(sys.argv[1], format="PNG", optimize=True)
           PY
