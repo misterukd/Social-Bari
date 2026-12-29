@@ -1,40 +1,19 @@
 from pathlib import Path
 import base64
+import shutil
 import sys
 
 root = Path(sys.argv[1])
-asset_svg = Path("build_assets/messenger_brand_icon.svg")
+approved_icon = Path("build_assets/approved_messenger_icon.png")
+if not approved_icon.is_file():
+    raise SystemExit("Missing approved Messenger PNG: build_assets/approved_messenger_icon.png")
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
-# Generate the Messenger icon as a real RGB PNG (not SVG rasterization, which can
-# silently turn gradient fills black on some Android CI ImageMagick builds).
-from PIL import Image, ImageDraw
-canvas = Image.new("RGB", (512, 512), "#FFFFFF")
-mask = Image.new("L", (512, 512), 0)
-md = ImageDraw.Draw(mask)
-md.rounded_rectangle((38, 38, 474, 426), radius=190, fill=255)
-md.polygon([(337, 385), (448, 474), (420, 374)], fill=255)
-gradient = Image.new("RGB", (512, 512), "#0754E8")
-gp = gradient.load()
-for y in range(512):
-    for x in range(512):
-        t = (x + y) / 1022.0
-        if t < 0.55:
-            q = t / 0.55
-            c0, c1 = (6, 71, 216), (8, 123, 250)
-        else:
-            q = (t - 0.55) / 0.45
-            c0, c1 = (8, 123, 250), (24, 189, 244)
-        gp[x, y] = tuple(round(c0[i] + (c1[i] - c0[i]) * q) for i in range(3))
-canvas.paste(gradient, (0, 0), mask)
-draw = ImageDraw.Draw(canvas)
-draw.ellipse((158, 149, 252, 243), fill="#FFFFFF")
-draw.ellipse((277, 172, 355, 250), fill="#FFFFFF")
-draw.rounded_rectangle((104, 244, 309, 385), radius=68, fill="#FFFFFF")
-draw.rounded_rectangle((277, 270, 423, 379), radius=52, fill="#FFFFFF")
-canvas.save(asset_out, format="PNG", optimize=True)
-if asset_out.stat().st_size < 1000:
-    raise SystemExit("Messenger icon asset failed size verification")
+shutil.copy2(approved_icon, asset_out)
+from PIL import Image
+with Image.open(asset_out) as check:
+    if check.size != (512, 512) or check.mode not in ("RGB", "RGBA"):
+        raise SystemExit(f"Unexpected approved Messenger asset format: {check.size}, {check.mode}")
 components = root / "app/src/main/java/com/example/ui/components/SocialBariComponents.kt"
 menu = root / "app/src/main/java/com/example/ui/tabs/MainTabScreens.kt"
 friends = root / "app/src/main/java/com/example/ui/friends/FriendsScreen.kt"
