@@ -639,6 +639,20 @@ jobs:
           done
           identify "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
+          # Android 8+ prefers adaptive icons over mipmap PNGs. Point both adaptive
+          # launcher entries at the corrected foreground asset instead of the
+          # template's untouched foreground drawable.
+          mkdir -p "$RES_DIR/mipmap-anydpi-v26"
+          cat > "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_socialbari_foreground" />
+          </adaptive-icon>
+          XML
+          cp "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" "$RES_DIR/mipmap-anydpi-v26/ic_launcher_round.xml"
+          grep -q 'ic_socialbari_foreground' "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml"
+          grep -q 'ic_socialbari_foreground' "$RES_DIR/mipmap-anydpi-v26/ic_launcher_round.xml"
           grep -q 'Modifier.size(56.dp)' "$AUTH_DIR/AuthScreen.kt"
           grep -Fq '.height(140.dp)' "$AUTH_DIR/AuthScreen.kt"
           grep -Fq '.padding(top = 16.dp, bottom = 6.dp, start = 8.dp, end = 8.dp)' "$AUTH_DIR/AuthScreen.kt"
