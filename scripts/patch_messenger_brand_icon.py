@@ -7,7 +7,8 @@ asset_svg = Path("build_assets/messenger_brand_icon.svg")
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
 asset_svg.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs><linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0754E8"/><stop offset=".55" stop-color="#087BFA"/><stop offset="1" stop-color="#18B9F4"/></linearGradient></defs>
+<defs><linearGradient id="bubble" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#0754E8"/><stop offset=".55" stop-color="#087BFA"/><stop offset="1" stop-color="#18B9F4"/></linearGradient></defs>
+<rect width="512" height="512" fill="#FFFFFF"/>
 <!-- rounded speech bubble with a small lower-left tail -->
 <path d="M256 38C136 38 38 124 38 232c0 108 98 194 218 194 18 0 36-2 53-6l91 49-20-91c48-36 80-88 80-146C460 124 376 38 256 38Z" fill="url(#bubble)"/>
 <!-- two friendly white user silhouettes -->
