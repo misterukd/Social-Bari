@@ -6,34 +6,15 @@ root = Path(sys.argv[1])
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
 S = 1024
-canvas = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-grad = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-px = grad.load()
-for y in range(S):
-    for x in range(S):
-        t = min(1.0, max(0.0, (x * .42 + y * .58) / (S - 1)))
-        if t < .52:
-            q = t / .52
-            c0, c1 = (9, 34, 235), (0, 111, 255)
-        else:
-            q = (t - .52) / .48
-            c0, c1 = (0, 111, 255), (0, 220, 235)
-        px[x, y] = tuple(round(c0[i] + (c1[i] - c0[i]) * q) for i in range(3)) + (255,)
-outer = Image.new("L", (S, S), 0)
-od = ImageDraw.Draw(outer)
-od.ellipse((36, 31, 475, 425), fill=255)
-od.polygon([(120, 690), (52, 960), (344, 782)], fill=255)
-inner = Image.new("L", (S, S), 0)
-ImageDraw.Draw(inner).ellipse((73, 69, 438, 390), fill=255)
-ring = Image.frombytes("L", outer.size, bytes(max(0, x-y) for x,y in zip(outer.tobytes(), inner.tobytes())))
-canvas.paste(grad, (0, 0), ring)
-people = Image.new("L", (S, S), 0)
-pd = ImageDraw.Draw(people)
-pd.ellipse((300, 270, 492, 462), fill=255)
-pd.ellipse((564, 310, 724, 470), fill=255)
-pd.rounded_rectangle((204, 450, 600, 734), radius=144, fill=255)
-pd.rounded_rectangle((520, 490, 810, 720), radius=116, fill=255)
-canvas.paste(grad, (0, 0), people)
+canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+draw = ImageDraw.Draw(canvas)
+# Monochrome Messenger mark: solid black chat bubble with a crisp white bolt.
+draw.rounded_rectangle((72, 48, 952, 830), radius=350, fill=(0, 0, 0, 255))
+draw.polygon([(230, 690), (92, 972), (420, 790)], fill=(0, 0, 0, 255))
+draw.polygon([
+    (585, 170), (350, 520), (505, 520),
+    (430, 790), (705, 445), (545, 445)
+], fill=(255, 255, 255, 255))
 canvas.save(asset_out, format="PNG", optimize=True)
 with Image.open(asset_out) as check:
     if check.size != (1024, 1024) or check.mode != "RGBA":
