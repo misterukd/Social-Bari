@@ -7,15 +7,14 @@ asset_svg = Path("build_assets/messenger_brand_icon.svg")
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
 asset_svg.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs>
- <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0739D8"/><stop offset=".52" stop-color="#087BFA"/><stop offset="1" stop-color="#16C5F4"/></linearGradient>
- <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".18"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
-</defs>
-<path d="M256 28C129 28 28 118 28 235c0 82 43 151 112 188l-35 61 104-37c15 3 31 5 47 5 127 0 228-91 228-217S383 28 256 28Z" fill="url(#blue)"/>
-<path d="M256 28C129 28 28 118 28 235c0 82 43 151 112 188l-35 61 104-37c15 3 31 5 47 5 127 0 228-91 228-217S383 28 256 28Z" fill="url(#shine)"/>
-<path d="M116 237C127 202 150 177 191 153L270 107 350 155V137H384V175L423 199 396 199 314 150 270 125 199 166C163 187 140 208 124 250Z" fill="#FFFFFF"/>
-<g fill="#FFFFFF"><rect x="247" y="190" width="25" height="25" rx="2"/><rect x="280" y="190" width="25" height="25" rx="2"/><rect x="247" y="223" width="25" height="25" rx="2"/><rect x="280" y="223" width="25" height="25" rx="2"/></g>
-<path d="M180 236C164 248 153 265 153 285c0 28 29 44 80 51l101 14c53 7 79 28 79 60 0 41-41 68-106 68-61 0-118-19-168-57l-38 63c62 43 132 65 210 65 111 0 178-50 178-133 0-65-47-104-137-115l-109-14c-31-4-47-12-47-26 0-10 8-19 23-27Z" fill="#FFFFFF" transform="translate(0,-63) scale(1,.88)"/>
+<defs><linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0754E8"/><stop offset=".55" stop-color="#087BFA"/><stop offset="1" stop-color="#18B9F4"/></linearGradient></defs>
+<!-- rounded speech bubble with a small lower-left tail -->
+<path d="M256 38C136 38 38 124 38 232c0 108 98 194 218 194 18 0 36-2 53-6l91 49-20-91c48-36 80-88 80-146C460 124 376 38 256 38Z" fill="url(#bubble)"/>
+<!-- two friendly white user silhouettes -->
+<circle cx="205" cy="196" r="47" fill="#fff"/>
+<circle cx="316" cy="211" r="39" fill="#fff"/>
+<path d="M104 352c8-68 47-105 101-105s94 37 102 105c2 14-8 25-22 25H126c-14 0-24-11-22-25Z" fill="#fff"/>
+<path d="M277 350c5-49 34-77 72-77 39 0 67 28 73 77 2 12-7 21-19 21H296c-12 0-20-9-19-21Z" fill="#fff"/>
 </svg>""", encoding="utf-8")
 import subprocess
 subprocess.run(["convert", str(asset_svg), str(asset_out)], check=True)
