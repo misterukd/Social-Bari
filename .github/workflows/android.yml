@@ -613,74 +613,113 @@ jobs:
           RESOURCE_DIR="$PROJECT_DIR/app/src/main/res/drawable"
           AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
           RES_DIR="$PROJECT_DIR/app/src/main/res"
-          test -s build_assets/social_bari_logo.b64
-          command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
-          python3 -c 'from PIL import Image' >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y python3-pil; }
-          # The committed source payload is JPEG data (base64 starts with /9j/).
-          base64 --decode build_assets/social_bari_logo.b64 > /tmp/social_bari_logo_source.jpg
-          identify /tmp/social_bari_logo_source.jpg
-          # Recolor only the dark outer rim to adjacent blue; keep the white Social Bari mark intact.
+          # Rebuild the original Social Bari mark as clean 1024px vector-style artwork.
+          # Supersampling removes JPEG blur and avoids inheriting the old dark rim.
           python3 - "$RESOURCE_DIR/social_bari_logo.png" <<'PY'
-          import sys
-          from PIL import Image
-          src = Image.open("/tmp/social_bari_logo_source.jpg").convert("RGB")
-          px = src.load()
-          w, h = src.size
-          for y in range(h):
-              for x in range(w):
-                  r, g, b = px[x, y]
-                  near_edge = x <= 8 or x >= w - 9 or y <= 8 or y >= h - 9
-                  dark_blue_rim = near_edge and r < 85 and g < 145 and b > 80 and b > r * 1.5
-                  if dark_blue_rim:
-                      sx = min(w - 1, x + 3) if x <= 8 else (max(0, x - 3) if x >= w - 9 else x)
-                      sy = min(h - 1, y + 1) if y <= 8 else (max(0, y - 3) if y >= h - 9 else y)
-                      px[x, y] = px[sx, sy]
-          src.save(sys.argv[1], format="PNG", optimize=True)
+          from PIL import Image, ImageDraw
+          import math, sys
+          S = 2048
+          scale = 2
+          def pt(p):
+              return (int(p[0] * scale), int(p[1] * scale))
+          def cubic(a, b, c, d, steps=48):
+              out = []
+              for i in range(steps + 1):
+                  t = i / steps
+                  u = 1 - t
+                  x = u*u*u*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t*t*t*d[0]
+                  y = u*u*u*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t*t*t*d[1]
+                  out.append(pt((x, y)))
+              return out
+          def path_points(start, segments):
+              out = [pt(start)]
+              cur = start
+              for b, c, d in segments:
+                  out.extend(cubic(cur, b, c, d)[1:])
+                  cur = d
+              return out
+          # Transparent canvas with a smooth, vivid blue rounded-square tile.
+          mask = Image.new("L", (S, S), 0)
+          md = ImageDraw.Draw(mask)
+          md.rounded_rectangle((80, 80, 1968, 1968), radius=350, fill=255)
+          grad = Image.new("RGB", (S, S))
+          gp = ImageDraw.Draw(grad)
+          top = (7, 137, 249)
+          mid = (5, 91, 232)
+          bottom = (8, 63, 211)
+          for y in range(S):
+              t = y / (S - 1)
+              if t < 0.52:
+                  q = t / 0.52
+                  col = tuple(round(top[k] + (mid[k] - top[k]) * q) for k in range(3))
+              else:
+                  q = (t - 0.52) / 0.48
+                  col = tuple(round(mid[k] + (bottom[k] - mid[k]) * q) for k in range(3))
+              gp.line((0, y, S, y), fill=col)
+          canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+          canvas.paste(grad, (0, 0), mask)
+          d = ImageDraw.Draw(canvas)
+          white = (255, 255, 255, 255)
+          # Roof ribbon and chimney, matching the supplied Social Bari symbol.
+          roof = path_points((164, 425), [
+              ((137, 397), (145, 350), (190, 322)),
+              ((292, 256), (420, 176), (510, 119)),
+              ((526, 109), (540, 110), (555, 120)),
+              ((620, 163), (690, 207), (744, 245)),
+              ((744, 213), (744, 184), (744, 157)),
+              ((744, 143), (754, 134), (768, 134)),
+              ((790, 134), (812, 134), (832, 134)),
+              ((846, 134), (854, 144), (854, 158)),
+              ((854, 211), (854, 267), (854, 320)),
+              ((874, 334), (893, 347), (910, 359)),
+              ((934, 375), (936, 399), (916, 420)),
+              ((900, 437), (882, 439), (864, 427)),
+              ((752, 351), (630, 270), (525, 199)),
+              ((416, 273), (305, 350), (216, 414)),
+              ((194, 430), (176, 438), (164, 425))
+          ])
+          d.polygon(roof, fill=white)
+          # The broad flowing S/path stroke in the lower half.
+          s_mark = path_points((181, 444), [
+              ((225, 427), (269, 447), (322, 457)),
+              ((435, 481), (600, 492), (758, 516)),
+              ((853, 530), (907, 577), (907, 650)),
+              ((907, 735), (840, 792), (731, 792)),
+              ((555, 792), (365, 792), (176, 792)),
+              ((190, 765), (204, 739), (220, 711)),
+              ((388, 711), (554, 711), (711, 711)),
+              ((763, 711), (794, 690), (794, 660)),
+              ((794, 630), (768, 615), (715, 609)),
+              ((588, 594), (466, 582), (350, 570)),
+              ((233, 558), (165, 520), (165, 478)),
+              ((165, 461), (171, 450), (181, 444))
+          ])
+          d.polygon(s_mark, fill=white)
+          # Four clear window panes.
+          for x, y in [(486, 282), (566, 282), (486, 362), (566, 362)]:
+              d.rounded_rectangle((x*scale, y*scale, (x+58)*scale, (y+58)*scale),
+                                  radius=7*scale, fill=white)
+          # High-quality downsample to a crisp 1024x1024 PNG.
+          canvas = canvas.resize((1024, 1024), Image.Resampling.LANCZOS)
+          canvas.save(sys.argv[1], format="PNG", optimize=True)
           PY
           test -s "$RESOURCE_DIR/social_bari_logo.png"
+          test "$(identify -format '%wx%h' "$RESOURCE_DIR/social_bari_logo.png")" = "1024x1024"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
           test -s "$AUTH_DIR/AuthScreen.kt"
           grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
           grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
           ! grep -q 'auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
-          # Keep the border-free 74x74 logo artwork fully inside Android's adaptive-icon safe zone.
-          # The previous full-bleed crop was clipped again by Android's launcher mask.
-          test "$(identify -format '%wx%h' "$RESOURCE_DIR/social_bari_logo.png")" = "96x96"
-          convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize 268x268 -gravity center -background none -extent 432x432 PNG32:"$RESOURCE_DIR/ic_socialbari_foreground.png"
+          # Use the clean high-resolution artwork inside Android's adaptive-icon safe zone.
+          convert "$RESOURCE_DIR/social_bari_logo.png" -crop 800x800+112+112 +repage -resize 268x268 -gravity center -background none -extent 432x432 PNG32:"$RESOURCE_DIR/ic_socialbari_foreground.png"
           for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
             density="${spec%%:*}"; pixels="${spec##*:}"
             safe_pixels=$((pixels * 62 / 100))
             mkdir -p "$RES_DIR/mipmap-$density"
-            convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize "${safe_pixels}x${safe_pixels}" -gravity center -background none -extent "${pixels}x${pixels}" PNG32:"$RES_DIR/mipmap-$density/ic_launcher.png"
+            convert "$RESOURCE_DIR/social_bari_logo.png" -crop 800x800+112+112 +repage -resize "${safe_pixels}x${safe_pixels}" -gravity center -background none -extent "${pixels}x${pixels}" PNG32:"$RES_DIR/mipmap-$density/ic_launcher.png"
             cp "$RES_DIR/mipmap-$density/ic_launcher.png" "$RES_DIR/mipmap-$density/ic_launcher_round.png"
           done
-          # Gently remove the remaining dark-blue hairline at the very top edge.
-          # Only blue edge pixels are sampled; white logo strokes stay untouched.
-          python3 - "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-mdpi/ic_launcher.png" "$RES_DIR/mipmap-hdpi/ic_launcher.png" "$RES_DIR/mipmap-xhdpi/ic_launcher.png" "$RES_DIR/mipmap-xxhdpi/ic_launcher.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png" <<'PY'
-          from PIL import Image
-          import sys
-          for path in sys.argv[1:]:
-              im = Image.open(path).convert("RGBA")
-              px = im.load()
-              w, h = im.size
-              for x in range(w):
-                  top = next((y for y in range(h) if px[x, y][3] > 32), None)
-                  if top is None:
-                      continue
-                  # The cyan/dark-looking hairline is baked into the JPEG edge,
-                  # so match the first 8 blue rows to clean blue immediately below.
-                  # This region is above the white roof mark and cannot touch the logo.
-                  for y in range(top, min(h, top + 8)):
-                      r, g, b, a = px[x, y]
-                      if a == 0 or not (b > r * 1.25 and b > g * 0.88 and r < 110):
-                          continue
-                      sy = min(h - 1, y + max(8, h // 24))
-                      sr, sg, sb, sa = px[x, sy]
-                      if sa and sb > sr * 1.2:
-                          px[x, y] = (sr, sg, sb, a)
-              im.save(path, format="PNG", optimize=True)
-          PY
           identify "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           # Android 8+ prefers adaptive icons over mipmap PNGs. Point both adaptive
