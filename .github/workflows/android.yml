@@ -655,6 +655,29 @@ jobs:
             convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize "${safe_pixels}x${safe_pixels}" -gravity center -background none -extent "${pixels}x${pixels}" PNG32:"$RES_DIR/mipmap-$density/ic_launcher.png"
             cp "$RES_DIR/mipmap-$density/ic_launcher.png" "$RES_DIR/mipmap-$density/ic_launcher_round.png"
           done
+          # Gently remove the remaining dark-blue hairline at the very top edge.
+          # Only blue edge pixels are sampled; white logo strokes stay untouched.
+          python3 - "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-mdpi/ic_launcher.png" "$RES_DIR/mipmap-hdpi/ic_launcher.png" "$RES_DIR/mipmap-xhdpi/ic_launcher.png" "$RES_DIR/mipmap-xxhdpi/ic_launcher.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png" <<'PY'
+          from PIL import Image
+          import sys
+          for path in sys.argv[1:]:
+              im = Image.open(path).convert("RGBA")
+              px = im.load()
+              w, h = im.size
+              for x in range(w):
+                  top = next((y for y in range(h) if px[x, y][3] > 32), None)
+                  if top is None:
+                      continue
+                  for y in range(top, min(h, top + 4)):
+                      r, g, b, a = px[x, y]
+                      if a == 0 or not (b > r * 1.35 and b > g * 1.05 and r < 70 and g < 175):
+                          continue
+                      sy = min(h - 1, y + max(2, h // 90))
+                      sr, sg, sb, sa = px[x, sy]
+                      if sa and sb > sr * 1.2:
+                          px[x, y] = (sr, sg, sb, a)
+              im.save(path, format="PNG", optimize=True)
+          PY
           identify "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           # Android 8+ prefers adaptive icons over mipmap PNGs. Point both adaptive
