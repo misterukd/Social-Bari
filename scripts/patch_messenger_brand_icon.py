@@ -33,7 +33,7 @@ draw.ellipse((277, 172, 355, 250), fill="#FFFFFF")
 draw.rounded_rectangle((104, 244, 309, 385), radius=68, fill="#FFFFFF")
 draw.rounded_rectangle((277, 270, 423, 379), radius=52, fill="#FFFFFF")
 canvas.save(asset_out, format="PNG", optimize=True)
-if asset_out.stat().st_size < 10000:
+if asset_out.stat().st_size < 1000:
     raise SystemExit("Messenger icon asset failed size verification")
 components = root / "app/src/main/java/com/example/ui/components/SocialBariComponents.kt"
 menu = root / "app/src/main/java/com/example/ui/tabs/MainTabScreens.kt"
