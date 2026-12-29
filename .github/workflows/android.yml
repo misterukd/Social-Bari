@@ -817,6 +817,9 @@ jobs:
       - name: Set Messenger inbox medium sizing and overflow settings menu
         run: python3 scripts/update_messenger_inbox.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
+      - name: Add Messenger message forwarding
+        run: python3 scripts/add_messenger_forwarding.py source/socialbari_work
+
       - name: Resize Messenger composer icons and widen message field
         run: |
           python3 - <<'PY'
