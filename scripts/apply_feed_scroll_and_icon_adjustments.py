@@ -81,11 +81,11 @@ if menu_icon_at < 0 or menu_icon_end < 0:
     raise SystemExit("Feed menu icon could not be identified safely.")
 menu_icon = header[menu_icon_at:menu_icon_end]
 if "Modifier.size(32.dp)" not in menu_icon:
-    menu_icon = re.sub(r"Modifier\\.size\\(30\\.dp\\)", "Modifier.size(32.dp)", menu_icon, count=1)
+    menu_icon = re.sub(r"Modifier\.size\(30\.dp\)", "Modifier.size(32.dp)", menu_icon, count=1)
     if "Modifier.size(32.dp)" not in menu_icon:
         raise SystemExit("Feed menu icon size was not safely identifiable.")
     header = header[:menu_icon_at] + menu_icon + header[menu_icon_end:]
-feed_match = re.search(r'Text\\("Feed",modifier=Modifier\\.weight\\(1f\\),style=MaterialTheme\\.typography\\.headlineMedium', header)
+feed_match = re.search(r'Text\("Feed",modifier=Modifier\.weight\(1f\),style=MaterialTheme\.typography\.headlineMedium', header)
 if feed_match:
     header = header[:feed_match.start()] + header[feed_match.start():].replace(
         'style=MaterialTheme.typography.headlineMedium',
