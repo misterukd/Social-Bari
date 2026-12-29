@@ -9,6 +9,18 @@ main = main_path.read_text()
 home = home_path.read_text()
 components = components_path.read_text()
 
+# Preserve the complete Social Bari house-and-S mark in the shared brand header.
+# Crop was cutting off the artwork edges; Fit keeps the exact logo proportions visible.
+brand_old = '''            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+        )'''
+brand_new = '''            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+        )'''
+if components.count(brand_old) != 1:
+    raise SystemExit("Social Bari brand mark image block not found uniquely; refusing unsafe logo edit.")
+components = components.replace(brand_old, brand_new, 1)
+
 def add_import(source, statement):
     if statement in source:
         return source
