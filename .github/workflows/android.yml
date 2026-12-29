@@ -617,10 +617,12 @@ jobs:
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           python3 -c 'from PIL import Image' >/dev/null 2>&1 || python3 -m pip install --user --quiet Pillow
           command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
-          # Use the exact user-approved high-resolution Social Bari icon asset.
-          # The asset is stored with Git LFS, so checkout above must enable LFS.
-          cp build_assets/approved_social_bari_icon.png "$RESOURCE_DIR/social_bari_logo.png"
-          identify "$RESOURCE_DIR/social_bari_logo.png" | grep -E '512x512|1024x1024|1254x1254'
+          # Render the high-resolution SVG source of the approved blue-white logo.
+          python3 -c 'import cairosvg' >/dev/null 2>&1 || python3 -m pip install --user --quiet CairoSVG
+          python3 - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(url="build_assets/social_bari_logo.svg", write_to="source/socialbari_work/app/src/main/res/drawable/social_bari_logo.png", output_width=1024, output_height=1024)
+          PY
           cp "$RESOURCE_DIR/social_bari_logo.png" "$RESOURCE_DIR/ic_socialbari_foreground.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
@@ -1072,9 +1074,7 @@ jobs:
       - name: Apply Social Bari Messenger brand icon
         run: |
           python3 scripts/patch_messenger_brand_icon.py source/socialbari_work
-          # Replace the generated approximation with the exact approved blue-cyan Messenger artwork.
-          cp build_assets/approved_messenger_icon.png source/socialbari_work/app/src/main/res/drawable/messenger_brand_icon.png
-          identify source/socialbari_work/app/src/main/res/drawable/messenger_brand_icon.png | grep '512x512'
+
 
       - name: Apply Facebook-inspired Social Bari Feed layout
         run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
