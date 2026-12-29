@@ -615,10 +615,9 @@ jobs:
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           python3 -c 'from PIL import Image' >/dev/null 2>&1 || python3 -m pip install --user --quiet Pillow
           command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
-          # Use the user's exact approved Social Bari PNG; do not redraw or recolor.
-          cp build_assets/approved_social_bari_icon.png "$RESOURCE_DIR/social_bari_logo.png"
-          cp build_assets/approved_social_bari_icon.png "$RESOURCE_DIR/ic_socialbari_foreground.png"
-          test "$(identify -format '%wx%h' "$RESOURCE_DIR/social_bari_logo.png")" = "512x512"
+          # Render the clean Social Bari vector master at high resolution.
+          convert -background none build_assets/social_bari_logo.svg -resize 1024x1024! PNG32:"$RESOURCE_DIR/social_bari_logo.png"
+          cp "$RESOURCE_DIR/social_bari_logo.png" "$RESOURCE_DIR/ic_socialbari_foreground.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
           test -s "$AUTH_DIR/AuthScreen.kt"
