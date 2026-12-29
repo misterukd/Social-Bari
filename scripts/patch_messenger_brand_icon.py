@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 root = Path(sys.argv[1])
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
-S = 512
+S = 1024
 canvas = Image.new("RGBA", (S, S), (255, 255, 255, 0))
 grad = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 px = grad.load()
@@ -22,21 +22,21 @@ for y in range(S):
 outer = Image.new("L", (S, S), 0)
 od = ImageDraw.Draw(outer)
 od.ellipse((36, 31, 475, 425), fill=255)
-od.polygon([(60, 345), (26, 480), (172, 391)], fill=255)
+od.polygon([(120, 690), (52, 960), (344, 782)], fill=255)
 inner = Image.new("L", (S, S), 0)
 ImageDraw.Draw(inner).ellipse((73, 69, 438, 390), fill=255)
 ring = Image.frombytes("L", outer.size, bytes(max(0, x-y) for x,y in zip(outer.tobytes(), inner.tobytes())))
 canvas.paste(grad, (0, 0), ring)
 people = Image.new("L", (S, S), 0)
 pd = ImageDraw.Draw(people)
-pd.ellipse((150, 135, 246, 231), fill=255)
-pd.ellipse((282, 155, 362, 235), fill=255)
-pd.rounded_rectangle((102, 225, 300, 367), radius=72, fill=255)
-pd.rounded_rectangle((260, 245, 405, 360), radius=58, fill=255)
+pd.ellipse((300, 270, 492, 462), fill=255)
+pd.ellipse((564, 310, 724, 470), fill=255)
+pd.rounded_rectangle((204, 450, 600, 734), radius=144, fill=255)
+pd.rounded_rectangle((520, 490, 810, 720), radius=116, fill=255)
 canvas.paste(grad, (0, 0), people)
 canvas.save(asset_out, format="PNG", optimize=True)
 with Image.open(asset_out) as check:
-    if check.size != (512, 512) or check.mode != "RGBA":
+    if check.size != (1024, 1024) or check.mode != "RGBA":
         raise SystemExit(f"Messenger PNG validation failed: {check.size}, {check.mode}")
 
 components = root / "app/src/main/java/com/example/ui/components/SocialBariComponents.kt"
