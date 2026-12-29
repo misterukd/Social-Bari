@@ -614,6 +614,7 @@ jobs:
           AUTH_DIR="$PROJECT_DIR/app/src/main/java/com/example/ui/auth"
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           python3 -c 'from PIL import Image' >/dev/null 2>&1 || python3 -m pip install --user --quiet Pillow
+          command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
           # Rebuild the original Social Bari mark as clean 1024px vector-style artwork.
           # Supersampling removes JPEG blur and avoids inheriting the old dark rim.
           python3 - "$RESOURCE_DIR/social_bari_logo.png" <<'PY'
