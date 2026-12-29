@@ -1,7 +1,16 @@
 from pathlib import Path
+import base64
 import sys
 
 root = Path(sys.argv[1])
+asset_b64 = Path("build_assets/messenger_brand_icon.b64")
+asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
+if not asset_b64.is_file():
+    raise SystemExit(f"Approved Messenger icon asset missing: {asset_b64}")
+asset_out.parent.mkdir(parents=True, exist_ok=True)
+asset_out.write_bytes(base64.b64decode(asset_b64.read_text().strip(), validate=True))
+if asset_out.stat().st_size < 10000:
+    raise SystemExit("Messenger icon asset failed size verification")
 components = root / "app/src/main/java/com/example/ui/components/SocialBariComponents.kt"
 menu = root / "app/src/main/java/com/example/ui/tabs/MainTabScreens.kt"
 friends = root / "app/src/main/java/com/example/ui/friends/FriendsScreen.kt"
@@ -22,53 +31,12 @@ fun MessengerBrandIcon(
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val bubble = Path().apply {
-                moveTo(w * 0.50f, h * 0.055f)
-                cubicTo(w * 0.22f, h * 0.055f, w * 0.055f, h * 0.245f, w * 0.055f, h * 0.49f)
-                cubicTo(w * 0.055f, h * 0.67f, w * 0.12f, h * 0.79f, w * 0.235f, h * 0.865f)
-                lineTo(w * 0.17f, h * 0.985f)
-                lineTo(w * 0.405f, h * 0.89f)
-                cubicTo(w * 0.69f, h * 1.00f, w * 0.945f, h * 0.79f, w * 0.945f, h * 0.49f)
-                cubicTo(w * 0.945f, h * 0.245f, w * 0.78f, h * 0.055f, w * 0.50f, h * 0.055f)
-                close()
-            }
-            drawPath(
-                bubble,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF39C5FF), Color(0xFF087BFA), Color(0xFF0739D8)),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h)
-                )
-            )
-            drawPath(
-                bubble,
-                color = Color.White.copy(alpha = 0.96f),
-                style = Stroke(width = 2.6.dp.toPx())
-            )
-            drawPath(
-                bubble,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.42f), Color.Transparent),
-                    start = Offset(w * 0.18f, h * 0.08f),
-                    end = Offset(w * 0.7f, h * 0.62f)
-                ),
-                style = Stroke(width = 1.2.dp.toPx())
-            )
-        }
-        Image(
-            painter = painterResource(id = R.drawable.social_bari_logo),
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(23.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(6.dp))
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.messenger_brand_icon),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+    )
 }
 
 '''
