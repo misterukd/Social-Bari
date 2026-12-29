@@ -20,15 +20,15 @@ if "val allConversations by viewModel.conversationsState.collectAsStateWithLifec
         raise SystemExit("Conversation state anchor missing")
     s = s.replace(anchor, anchor + "    val allConversations by viewModel.conversationsState.collectAsStateWithLifecycle()\n", 1)
 
-old = `                                        DropdownMenuItem(
+old = '''                                        DropdownMenuItem(
                                             text = { Text(stringResource(R.string.feed_reply_action)) },
                                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = null) },
                                             onClick = {
                                                 showMsgMenu = false
                                                 replyingTo = msg
                                             }
-                                        )`
-new = old + `
+                                        )'''
+new = old + '''
                                         DropdownMenuItem(
                                             text = { Text("Forward") },
                                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null) },
@@ -37,7 +37,7 @@ new = old + `
                                                 showMsgMenu = false
                                                 forwardingMessage = msg
                                             }
-                                        )`
+                                        )'''
 if 'text = { Text("Forward") }' not in s:
     if old not in s:
         raise SystemExit("Message reply menu anchor missing")
@@ -45,7 +45,7 @@ if 'text = { Text("Forward") }' not in s:
 
 if 'title = { Text("Forward message") }' not in s:
     anchor = '    if (showContactProfileDialog && conv?.type == "DIRECT" && peer != null) {'
-    dialog = `    forwardingMessage?.let { message ->
+    dialog = '''    forwardingMessage?.let { message ->
         val destinations = (allConversations as? UiState.Success)?.data.orEmpty()
             .filter { target -> target.id != conversationId && currentProfile.userId in target.participantIds }
         AlertDialog(
@@ -92,14 +92,14 @@ if 'title = { Text("Forward message") }' not in s:
         )
     }
 
-`
+'''
     if anchor not in s:
         raise SystemExit("Contact profile dialog insertion anchor missing")
     s = s.replace(anchor, dialog + anchor, 1)
 
 if "fun forwardMessage(" not in v:
     anchor = "    fun editMessage(messageId: String, newText: String) {"
-    method = `    fun forwardMessage(target: Conversation, sender: UserProfile, message: ChatMessage) {
+    method = '''    fun forwardMessage(target: Conversation, sender: UserProfile, message: ChatMessage) {
         if (message.deleted || (message.text.isNullOrBlank() && message.mediaUrl.isNullOrBlank())) {
             _actionMessage.value = "This message cannot be forwarded"
             return
@@ -125,7 +125,7 @@ if "fun forwardMessage(" not in v:
         }
     }
 
-`
+'''
     if anchor not in v:
         raise SystemExit("ViewModel edit action anchor missing")
     v = v.replace(anchor, method + anchor, 1)
