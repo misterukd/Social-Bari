@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -615,12 +617,10 @@ jobs:
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           python3 -c 'from PIL import Image' >/dev/null 2>&1 || python3 -m pip install --user --quiet Pillow
           command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
-          # Render SVG gradients with CairoSVG (ImageMagick's SVG delegate drops these gradients).
-          python3 -c 'import cairosvg' >/dev/null 2>&1 || python3 -m pip install --user --quiet CairoSVG
-          python3 - <<'PY'
-          import cairosvg
-          cairosvg.svg2png(url="build_assets/social_bari_logo.svg", write_to="source/socialbari_work/app/src/main/res/drawable/social_bari_logo.png", output_width=1024, output_height=1024)
-          PY
+          # Use the exact user-approved high-resolution Social Bari icon asset.
+          # The asset is stored with Git LFS, so checkout above must enable LFS.
+          cp build_assets/approved_social_bari_icon.png "$RESOURCE_DIR/social_bari_logo.png"
+          identify "$RESOURCE_DIR/social_bari_logo.png" | grep -E '512x512|1024x1024|1254x1254'
           cp "$RESOURCE_DIR/social_bari_logo.png" "$RESOURCE_DIR/ic_socialbari_foreground.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
@@ -628,8 +628,9 @@ jobs:
           grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
           grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
           ! grep -q 'auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
-          # Use the clean high-resolution artwork inside Android's adaptive-icon safe zone.
-          convert "$RESOURCE_DIR/social_bari_logo.png" -resize 432x432 -gravity center -background none -extent 432x432 PNG32:"$RESOURCE_DIR/ic_socialbari_foreground.png"
+          # Keep the complete rounded-square mark inside Android's adaptive-icon safe zone.
+          # Scaling the artwork to 62% prevents launcher masks from cutting its cyan rim.
+          convert "$RESOURCE_DIR/social_bari_logo.png" -resize 268x268 -gravity center -background none -extent 432x432 PNG32:"$RESOURCE_DIR/ic_socialbari_foreground.png"
           for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
             density="${spec%%:*}"; pixels="${spec##*:}"
             safe_pixels=$((pixels * 62 / 100))
@@ -1071,6 +1072,9 @@ jobs:
       - name: Apply Social Bari Messenger brand icon
         run: |
           python3 scripts/patch_messenger_brand_icon.py source/socialbari_work
+          # Replace the generated approximation with the exact approved blue-cyan Messenger artwork.
+          cp build_assets/approved_messenger_icon.png source/socialbari_work/app/src/main/res/drawable/messenger_brand_icon.png
+          identify source/socialbari_work/app/src/main/res/drawable/messenger_brand_icon.png | grep '512x512'
 
       - name: Apply Facebook-inspired Social Bari Feed layout
         run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
