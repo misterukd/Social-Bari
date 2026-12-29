@@ -620,7 +620,7 @@ jobs:
           base64 --decode build_assets/social_bari_logo.b64 > /tmp/social_bari_logo_source.jpg
           identify /tmp/social_bari_logo_source.jpg
           # Remove only near-black outline pixels; preserve the blue field and white Social Bari mark.
-          convert /tmp/social_bari_logo_source.jpg -strip -fuzz 12% -fill none -opaque "#000000" PNG32:"$RESOURCE_DIR/social_bari_logo.png"
+          convert /tmp/social_bari_logo_source.jpg -strip -fuzz 18% -fill none -draw "matte 0,0 floodfill" PNG32:"$RESOURCE_DIR/social_bari_logo.png"
           test -s "$RESOURCE_DIR/social_bari_logo.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
