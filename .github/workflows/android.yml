@@ -668,11 +668,14 @@ jobs:
                   top = next((y for y in range(h) if px[x, y][3] > 32), None)
                   if top is None:
                       continue
-                  for y in range(top, min(h, top + 4)):
+                  # The cyan/dark-looking hairline is baked into the JPEG edge,
+                  # so match the first 8 blue rows to clean blue immediately below.
+                  # This region is above the white roof mark and cannot touch the logo.
+                  for y in range(top, min(h, top + 8)):
                       r, g, b, a = px[x, y]
-                      if a == 0 or not (b > r * 1.35 and b > g * 1.05 and r < 70 and g < 175):
+                      if a == 0 or not (b > r * 1.25 and b > g * 0.88 and r < 110):
                           continue
-                      sy = min(h - 1, y + max(2, h // 90))
+                      sy = min(h - 1, y + max(8, h // 24))
                       sr, sg, sb, sa = px[x, sy]
                       if sa and sb > sr * 1.2:
                           px[x, y] = (sr, sg, sb, a)
