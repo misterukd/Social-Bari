@@ -6,19 +6,33 @@ root = Path(sys.argv[1])
 asset_svg = Path("build_assets/messenger_brand_icon.svg")
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
-asset_svg.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs><linearGradient id="bubble" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#0754E8"/><stop offset=".55" stop-color="#087BFA"/><stop offset="1" stop-color="#18B9F4"/></linearGradient></defs>
-<rect width="512" height="512" fill="#FFFFFF"/>
-<!-- rounded speech bubble with a small lower-left tail -->
-<path d="M256 38C136 38 38 124 38 232c0 108 98 194 218 194 18 0 36-2 53-6l91 49-20-91c48-36 80-88 80-146C460 124 376 38 256 38Z" fill="url(#bubble)"/>
-<!-- two friendly white user silhouettes -->
-<circle cx="205" cy="196" r="47" fill="#fff"/>
-<circle cx="316" cy="211" r="39" fill="#fff"/>
-<path d="M104 352c8-68 47-105 101-105s94 37 102 105c2 14-8 25-22 25H126c-14 0-24-11-22-25Z" fill="#fff"/>
-<path d="M277 350c5-49 34-77 72-77 39 0 67 28 73 77 2 12-7 21-19 21H296c-12 0-20-9-19-21Z" fill="#fff"/>
-</svg>""", encoding="utf-8")
-import subprocess
-subprocess.run(["convert", str(asset_svg), str(asset_out)], check=True)
+# Generate the Messenger icon as a real RGB PNG (not SVG rasterization, which can
+# silently turn gradient fills black on some Android CI ImageMagick builds).
+from PIL import Image, ImageDraw
+canvas = Image.new("RGB", (512, 512), "#FFFFFF")
+mask = Image.new("L", (512, 512), 0)
+md = ImageDraw.Draw(mask)
+md.rounded_rectangle((38, 38, 474, 426), radius=190, fill=255)
+md.polygon([(337, 385), (448, 474), (420, 374)], fill=255)
+gradient = Image.new("RGB", (512, 512), "#0754E8")
+gp = gradient.load()
+for y in range(512):
+    for x in range(512):
+        t = (x + y) / 1022.0
+        if t < 0.55:
+            q = t / 0.55
+            c0, c1 = (6, 71, 216), (8, 123, 250)
+        else:
+            q = (t - 0.55) / 0.45
+            c0, c1 = (8, 123, 250), (24, 189, 244)
+        gp[x, y] = tuple(round(c0[i] + (c1[i] - c0[i]) * q) for i in range(3))
+canvas.paste(gradient, (0, 0), mask)
+draw = ImageDraw.Draw(canvas)
+draw.ellipse((158, 149, 252, 243), fill="#FFFFFF")
+draw.ellipse((277, 172, 355, 250), fill="#FFFFFF")
+draw.rounded_rectangle((104, 244, 309, 385), radius=68, fill="#FFFFFF")
+draw.rounded_rectangle((277, 270, 423, 379), radius=52, fill="#FFFFFF")
+canvas.save(asset_out, format="PNG", optimize=True)
 if asset_out.stat().st_size < 10000:
     raise SystemExit("Messenger icon asset failed size verification")
 components = root / "app/src/main/java/com/example/ui/components/SocialBariComponents.kt"
