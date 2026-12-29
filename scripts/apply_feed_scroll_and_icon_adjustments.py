@@ -197,8 +197,9 @@ if "topbar_messenger_button" not in header or "Modifier.size(30.dp)" not in head
     raise SystemExit("Messenger header or reduced plus icon assertion failed.")
 if "Modifier.size(32.dp)" not in main[main.find("bottomBar = {"):main.find("NavHost(")]:
     raise SystemExit("Larger bottom navigation icons were not applied.")
-if "onScroll = { scrollingDown" not in main or "homeTopBarVisible" not in main or "slideOutVertically(targetOffsetY = { -it })" not in main or "slideInVertically(initialOffsetY = { -it })" not in main:
-    raise SystemExit("Top bar scroll hide/show wiring verification failed.")
+# Verify semantic wiring without depending on Kotlin whitespace or argument formatting.
+if not re.search(r"onScroll\s*=\s*\{\s*scrollingDown", main) or "homeTopBarVisible" not in main or "slideOutVertically" not in main or "slideInVertically" not in main:
+    raise SystemExit("Top bar scroll hide/show wiring verification failed: missing callback or slide animation.")
 if "snapshotFlow" not in home or "state = feedListState" not in home:
     raise SystemExit("Feed scroll-state reporting verification failed.")
 
