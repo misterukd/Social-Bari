@@ -45,7 +45,7 @@ def matching_brace(source, open_at):
 a = components.index("fun SocialBariTopBar(")
 b = components.index("@Composable\nfun CreatePostComposerCard", a)
 header = components[a:b]
-if "topbar_create_button" not in header or "topbar_messenger_button" not in header:
+if "topbar_create_button" not in header or "topbar_messenger_button" not in header or "topbar_menu_button" not in header:
     raise SystemExit("Expected Feed header controls were not found.")
 # Match the plus icon by its dedicated test tag, not by a specific
 # Material icon variant or one-line formatting.
@@ -72,6 +72,29 @@ else:
         "Feed plus icon size was not safely identifiable; refusing to alter another control."
     )
 components = components[:a] + header + components[b:]
+
+# Slightly enlarge only the three-line menu glyph and the Feed title.
+menu_at = header.find('topbar_menu_button')
+menu_icon_at = header.find('Icon(', menu_at)
+menu_icon_end = header.find('}', menu_icon_at)
+if menu_icon_at < 0 or menu_icon_end < 0:
+    raise SystemExit("Feed menu icon could not be identified safely.")
+menu_icon = header[menu_icon_at:menu_icon_end]
+if "Modifier.size(32.dp)" not in menu_icon:
+    menu_icon = re.sub(r"Modifier\\.size\\(30\\.dp\\)", "Modifier.size(32.dp)", menu_icon, count=1)
+    if "Modifier.size(32.dp)" not in menu_icon:
+        raise SystemExit("Feed menu icon size was not safely identifiable.")
+    header = header[:menu_icon_at] + menu_icon + header[menu_icon_end:]
+feed_match = re.search(r'Text\\("Feed",modifier=Modifier\\.weight\\(1f\\),style=MaterialTheme\\.typography\\.headlineMedium', header)
+if feed_match:
+    header = header[:feed_match.start()] + header[feed_match.start():].replace(
+        'style=MaterialTheme.typography.headlineMedium',
+        'style=MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp)', 1
+    )
+if 'fontSize = 30.sp' not in header:
+    raise SystemExit("Feed title size increase was not applied.")
+components = components[:a] + header + components[b:]
+components = add_import(components, "import androidx.compose.ui.unit.sp")
 
 # Enlarge all bottom navigation artwork while keeping its tap targets and layout.
 nav_start = main.find("bottomBar = {")
@@ -148,13 +171,17 @@ if "onScroll =" not in main[call_at:author_close+1]:
 # Animate the whole topBar slot out of layout while scrolling down, so content
 # can use the released space; it returns when the user scrolls upward.
 main = add_import(main, "import androidx.compose.animation.AnimatedVisibility")
+main = add_import(main, "import androidx.compose.animation.fadeIn")
+main = add_import(main, "import androidx.compose.animation.fadeOut")
+main = add_import(main, "import androidx.compose.animation.slideInVertically")
+main = add_import(main, "import androidx.compose.animation.slideOutVertically")
 topbar_at = main.find("topBar = {")
 if topbar_at < 0:
     raise SystemExit("Scaffold topBar slot not found.")
 brace_at = main.find("{", topbar_at)
 topbar_close = matching_brace(main, brace_at)
 body = main[brace_at+1:topbar_close]
-if "AnimatedVisibility(visible = currentRoute != SocialBariRoutes.HOME || homeTopBarVisible)" not in body:
+if "AnimatedVisibility(visible = currentRoute != SocialBariRoutes.HOME || homeTopBarVisible, enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(), exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut())" not in body:
     if "SocialBariTopBar(" not in body:
         raise SystemExit("SocialBariTopBar call not found inside Scaffold topBar slot.")
     wrapped = """
@@ -166,11 +193,11 @@ if "AnimatedVisibility(visible = currentRoute != SocialBariRoutes.HOME || homeTo
 
 # Source-level assertions block a silent partial implementation.
 header = components[components.index("fun SocialBariTopBar("):components.index("@Composable\nfun CreatePostComposerCard")]
-if "topbar_messenger_button" not in header or "Modifier.size(30.dp)" not in header:
+if "topbar_messenger_button" not in header or "Modifier.size(30.dp)" not in header or "Modifier.size(32.dp)" not in header or "fontSize = 30.sp" not in header:
     raise SystemExit("Messenger header or reduced plus icon assertion failed.")
 if "Modifier.size(32.dp)" not in main[main.find("bottomBar = {"):main.find("NavHost(")]:
     raise SystemExit("Larger bottom navigation icons were not applied.")
-if "onScroll = { scrollingDown" not in main or "AnimatedVisibility(visible = currentRoute != SocialBariRoutes.HOME || homeTopBarVisible)" not in main:
+if "onScroll = { scrollingDown" not in main or "AnimatedVisibility(visible = currentRoute != SocialBariRoutes.HOME || homeTopBarVisible, enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(), exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut())" not in main:
     raise SystemExit("Top bar scroll hide/show wiring verification failed.")
 if "snapshotFlow" not in home or "state = feedListState" not in home:
     raise SystemExit("Feed scroll-state reporting verification failed.")
@@ -178,4 +205,4 @@ if "snapshotFlow" not in home or "state = feedListState" not in home:
 components_path.write_text(components)
 home_path.write_text(home)
 main_path.write_text(main)
-print("PASS: Messenger header retained; plus icon 30dp; bottom navigation icons 32dp; Feed scroll direction hides/restores the top bar.")
+print("PASS: Only Feed title/menu slightly enlarged; top bar slides upward on downward scroll and returns on upward scroll; remaining UI retained.")
