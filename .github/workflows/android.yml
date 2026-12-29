@@ -627,14 +627,17 @@ jobs:
           grep -q 'R.drawable.social_bari_logo' "$AUTH_DIR/AuthScreen.kt"
           grep -q 'onGoogleSignInClicked(' "$AUTH_DIR/AuthScreen.kt"
           ! grep -q 'auth_login_reference' "$AUTH_DIR/AuthScreen.kt"
-          # Install the same approved mark as the launcher icon at every density.
-          convert "$RESOURCE_DIR/social_bari_logo.png" -resize 432x432 "$RESOURCE_DIR/ic_socialbari_foreground.png"
+          # Remove the thin blue outline baked into the square logo artwork for launcher icons only.
+          # Keep the original in-app/login logo untouched; crop the outer 11px rim from its 96px source.
+          test "$(identify -format '%wx%h' "$RESOURCE_DIR/social_bari_logo.png")" = "96x96"
+          convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize 432x432 "$RESOURCE_DIR/ic_socialbari_foreground.png"
           for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
             density="${spec%%:*}"; pixels="${spec##*:}"
             mkdir -p "$RES_DIR/mipmap-$density"
-            convert "$RESOURCE_DIR/social_bari_logo.png" -resize "${pixels}x${pixels}" "$RES_DIR/mipmap-$density/ic_launcher.png"
+            convert "$RESOURCE_DIR/social_bari_logo.png" -crop 74x74+11+11 +repage -resize "${pixels}x${pixels}" "$RES_DIR/mipmap-$density/ic_launcher.png"
             cp "$RES_DIR/mipmap-$density/ic_launcher.png" "$RES_DIR/mipmap-$density/ic_launcher_round.png"
           done
+          identify "$RESOURCE_DIR/ic_socialbari_foreground.png" "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           test -s "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
           grep -q 'Modifier.size(56.dp)' "$AUTH_DIR/AuthScreen.kt"
           grep -Fq '.height(140.dp)' "$AUTH_DIR/AuthScreen.kt"
