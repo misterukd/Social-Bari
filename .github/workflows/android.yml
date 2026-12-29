@@ -620,7 +620,8 @@ jobs:
           base64 --decode build_assets/social_bari_logo.b64 > /tmp/social_bari_logo_source.jpg
           identify /tmp/social_bari_logo_source.jpg
           # Recolor only the dark outer rim to adjacent blue; keep the white Social Bari mark intact.
-          python3 - <<'PY'
+          python3 - "$RESOURCE_DIR/social_bari_logo.png" <<'PY'
+          import sys
           from PIL import Image
           src = Image.open("/tmp/social_bari_logo_source.jpg").convert("RGB")
           px = src.load()
@@ -634,7 +635,7 @@ jobs:
                       sx = min(w - 1, x + 3) if x <= 8 else (max(0, x - 3) if x >= w - 9 else x)
                       sy = min(h - 1, y + 3) if y <= 8 else (max(0, y - 3) if y >= h - 9 else y)
                       px[x, y] = px[sx, sy]
-          src.save("$RESOURCE_DIR/social_bari_logo.png", format="PNG", optimize=True)
+          src.save(sys.argv[1], format="PNG", optimize=True)
           PY
           test -s "$RESOURCE_DIR/social_bari_logo.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
