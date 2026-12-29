@@ -615,12 +615,27 @@ jobs:
           RES_DIR="$PROJECT_DIR/app/src/main/res"
           test -s build_assets/social_bari_logo.b64
           command -v convert >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y imagemagick; }
+          python3 -c 'from PIL import Image' >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y python3-pil; }
           # The committed source payload is JPEG data (base64 starts with /9j/).
-          # Decode it as JPEG first, then create a genuine PNG for Android resources.
           base64 --decode build_assets/social_bari_logo.b64 > /tmp/social_bari_logo_source.jpg
           identify /tmp/social_bari_logo_source.jpg
-          # Remove only near-black outline pixels; preserve the blue field and white Social Bari mark.
-          convert /tmp/social_bari_logo_source.jpg -strip -fuzz 30% -fill "#0868F2" -opaque black PNG32:"$RESOURCE_DIR/social_bari_logo.png"
+          # Recolor only the dark outer rim to adjacent blue; keep the white Social Bari mark intact.
+          python3 - <<'PY'
+          from PIL import Image
+          src = Image.open("/tmp/social_bari_logo_source.jpg").convert("RGB")
+          px = src.load()
+          w, h = src.size
+          for y in range(h):
+              for x in range(w):
+                  r, g, b = px[x, y]
+                  near_edge = x <= 8 or x >= w - 9 or y <= 8 or y >= h - 9
+                  dark_blue_rim = near_edge and r < 85 and g < 145 and b > 80 and b > r * 1.5
+                  if dark_blue_rim:
+                      sx = min(w - 1, x + 3) if x <= 8 else (max(0, x - 3) if x >= w - 9 else x)
+                      sy = min(h - 1, y + 3) if y <= 8 else (max(0, y - 3) if y >= h - 9 else y)
+                      px[x, y] = px[sx, sy]
+          src.save("$RESOURCE_DIR/social_bari_logo.png", format="PNG", optimize=True)
+          PY
           test -s "$RESOURCE_DIR/social_bari_logo.png"
           identify "$RESOURCE_DIR/social_bari_logo.png"
           cp build_assets/AuthScreen.kt "$AUTH_DIR/AuthScreen.kt"
