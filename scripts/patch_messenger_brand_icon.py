@@ -8,12 +8,13 @@ asset_out.parent.mkdir(parents=True, exist_ok=True)
 S = 1024
 canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 draw = ImageDraw.Draw(canvas)
-# Monochrome Messenger mark: solid black chat bubble with a crisp white bolt.
-draw.rounded_rectangle((72, 48, 952, 830), radius=350, fill=(0, 0, 0, 255))
-draw.polygon([(230, 690), (92, 972), (420, 790)], fill=(0, 0, 0, 255))
+# Messenger's current primary Facebook-blue speech bubble and white lightning mark.
+blue = (8, 102, 255, 255)
+draw.ellipse((64, 40, 960, 900), fill=blue)
+draw.polygon([(205, 735), (88, 980), (430, 805)], fill=blue)
 draw.polygon([
-    (585, 170), (350, 520), (505, 520),
-    (430, 790), (705, 445), (545, 445)
+    (585, 190), (340, 535), (500, 535),
+    (430, 785), (710, 430), (550, 430)
 ], fill=(255, 255, 255, 255))
 canvas.save(asset_out, format="PNG", optimize=True)
 with Image.open(asset_out) as check:
