@@ -3,7 +3,7 @@ import base64
 import sys
 
 root = Path(sys.argv[1])
-asset_svg = root / "app/src/main/res/drawable/messenger_brand_icon.svg"
+asset_svg = Path("build_assets/messenger_brand_icon.svg")
 asset_out = root / "app/src/main/res/drawable/messenger_brand_icon.png"
 asset_out.parent.mkdir(parents=True, exist_ok=True)
 asset_svg.write_text("""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
