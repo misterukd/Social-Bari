@@ -78,6 +78,11 @@ elif 'call.get("hiddenFor") as? List<*>' not in s:
 
 # Use IME inset changes as a layout event. If the user was at the bottom before
 # the keyboard opened, re-align after Compose has measured the reduced viewport.
+if "import androidx.compose.foundation.layout.WindowInsets" not in s:
+    anchor = "import androidx.compose.foundation.layout.PaddingValues\n"
+    if anchor not in s: raise SystemExit("PaddingValues import anchor missing")
+    s = s.replace(anchor, anchor + "import androidx.compose.foundation.layout.WindowInsets\n", 1)
+
 if "import androidx.compose.ui.platform.LocalDensity" not in s:
     anchor = "import androidx.compose.ui.platform.LocalContext\n"
     if anchor not in s: raise SystemExit("LocalContext import anchor missing")
