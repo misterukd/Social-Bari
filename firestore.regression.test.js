@@ -287,6 +287,46 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: now,
     }));
 
+    console.log("RULE_TEST_STAGE: messenger_group_management");
+    const groupId = "group_alice_bob_charlie";
+    const group = alice.collection("conversations").doc(groupId);
+    await labeled("GROUP_CREATE_WITH_ADMIN_AND_MODERATOR", () => assertSucceeds(group.set({
+      type: "GROUP",
+      participantIds: ["alice_123", "bob_456", "charlie_789"],
+      adminIds: ["alice_123"],
+      moderatorIds: ["bob_456"],
+      typingUserIds: [],
+      unreadUserIds: [],
+      title: "Social Bari Test Group",
+      inviteEnabled: true,
+      createdAt: now,
+      updatedAt: now,
+    })));
+    await labeled("GROUP_ADMIN_RENAME_AND_INVITE", () => assertSucceeds(group.update({
+      title: "Updated Group",
+      inviteCode: "abc123def456",
+      inviteEnabled: true,
+      updatedAt: later,
+    })));
+    await labeled("GROUP_MEMBER_CANNOT_RENAME", () => assertFails(charlie.collection("conversations").doc(groupId).update({
+      title: "Unauthorized title",
+      updatedAt: new Date(Date.now() - 400),
+    })));
+    await labeled("GROUP_MODERATOR_ADD_MEMBER", () => assertSucceeds(bob.collection("conversations").doc(groupId).update({
+      participantIds: ["alice_123", "bob_456", "charlie_789", "dave_999"],
+      updatedAt: new Date(Date.now() - 300),
+    })));
+    await labeled("GROUP_MODERATOR_CANNOT_PROMOTE_ADMIN", () => assertFails(bob.collection("conversations").doc(groupId).update({
+      adminIds: ["alice_123", "bob_456"],
+      updatedAt: new Date(Date.now() - 200),
+    })));
+    await labeled("GROUP_MEMBER_CAN_LEAVE", () => assertSucceeds(charlie.collection("conversations").doc(groupId).update({
+      participantIds: ["alice_123", "bob_456", "dave_999"],
+      updatedAt: new Date(Date.now() - 100),
+    })));
+    await labeled("GROUP_NON_ADMIN_CANNOT_DELETE", () => assertFails(bob.collection("conversations").doc(groupId).delete()));
+    await labeled("GROUP_ADMIN_CAN_DELETE", () => assertSucceeds(alice.collection("conversations").doc(groupId).delete()));
+
     console.log("RULE_TEST_STAGE: webrtc_passed");
     // Image posts use the same document schema as FeedRepository.createPost.
     await assertSucceeds(alice.collection("posts").doc("photo_post_1").set({
