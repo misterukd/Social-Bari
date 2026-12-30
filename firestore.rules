@@ -283,6 +283,9 @@ service cloud.firestore {
       return data.type in ['DIRECT', 'GROUP'] &&
              data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 50 &&
              data.adminIds is list && data.adminIds.size() <= 20 && data.adminIds.hasOnly(data.participantIds) &&
+             (!('moderatorIds' in data) || (data.moderatorIds is list && data.moderatorIds.size() <= 20 && data.moderatorIds.hasOnly(data.participantIds))) &&
+             (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 64)) &&
+             (!('inviteEnabled' in data) || data.inviteEnabled is bool) &&
              (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
              (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
@@ -936,7 +939,7 @@ service cloud.firestore {
           incoming().type == 'GROUP' &&
           request.auth.uid in incoming().participantIds &&
           incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'title', 'photoUrl', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'moderatorIds', 'inviteCode', 'inviteEnabled', 'title', 'photoUrl', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
           isValidConversation(incoming())
         )
       );
@@ -971,17 +974,25 @@ service cloud.firestore {
                            incoming().participantIds.size() <= 50 &&
                            incoming().adminIds is list && incoming().adminIds.size() <= 20 &&
                            incoming().adminIds.hasOnly(incoming().participantIds) &&
+                           (!('moderatorIds' in incoming()) || (incoming().moderatorIds is list && incoming().moderatorIds.size() <= 20 && incoming().moderatorIds.hasOnly(incoming().participantIds))) &&
+                           (!('inviteCode' in incoming()) || (incoming().inviteCode is string && incoming().inviteCode.size() <= 64)) &&
+                           (!('inviteEnabled' in incoming()) || incoming().inviteEnabled is bool) &&
                            (!('title' in incoming()) || (incoming().title is string && incoming().title.size() <= 80)) &&
                            (!('photoUrl' in incoming()) || isValidUrl(incoming().photoUrl)) &&
                            isValidTimestamp(incoming().updatedAt) &&
                            (
                              (request.auth.uid in existing().adminIds &&
                               incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'title', 'photoUrl', 'updatedAt'
+                                'participantIds', 'adminIds', 'moderatorIds', 'title', 'photoUrl',
+                                'inviteCode', 'inviteEnabled', 'updatedAt'
+                              ])) ||
+                             (('moderatorIds' in existing() && request.auth.uid in existing().moderatorIds) &&
+                              incoming().diff(existing()).affectedKeys().hasOnly([
+                                'participantIds', 'updatedAt'
                               ])) ||
                              (!(request.auth.uid in incoming().participantIds) &&
                               incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'updatedAt'
+                                'participantIds', 'adminIds', 'moderatorIds', 'updatedAt'
                               ]))
                            )
                          ) ||
