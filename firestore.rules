@@ -1078,14 +1078,13 @@ service cloud.firestore {
       }
       // Direct document reads remain restricted to the two participants.
       allow get: if isSignedIn() && callParticipants();
-      // Firestore evaluates list queries against their constraints, not as filters.
-      // The incoming-call listener queries whereEqualTo("calleeId", auth.uid),
-      // so authorize only documents addressed to this authenticated receiver.
-      // Also verify participant membership on each returned call document.
+      // Call lists must be queried by callerId == auth.uid OR calleeId == auth.uid.
+      // This supports both incoming-call listeners and complete incoming/outgoing history
+      // without requiring an array-field predicate that can reject otherwise valid legacy calls.
+      // Direct document reads still require participantIds membership (allow get above).
       allow list: if isSignedIn() &&
-                    resource.data.calleeId == request.auth.uid &&
-                    resource.data.participantIds is list &&
-                    request.auth.uid in resource.data.participantIds;
+                    (resource.data.callerId == request.auth.uid ||
+                     resource.data.calleeId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(callId) &&
                        incoming().keys().hasOnly([
                          'conversationId', 'callerId', 'calleeId', 'participantIds',
