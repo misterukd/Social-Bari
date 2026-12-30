@@ -7,11 +7,11 @@ screen = root / "app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
 s = screen.read_text(encoding="utf-8")
 
 marker = "fun ChatThreadScreen("
-signature = re.search(r"fun ChatThreadScreen\\((.*?)\\)\\s*\\{", s, re.S)
+signature = re.search(r"fun ChatThreadScreen\((.*?)\)\s*\{", s, re.S)
 if not signature:
     raise SystemExit("Could not parse ChatThreadScreen parameters")
 conversation_match = re.search(
-    r"\\b([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*Conversation\\??",
+    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*:\s*Conversation\??",
     signature.group(1)
 )
 if not conversation_match:
@@ -23,40 +23,38 @@ state_anchor = '    var draft by remember { mutableStateOf("") }'
 if state_anchor not in thread:
     raise SystemExit("ChatThread composer draft state anchor missing")
 
-effect = '''    LaunchedEffect(draft, __CONV__?.id, currentProfile.userId) {
-        val conversationIdForTyping = __CONV__?.id ?: return@LaunchedEffect
+effect = f'''    LaunchedEffect(draft, {conversation_var}?.id, currentProfile.userId) {{
+        val conversationIdForTyping = {conversation_var}?.id ?: return@LaunchedEffect
         val uidForTyping = currentProfile.userId
         val dbForTyping = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
-        if (draft.isBlank()) {
+        if (draft.isBlank()) {{
             dbForTyping.collection("conversations").document(conversationIdForTyping)
                 .update("typingUserIds", com.google.firebase.firestore.FieldValue.arrayRemove(uidForTyping))
-                .addOnFailureListener { android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }
-        } else {
+                .addOnFailureListener {{ android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }}
+        }} else {{
             kotlinx.coroutines.delay(500L)
             dbForTyping.collection("conversations").document(conversationIdForTyping)
                 .update("typingUserIds", com.google.firebase.firestore.FieldValue.arrayUnion(uidForTyping))
-                .addOnFailureListener { android.util.Log.w("SocialBariTyping", "Could not publish typing state", it) }
+                .addOnFailureListener {{ android.util.Log.w("SocialBariTyping", "Could not publish typing state", it) }}
             kotlinx.coroutines.delay(1800L)
             dbForTyping.collection("conversations").document(conversationIdForTyping)
                 .update("typingUserIds", com.google.firebase.firestore.FieldValue.arrayRemove(uidForTyping))
-                .addOnFailureListener { android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }
-        }
-    }
-'''.replace("__CONV__", conversation_var)
-
+                .addOnFailureListener {{ android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }}
+        }}
+    }}
+'''
 if "LaunchedEffect(draft," not in thread:
     thread = thread.replace(state_anchor, state_anchor + "\n\n" + effect, 1)
 
-indicator = '''                if (__CONV__?.type == "DIRECT" && __CONV__.typingUserIds.any { it != currentProfile.userId }) {
+indicator = f'''                if ({conversation_var}?.type == "DIRECT" && {conversation_var}.typingUserIds.any {{ it != currentProfile.userId }}) {{
                     Text(
                         text = "Typing…",
                         color = MaterialTheme.colorScheme.tertiary,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
                     )
-                }
-'''.replace("__CONV__", conversation_var)
-
+                }}
+'''
 field_anchor = '                OutlinedTextField(\n                    value = draft,'
 if 'text = "Typing…"' not in thread:
     if field_anchor not in thread:
