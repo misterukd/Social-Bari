@@ -8,7 +8,7 @@ for p in (screens, main, gradle):
     if not p.exists(): raise SystemExit(f"Required source file missing: {p}")
 s = screens.read_text()
 if "MessengerChatLockStore" not in s:
-    pkg = re.search(r"(?m)^package [^\\n]+$", s)
+    pkg = next((m for m in re.finditer(r"(?m)^package .+$", s)), None)
     if not pkg: raise SystemExit("Messenger package declaration missing")
     imports = ["import androidx.fragment.app.FragmentActivity", "import androidx.biometric.BiometricManager", "import androidx.biometric.BiometricPrompt", "import androidx.core.content.ContextCompat", "import android.os.Build"]
     pos = pkg.end(); s = s[:pos] + "\\n" + "\\n".join(x for x in imports if x not in s) + s[pos:]
