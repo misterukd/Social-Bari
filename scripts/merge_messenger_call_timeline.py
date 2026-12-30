@@ -56,16 +56,21 @@ if old_empty in s:
 elif new_empty not in s:
     raise SystemExit("Call-only empty-state anchor missing")
 
-# Keep the message branch open so the call branch is the matching else of the timeline entry.
-broken = '''                        }
+# The original message item has two closing braces here: one closes its
+# message Column and the other closes the LazyColumn item lambda. Once the
+# call item is converted to the matching else branch, the second brace must
+# be removed or the else becomes detached from the timeline if.
+extra_close = '''                            }
+                        }
                             } else {
                             val call = inlineCallEvents[timelineEntry.third]'''
-correct = '''                            } else {
+correct_branch = '''                            }
+                            } else {
                             val call = inlineCallEvents[timelineEntry.third]'''
-if broken in s:
-    s = s.replace(broken, correct, 1)
-elif correct not in s:
-    raise SystemExit("Timeline branch brace repair anchor missing")
+if extra_close in s:
+    s = s.replace(extra_close, correct_branch, 1)
+elif correct_branch not in s:
+    raise SystemExit("Timeline message-to-call branch structure anchor missing")
 
 if 'items(visibleMessages, key = { it.id })' in s or 'items(inlineCallEvents, key = { "call_" + it.id })' in s:
     raise SystemExit("Separate message/call LazyColumn streams remain")
