@@ -10,11 +10,11 @@ def add_import(line):
     global s
     if line in s:
         return
-    matches = list(re.finditer(r"(?m)^import [^\\n]+$", s))
+    matches = list(re.finditer(r"(?m)^import [^\n]+$", s))
     if not matches:
         raise SystemExit("Messenger imports not found")
     pos = matches[-1].end()
-    s = s[:pos] + "\\n" + line + s[pos:]
+    s = s[:pos] + "\n" + line + s[pos:]
 
 for imp in [
     "import androidx.compose.foundation.combinedClickable",
@@ -23,8 +23,8 @@ for imp in [
     add_import(imp)
 
 # Add a lightweight in-app chat-head preview and persistent per-user management fields.
-fn = s.index("@Composable\\nfun MessengerInboxScreen(")
-end = s.index("\\n@Composable\\nprivate fun CreateGroupChatDialog(", fn)
+fn = s.index("@Composable\nfun MessengerInboxScreen(")
+end = s.index("\n@Composable\nprivate fun CreateGroupChatDialog(", fn)
 part = s[fn:end]
 
 anchor = '    var selectedFilter by remember { mutableStateOf("All") }'
