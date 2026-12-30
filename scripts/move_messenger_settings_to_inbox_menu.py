@@ -108,11 +108,28 @@ if "private fun MessengerPreferenceRow(" not in s:
         raise SystemExit("ChatThreadScreen insertion anchor missing")
     s = s.replace(helper_anchor, helper + helper_anchor, 1)
 
-# Remove the same four Messenger controls from the global Settings screen to avoid duplicates.
-pattern = re.compile(r'\n\s*Card\(\n\s*modifier = Modifier\.fillMaxWidth\(\)\.widthIn\(max = 600\.dp\),\n\s*shape = RoundedCornerShape\(20\.dp\),\n\s*colors = CardDefaults\.cardColors\(containerColor = MaterialTheme\.colorScheme\.surface\),\n\s*elevation = CardDefaults\.cardElevation\(defaultElevation = 6\.dp\)\n\s*\) \{\n\s*Column\(modifier = Modifier\.padding\(18\.dp\), verticalArrangement = Arrangement\.spacedBy\(10\.dp\)\) \{\n\s*Text\("Messenger notifications".*?\n\s*\}\n\s*\}\n', re.S)
-t2, count = pattern.subn("\n", t, count=1)
-if count != 1:
-    raise SystemExit(f"Could not safely remove global Messenger settings card; matched {count}")
+# Remove only the Messenger notifications Card using balanced braces.
+marker = 'Text("Messenger notifications"'
+title_at = t.find(marker)
+if title_at < 0:
+    raise SystemExit("Global Messenger notifications card not found")
+card_at = t.rfind("            Card(", 0, title_at)
+if card_at < 0:
+    raise SystemExit("Messenger notifications Card start not found")
+open_at = t.find("{", title_at)
+if open_at < 0:
+    raise SystemExit("Messenger notifications Card body not found")
+depth = 1
+pos = open_at + 1
+while pos < len(t) and depth:
+    if t[pos] == "{":
+        depth += 1
+    elif t[pos] == "}":
+        depth -= 1
+    pos += 1
+if depth:
+    raise SystemExit("Messenger notifications Card braces are unbalanced")
+t2 = t[:card_at] + t[pos:]
 settings.write_text(t2, encoding="utf-8")
 messenger.write_text(s, encoding="utf-8")
 
