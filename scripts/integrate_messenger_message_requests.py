@@ -9,18 +9,19 @@ if "\n" not in s and "\\n" in s:
 
 def add_import(line):
     global s
-    if line not in s:
-        pos = s.find("\n", s.find("package "))
-        if pos < 0: raise SystemExit("Messenger package declaration missing")
-        s = s[:pos + 1] + "\n" + line + s[pos + 1:]
+    if line in s:
+        return
+    import_lines = list(__import__("re").finditer(r"^import [^\\n]+$", s, __import__("re").M))
+    if import_lines:
+        pos = import_lines[-1].end()
+        s = s[:pos] + "\\n" + line + s[pos:]
+    else:
+        package_match = __import__("re").search(r"^package [^\\n]+$", s, __import__("re").M)
+        if not package_match:
+            raise SystemExit("Messenger package declaration missing")
+        pos = package_match.end()
+        s = s[:pos] + "\\n\\n" + line + s[pos:]
 
-for imp in [
-    "import com.google.firebase.firestore.FirebaseFirestore",
-    "import com.google.firebase.firestore.ListenerRegistration",
-    "import com.google.firebase.firestore.DocumentSnapshot",
-    "import androidx.compose.material.icons.rounded.MarkEmailUnread",
-]:
-    add_import(imp)
 
 state = '    var showNewChatDialog by remember { mutableStateOf(false) }'
 if "var showMessageRequestsDialog by remember" not in s:
