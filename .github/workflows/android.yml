@@ -1338,6 +1338,9 @@ jobs:
       - name: Finalize Messenger per-user chat deletion and message filtering
         run: python3 scripts/finalize_messenger_delete_history.py source/socialbari_work
 
+      - name: Merge Messenger messages and call history chronologically
+        run: python3 scripts/merge_messenger_call_timeline.py source/socialbari_work
+
       - name: Fix Messenger per-user deletion and keyboard scroll behavior
         run: python3 scripts/fix_messenger_delete_keyboard.py source/socialbari_work
 
