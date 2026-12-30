@@ -24,6 +24,12 @@ if 'captureGroupInviteIntent' not in s:
 s=s.replace('        captureChatOpenIntent(intent)\n    }','        captureChatOpenIntent(intent)\n        captureGroupInviteIntent(intent)\n    }',1)
 s=s.replace('        captureChatOpenIntent(intent)\n        window.setSoftInputMode','        captureChatOpenIntent(intent)\n        captureGroupInviteIntent(intent)\n        window.setSoftInputMode',1)
 s=s.replace('                    chatOpenRequest = chatOpenRequest.value\n','                    chatOpenRequest = chatOpenRequest.value,\n                    groupInviteRequest = groupInviteRequest.value\n',1)
+# Carry the invite request through the authenticated-session boundary.
+s=s.replace('                chatOpenRequest = chatOpenRequest\n            )',
+            '                chatOpenRequest = chatOpenRequest,\n                groupInviteRequest = groupInviteRequest\n            )',1)
+s=s.replace('    firebaseUser: FirebaseUser,\n    chatOpenRequest: Pair<String, Long>?,\n    sessionViewModel:',
+            '    firebaseUser: FirebaseUser,\n    chatOpenRequest: Pair<String, Long>?,\n    groupInviteRequest: Triple<String, String, Long>?,\n    sessionViewModel:',1)
+
 s=s.replace('    chatOpenRequest: Pair<String, Long>? = null,\n    auth:', '    chatOpenRequest: Pair<String, Long>? = null,\n    groupInviteRequest: Triple<String, String, Long>? = null,\n    auth:',1)
 s=s.replace('                    chatOpenRequest = chatOpenRequest\n','                    chatOpenRequest = chatOpenRequest,\n                    groupInviteRequest = groupInviteRequest\n',1)
 s=s.replace('    chatOpenRequest: Pair<String, Long>?\n) {','    chatOpenRequest: Pair<String, Long>?,\n    groupInviteRequest: Triple<String, String, Long>?\n) {',1)
