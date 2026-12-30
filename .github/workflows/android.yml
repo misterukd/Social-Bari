@@ -835,6 +835,31 @@ jobs:
       - name: Add Messenger delivery and read receipts
         run: python3 scripts/add_messenger_delivery_read_receipts.py source/socialbari_work
 
+      - name: Verify Messenger reactions and threaded replies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("source/socialbari_work/app/src/main/java/com/example")
+          screen = (root / "ui/messenger/MessengerScreens.kt").read_text(encoding="utf-8")
+          view_model = (root / "ui/messenger/MessengerViewModel.kt").read_text(encoding="utf-8")
+          repository = (root / "data/repository/MessengerRepository.kt").read_text(encoding="utf-8")
+          checks = {
+              "selectable reaction action": "viewModel.reactToMessage(msg.id, option.name)" in screen,
+              "multi-user reaction aggregation": "reactionSummary.forEach { (type, count)" in screen,
+              "reaction state keeps all reactions": "Map<String, List<String>>" in view_model,
+              "reply action on message menu": "replyingTo = msg" in screen,
+              "reply preview in composer": "replyingTo" in screen and "replyTo = replyingTo" in screen,
+              "reply parent ID persisted": 'put("replyToMessageId", it)' in repository,
+              "reply preview persisted": 'put("replyPreview",' in repository,
+          }
+          failed = [name for name, ok in checks.items() if not ok]
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          if failed:
+              raise SystemExit("Messenger reaction/reply verification failed: " + ", ".join(failed))
+          print("Messenger reactions and threaded replies verified.")
+          PY
+
       - name: Integrate Messenger notification sound and mute controls
         run: python3 scripts/integrate_messenger_notification_controls.py source/socialbari_work
 
