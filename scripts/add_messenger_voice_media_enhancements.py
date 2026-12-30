@@ -29,12 +29,13 @@ if "ActivityResultContracts.PickMultipleVisualMedia()" not in s:
     }
 """, 1)
 
-old_gallery = "IconButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }, modifier = Modifier.size(40.dp)) {"
-new_gallery = "IconButton(onClick = { multiMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }, modifier = Modifier.size(40.dp)) {"
-if old_gallery in s:
-    s = s.replace(old_gallery, new_gallery, 1)
-elif "multiMediaPicker.launch(PickVisualMediaRequest" not in s:
-    raise SystemExit("Gallery button anchor mismatch")
+new_gallery = "multiMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))"
+if new_gallery not in s:
+    candidates = [line for line in s.splitlines() if "photoPicker.launch" in line and "ImageAndVideo" in line]
+    if not candidates:
+        raise SystemExit("Gallery picker launch anchor missing")
+    target = candidates[-1]
+    s = s.replace(target, target.replace("photoPicker.launch", "multiMediaPicker.launch", 1), 1)
 
 start = s.index("private fun VoiceBubblePlayer(audioUrl: String, isMine: Boolean) {")
 end = s.index("\n}\n", start) + 3
