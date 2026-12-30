@@ -70,7 +70,7 @@ private fun CreateGroupChatDialog""", 1)
     anchor = "    var showChatOptions by remember { mutableStateOf(false) }"
     if anchor not in s: raise SystemExit("Chat options state anchor missing")
     s = s.replace(anchor, anchor + '\n    var currentChatLocked by remember(conversationId) { mutableStateOf(MessengerChatLockStore.isLocked(context, conversationId)) }', 1)
-    menu = '                            DropdownMenuItem(text = { Text("Delete chat from my inbox") }, onClick = {'
+    menu = '                            DropdownMenuItem(text = { Text("Disappearing messages: Off") }, onClick = {'
     item = """                            DropdownMenuItem(text = { Text(if (currentChatLocked) "Unlock this chat" else "Lock this chat") }, onClick = {
                                 showChatOptions = false
                                 MessengerChatLockAuth.authenticate(
