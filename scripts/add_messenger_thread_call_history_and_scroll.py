@@ -10,7 +10,7 @@ if 'val inlineCallEvents = remember' not in s:
     LaunchedEffect(messageListState) {
         snapshotFlow {
             val info = messageListState.layoutInfo
-            info.totalItemsCount == 0 || info.lastVisibleItemIndex >= info.totalItemsCount - 2
+            info.totalItemsCount == 0 || (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - 2
         }.collect { wasAtBottom = it }
     }
     DisposableEffect(conversationId, currentProfile.userId) {
