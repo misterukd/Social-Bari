@@ -23,6 +23,7 @@ for imp in [
     "import androidx.compose.material.icons.rounded.Videocam",
     "import androidx.compose.material3.AlertDialog",
     "import androidx.compose.material3.TextButton",
+    "import androidx.compose.material3.Divider",
     "import androidx.compose.ui.text.font.FontWeight",
     "import com.google.firebase.firestore.DocumentSnapshot",
     "import com.google.firebase.firestore.FirebaseFirestore",
@@ -177,7 +178,7 @@ private fun MessengerCallHistoryDialog(
                                     Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hide call from history")
                                 }
                             }
-                            HorizontalDivider()
+                            Divider()
                         }
                     }
                 }
