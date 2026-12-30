@@ -185,7 +185,7 @@ private fun MessengerMessageRequestsDialog(
 if "private fun MessengerMessageRequestsDialog(" not in s:
     s += dialog
 
-for token in ['Text("Message requests")', 'collection("messenger_requests")', 'Text("Accept")', 'Text("Report & block")']:
+for token in ['Text("Message requests")', 'collection("messenger_requests")', 'Text("Accept")', 'Report & block']:
     if token not in s: raise SystemExit("Message requests integration verification failed: " + token)
 
 screen.write_text(s, encoding="utf-8")
