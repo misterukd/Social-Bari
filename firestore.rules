@@ -675,6 +675,39 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(followId) && existing().followerId == request.auth.uid;
     }
 
+    // Messenger requests are visible only to their sender and recipient.
+    match /messenger_requests/{requestId} {
+      allow get: if isSignedIn() &&
+        (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.receiverId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        requestId == incoming().senderId + '_' + incoming().receiverId &&
+        incoming().senderId == request.auth.uid &&
+        incoming().receiverId is string && isValidId(incoming().receiverId) &&
+        incoming().receiverId != request.auth.uid &&
+        incoming().senderName is string && incoming().senderName.size() >= 2 && incoming().senderName.size() <= 60 &&
+        (!('senderPhotoUrl' in incoming()) || isValidUrl(incoming().senderPhotoUrl)) &&
+        incoming().status == 'PENDING' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().keys().hasOnly(['senderId', 'receiverId', 'senderName', 'senderPhotoUrl', 'status', 'isSpam', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+        existing().receiverId == request.auth.uid &&
+        request.resource.data.senderId == existing().senderId &&
+        request.resource.data.receiverId == existing().receiverId &&
+        request.resource.data.createdAt == existing().createdAt &&
+        request.resource.data.diff(existing()).affectedKeys().hasOnly(['status', 'conversationId', 'isSpam', 'updatedAt']) &&
+        request.resource.data.status in ['ACCEPTED', 'REJECTED'] &&
+        request.resource.data.updatedAt == request.time &&
+        (!('conversationId' in request.resource.data) || request.resource.data.conversationId is string) &&
+        (!('isSpam' in request.resource.data) || request.resource.data.isSpam == true);
+
+      allow delete: if isSignedIn() &&
+        (existing().senderId == request.auth.uid || existing().receiverId == request.auth.uid);
+    }
+
     match /blocks/{blockId} {
       allow get: if isSignedIn() && isValidId(blockId) && existing().blockerId == request.auth.uid;
       allow list: if isSignedIn() && resource.data.blockerId == request.auth.uid;
