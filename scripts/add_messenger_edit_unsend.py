@@ -7,12 +7,14 @@ repository = root / "app/src/main/java/com/example/data/repository/MessengerRepo
 s = screen.read_text(encoding="utf-8")
 r = repository.read_text(encoding="utf-8")
 
-state = '    var editingMessage by remember { mutableStateOf<ChatMessage?>(null) }\\n'
+# Edit UI already exists in the base project. Add a confirmation step for unsend.
 if "var confirmingDeleteMessage by remember" not in s:
-    if state not in s: raise SystemExit("Messenger edit state anchor missing")
-    s = s.replace(state, state + '    var confirmingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }\\n', 1)
+    anchor = '    var editingMessage by remember { mutableStateOf<ChatMessage?>(null) }'
+    if anchor not in s:
+        raise SystemExit("Messenger edit state anchor missing")
+    s = s.replace(anchor, anchor + '\n    var confirmingDeleteMessage by remember { mutableStateOf<ChatMessage?>(null) }', 1)
 
-old = """                                        if (isMine && !msg.deleted) {
+old = '''                                        if (isMine && !msg.deleted) {
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.action_delete)) },
                                                 leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
@@ -21,8 +23,8 @@ old = """                                        if (isMine && !msg.deleted) {
                                                     viewModel.deleteMessage(msg.id)
                                                 }
                                             )
-                                        }"""
-new = """                                        if (isMine && !msg.deleted) {
+                                        }'''
+new = '''                                        if (isMine && !msg.deleted) {
                                             DropdownMenuItem(
                                                 text = { Text("Delete for everyone") },
                                                 leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
@@ -31,14 +33,15 @@ new = """                                        if (isMine && !msg.deleted) {
                                                     confirmingDeleteMessage = msg
                                                 }
                                             )
-                                        }"""
+                                        }'''
 if 'text = { Text("Delete for everyone") }' not in s:
-    if old not in s: raise SystemExit("Delete menu anchor missing")
+    if old not in s:
+        raise SystemExit("Delete menu anchor missing")
     s = s.replace(old, new, 1)
 
-anchor = "    forwardingMessage?.let { message ->"
+dialog_anchor = '    forwardingMessage?.let { message ->'
 if 'title = { Text("Delete message for everyone?") }' not in s:
-    dialog = """    confirmingDeleteMessage?.let { message ->
+    dialog = '''    confirmingDeleteMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { confirmingDeleteMessage = null },
             title = { Text("Delete message for everyone?") },
@@ -57,9 +60,10 @@ if 'title = { Text("Delete message for everyone?") }' not in s:
         )
     }
 
-"""
-    if anchor not in s: raise SystemExit("Dialog insertion anchor missing")
-    s = s.replace(anchor, dialog + anchor, 1)
+'''
+    if dialog_anchor not in s:
+        raise SystemExit("Delete confirmation insertion anchor missing")
+    s = s.replace(dialog_anchor, dialog + dialog_anchor, 1)
 
 old_edit = '''            requireUserId()
             db.collection("messages").document(messageId).update(
@@ -75,7 +79,8 @@ new_edit = '''            val uid = requireUserId()
                 mapOf(
                     "text" to clean,'''
 if "Only the sender can edit an active message." not in r:
-    if old_edit not in r: raise SystemExit("Repository edit anchor missing")
+    if old_edit not in r:
+        raise SystemExit("Repository edit method anchor missing")
     r = r.replace(old_edit, new_edit, 1)
 
 old_delete = '''            requireUserId()
@@ -92,9 +97,10 @@ new_delete = '''            val uid = requireUserId()
                 mapOf(
                     "text" to "Message deleted",'''
 if "Only the sender can unsend an active message." not in r:
-    if old_delete not in r: raise SystemExit("Repository delete anchor missing")
+    if old_delete not in r:
+        raise SystemExit("Repository delete method anchor missing")
     r = r.replace(old_delete, new_delete, 1)
 
 screen.write_text(s, encoding="utf-8")
 repository.write_text(r, encoding="utf-8")
-print("Messenger Edit + Unsend patch applied and verified.")
+print("Messenger Edit/Unsend UI and sender authorization patched.")
