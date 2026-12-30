@@ -8,7 +8,7 @@ s = screen.read_text(encoding="utf-8")
 # Build one chronological index for both message documents and call documents.
 anchor = '''                        LazyColumn(
                         state = messageListState,'''
-insert = '''                        val timelineOrder = remember(visibleMessages, inlineCallEvents) {
+insert = '''                        val timelineOrder = (
                             (visibleMessages.indices.map { index ->
                                 Triple(visibleMessages[index].createdAt?.toDate()?.time ?: 0L, false, index)
                             } + inlineCallEvents.indices.map { index ->
