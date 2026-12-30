@@ -986,7 +986,7 @@ service cloud.firestore {
                              (incoming().hiddenForIds is list && incoming().hiddenForIds.hasOnly(existing().participantIds) &&
                               (incoming().hiddenForIds.size() == (('hiddenForIds' in existing()) ? existing().hiddenForIds.size() : 0) ||
                                (('hiddenForIds' in existing()) && request.auth.uid in existing().hiddenForIds &&
-                                request.auth.uid !in incoming().hiddenForIds &&
+                                !(request.auth.uid in incoming().hiddenForIds) &&
                                 incoming().hiddenForIds.size() == existing().hiddenForIds.size() - 1)))) &&
                            (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt))
                          ) ||
