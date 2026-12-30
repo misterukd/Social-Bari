@@ -940,6 +940,18 @@ jobs:
           grep -Fq 'Delete group' "$DIALOG"
           echo "Verified Messenger group management entry point, roles, membership and invite controls."
 
+      - name: Add Messenger group invite acceptance flow
+        run: |
+          python3 scripts/add_messenger_group_invite_acceptance.py source/socialbari_work
+          MAIN="source/socialbari_work/app/src/main/java/com/example/MainActivity.kt"
+          INVITE="source/socialbari_work/app/src/main/java/com/example/ui/messenger/GroupInviteAcceptDialog.kt"
+          grep -Fq 'captureGroupInviteIntent' "$MAIN"
+          grep -Fq 'messenger_group_invite/{cid}/{code}' "$MAIN"
+          grep -Fq 'GroupInviteAcceptDialog(' "$MAIN"
+          grep -Fq 'FieldValue.arrayUnion(currentUserId)' "$INVITE"
+          grep -Fq 'This invitation has expired or was disabled.' "$INVITE"
+          echo "Verified invite deep-link preview, validation and join flow."
+
       - name: Integrate Messenger message requests and spam controls
         run: |
           python3 scripts/integrate_messenger_message_requests.py source/socialbari_work
