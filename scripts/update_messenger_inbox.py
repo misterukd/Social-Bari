@@ -29,7 +29,21 @@ state_anchor = "    var showNewGroupDialog by remember { mutableStateOf(false) }
 if "var showMessengerMenu by remember" not in s:
     replace_once(
         state_anchor,
-        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
+        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }
+    val messengerSettingsContext = LocalContext.current.applicationContext
+    val messengerSettingsRepository = remember(messengerSettingsContext) { UserPreferencesRepository(messengerSettingsContext) }
+    val messengerSettingsScope = rememberCoroutineScope()
+    var messengerSoundEnabled by remember { mutableStateOf(true) }
+    var messengerVibrationEnabled by remember { mutableStateOf(true) }
+    var messengerPreviewEnabled by remember { mutableStateOf(true) }
+    var messengerBubblesEnabled by remember { mutableStateOf(true) }
+    LaunchedEffect(messengerSettingsRepository) {
+        val saved = messengerSettingsRepository.preferences.first()
+        messengerSoundEnabled = saved.notificationSoundEnabled
+        messengerVibrationEnabled = saved.notificationVibrationEnabled
+        messengerPreviewEnabled = saved.notificationPreviewEnabled
+        messengerBubblesEnabled = saved.chatBubblesEnabled
+    }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
         "menu state"
     )
 
@@ -85,23 +99,47 @@ settings_dialog = '''    if (showMessengerSettings) {
         AlertDialog(
             onDismissRequest = { showMessengerSettings = false },
             title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconButton(onClick = { showMessengerSettings = false }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-                    Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = { showMessengerSettings = false }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                    Column {
+                        Text("Messenger Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Messages, notifications and privacy", fontSize = 12.sp, color = Color(0xFF68758A))
+                    }
                 }
             },
             text = {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("◉", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Avatar", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("●", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("App icon", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("♟", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Notifications & sounds", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("●", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Chat heads", fontSize = 18.sp, color = Color(0xFF161616), modifier = Modifier.weight(1f)); androidx.compose.material3.Switch(checked = chatHeadsEnabled, onCheckedChange = { chatHeadsEnabled = it }) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("♿", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Accessibility", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("⌂", fontSize = 26.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Privacy & safety", fontSize = 18.sp, color = Color(0xFF161616)) }
-                    Row(Modifier.fillMaxWidth().height(64.dp).clickable { }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("文A", fontSize = 24.sp, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Text("Language identification", fontSize = 18.sp, color = Color(0xFF161616)) }
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("NOTIFICATIONS & SOUNDS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1746D1))
+                    MessengerSettingToggle("Message sound", "Play a sound when a new message arrives", messengerSoundEnabled) {
+                        messengerSoundEnabled = it
+                        messengerSettingsScope.launch { messengerSettingsRepository.setNotificationSoundEnabled(it) }
+                    }
+                    MessengerSettingToggle("Vibration", "Vibrate for incoming messages", messengerVibrationEnabled) {
+                        messengerVibrationEnabled = it
+                        messengerSettingsScope.launch { messengerSettingsRepository.setNotificationVibrationEnabled(it) }
+                    }
+                    MessengerSettingToggle("Message preview", "Show message text in notifications", messengerPreviewEnabled) {
+                        messengerPreviewEnabled = it
+                        messengerSettingsScope.launch { messengerSettingsRepository.setNotificationPreviewEnabled(it) }
+                    }
+                    MessengerSettingToggle("Chat bubbles", "Show floating chat bubbles when supported", messengerBubblesEnabled) {
+                        messengerBubblesEnabled = it
+                        messengerSettingsScope.launch { messengerSettingsRepository.setChatBubblesEnabled(it) }
+                    }
+                    Divider()
+                    Text("CHAT & PRIVACY", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1746D1))
+                    Text("Read receipts and disappearing-message options are available from the three-dot menu inside each conversation.", fontSize = 13.sp, color = Color(0xFF526078))
+                    Divider()
+                    Text("MORE MESSAGE CONTROLS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1746D1))
+                    Text("Pin, archive, mute, restrict, block and delete are available from a conversation's long-press menu.", fontSize = 13.sp, color = Color(0xFF526078))
                 }
             },
-            confirmButton = { TextButton(onClick = { showMessengerSettings = false }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { showMessengerSettings = false }) { Text("Done") } }
         )
     }
 
@@ -119,6 +157,42 @@ required = [
 missing = [item for item in required if item not in s]
 if missing:
     raise SystemExit("Messenger inbox verification failed: " + ", ".join(missing))
+
+helper = '''
+@Composable
+private fun MessengerSettingToggle(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, fontSize = 12.sp, color = Color(0xFF68758A))
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+'''
+if "private fun MessengerSettingToggle(" not in s:
+    s += helper
+required += [
+    "Messenger Settings",
+    "messengerSettingsRepository.setNotificationSoundEnabled(it)",
+    "messengerSettingsRepository.setNotificationVibrationEnabled(it)",
+    "messengerSettingsRepository.setNotificationPreviewEnabled(it)",
+    "messengerSettingsRepository.setChatBubblesEnabled(it)",
+    "private fun MessengerSettingToggle("
+]
+missing = [item for item in required if item not in s]
+if missing:
+    raise SystemExit("Messenger settings verification failed: " + ", ".join(missing))
 
 p.write_text(s)
 print("Messenger inbox updated: medium online avatars and three-dot menu.")
