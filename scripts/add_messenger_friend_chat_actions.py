@@ -27,7 +27,9 @@ for imp in [
 # Add a lightweight in-app chat-head preview and persistent per-user management fields.
 fn = s.index("@Composable\nfun MessengerInboxScreen(")
 end = s.index("\n@Composable\nprivate fun CreateGroupChatDialog(", fn)
-part = s[fn:end]\nif "@OptIn(ExperimentalFoundationApi::class)" not in part:\n    part = part.replace("@Composable\\nfun MessengerInboxScreen(", "@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nfun MessengerInboxScreen(", 1)
+part = s[fn:end]
+if "@OptIn(ExperimentalFoundationApi::class)" not in part:
+    part = part.replace("@Composable\nfun MessengerInboxScreen(", "@OptIn(ExperimentalFoundationApi::class)\n@Composable\nfun MessengerInboxScreen(", 1)
 
 anchor = '    var selectedFilter by remember { mutableStateOf("All") }'
 if "var chatHeadConversation by remember" not in part:
