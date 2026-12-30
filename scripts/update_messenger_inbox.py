@@ -29,7 +29,9 @@ state_anchor = "    var showNewGroupDialog by remember { mutableStateOf(false) }
 if "var showMessengerMenu by remember" not in s:
     replace_once(
         state_anchor,
-        state_anchor + "\n    var showMessengerMenu by remember { mutableStateOf(false) }\n    var showMessengerSettings by remember { mutableStateOf(false) }
+        """    var showNewGroupDialog by remember { mutableStateOf(false) }
+    var showMessengerMenu by remember { mutableStateOf(false) }
+    var showMessengerSettings by remember { mutableStateOf(false) }
     val messengerSettingsContext = LocalContext.current.applicationContext
     val messengerSettingsRepository = remember(messengerSettingsContext) { UserPreferencesRepository(messengerSettingsContext) }
     val messengerSettingsScope = rememberCoroutineScope()
@@ -43,7 +45,8 @@ if "var showMessengerMenu by remember" not in s:
         messengerVibrationEnabled = saved.notificationVibrationEnabled
         messengerPreviewEnabled = saved.notificationPreviewEnabled
         messengerBubblesEnabled = saved.chatBubblesEnabled
-    }\n    var chatHeadsEnabled by remember { mutableStateOf(false) }",
+    }
+    var chatHeadsEnabled by remember { mutableStateOf(false) }""",
         "menu state"
     )
 
