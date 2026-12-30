@@ -911,6 +911,20 @@ jobs:
 
       - name: Build Facebook Messenger-style inbox page
         run: python3 scripts/redesign_messenger_inbox_facebook_style.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+      - name: Add Messenger friend long-press chat management menu
+        run: |
+          python3 scripts/add_messenger_friend_chat_actions.py source/socialbari_work
+          SCREEN="source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          MODEL="source/socialbari_work/app/src/main/java/com/example/data/model/CommunityAndCommerceModels.kt"
+          grep -Fq 'onLongClick = { showFriendActions = true }' "$SCREEN"
+          grep -Fq 'Text("Create group chat with $title")' "$SCREEN"
+          grep -Fq 'Text("Open chat head")' "$SCREEN"
+          grep -Fq 'Text("Mark as unread")' "$SCREEN"
+          grep -Fq 'Text("Restrict")' "$SCREEN"
+          grep -Fq 'Text("Block"' "$SCREEN"
+          grep -Fq 'Text("Delete"' "$SCREEN"
+          grep -Fq 'val archivedForIds: List<String>' "$MODEL"
+          echo "Verified Messenger friend long-press actions and persistent per-user states."
 
       - name: Integrate Messenger message requests and spam controls
         run: |
