@@ -97,7 +97,7 @@ old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                         }'''
 new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size, messengerImeBottom) {
                             if (wasAtBottom) {
-                                kotlinx.coroutines.android.awaitFrame()
+                                androidx.compose.runtime.withFrameNanos { }
                                 val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
                                 if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
                             }
@@ -133,7 +133,7 @@ checks = [
     (screen, 'batch.update(callDoc.reference, "hiddenFor", FieldValue.arrayUnion(deletingUid))'),
     (screen, 'call.get("hiddenFor") as? List<*>'),
     (screen, 'messengerImeBottom'),
-    (screen, 'kotlinx.coroutines.android.awaitFrame()'),
+    (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
 for path, marker in checks:
