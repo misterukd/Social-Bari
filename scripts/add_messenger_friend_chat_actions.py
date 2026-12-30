@@ -121,7 +121,7 @@ menu = '''                                    }
                                                 .update("restrictedForIds", FieldValue.arrayUnion(currentProfile.userId))
                                                 .addOnCompleteListener { actionBusy = false }
                                         })
-                                        DropdownMenuItem(text = { Text("Block", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                        DropdownMenuItem(text = { Text("Block") }, onClick = {
                                             showFriendActions = false
                                             val peer = conv.participantIds.firstOrNull { it != currentProfile.userId }
                                             if (peer != null) {
@@ -134,7 +134,7 @@ menu = '''                                    }
                                                 )).addOnCompleteListener { actionBusy = false }
                                             }
                                         })
-                                        DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                        DropdownMenuItem(text = { Text("Delete") }, onClick = {
                                             showFriendActions = false
                                             managementDb.collection("conversations").document(conv.id)
                                                 .update("hiddenForIds", FieldValue.arrayUnion(currentProfile.userId))
