@@ -47,8 +47,47 @@ emoji = '''                Box {
 '''
 if field_anchor in s and 'listOf("😀", "😁", "😂"' not in s:
     s = s.replace(field_anchor, emoji + field_anchor, 1)
+
+# Show a compact, dismissible preview while replying, immediately above the composer.
+reply_preview = '''                replyingTo?.let { reply ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Replying to ${reply.senderName}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    (reply.text?.takeIf { it.isNotBlank() } ?: when (reply.mediaType) {
+                                        "IMAGE" -> "Photo"
+                                        "VIDEO" -> "Video"
+                                        "VOICE" -> "Voice message"
+                                        else -> "Message"
+                                    }).take(120),
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            IconButton(onClick = { replyingTo = null }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Cancel reply")
+                            }
+                        }
+                    }
+                }
+
+'''
+if "Text(\"Replying to ${reply.senderName}\"" not in s:
+    if field_anchor not in s:
+        raise SystemExit("Reply preview composer anchor not found")
+    s = s.replace(field_anchor, reply_preview + field_anchor, 1)
 if 'viewModel.reactToMessage(msg.id, option.name)' not in s or 'var showEmojiPicker by remember' not in s or 'draft += emoji' not in s:
     raise SystemExit('Messenger feature patch verification failed')
+if 'Text("Replying to ${reply.senderName}"' not in s or 'IconButton(onClick = { replyingTo = null })' not in s:
+    raise SystemExit("Messenger reply preview verification failed")
 p.write_text(s)
 print('Messenger UI patch applied: 7 selectable reactions and emoji insertion picker.')
 
