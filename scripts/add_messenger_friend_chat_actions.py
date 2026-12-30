@@ -19,7 +19,6 @@ def add_import(line):
 for imp in [
     "import androidx.compose.foundation.combinedClickable",
     "import androidx.compose.foundation.ExperimentalFoundationApi",
-    "import androidx.compose.material3.Text",
     "import com.google.firebase.firestore.FieldValue",
 ]:
     add_import(imp)
