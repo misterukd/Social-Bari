@@ -21,16 +21,16 @@ effect = f'''    LaunchedEffect(draft, {activeConversation_var}?.id, currentProf
         val uidForTyping = currentProfile.userId
         val dbForTyping = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
         if (draft.isBlank()) {{
-            dbForTyping.collection("activeConversations").document(activeConversationIdForTyping)
+            dbForTyping.collection("conversations").document(activeConversationIdForTyping)
                 .update("typingUserIds", com.google.firebase.firestore.FieldValue.arrayRemove(uidForTyping))
                 .addOnFailureListener {{ android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }}
         }} else {{
             kotlinx.coroutines.delay(500L)
-            dbForTyping.collection("activeConversations").document(activeConversationIdForTyping)
+            dbForTyping.collection("conversations").document(activeConversationIdForTyping)
                 .update("typingUserIds", com.google.firebase.firestore.FieldValue.arrayUnion(uidForTyping))
                 .addOnFailureListener {{ android.util.Log.w("SocialBariTyping", "Could not publish typing state", it) }}
             kotlinx.coroutines.delay(1800L)
-            dbForTyping.collection("activeConversations").document(activeConversationIdForTyping)
+            dbForTyping.collection("conversations").document(activeConversationIdForTyping)
                 .update("typingUserIds", com.google.firebase.firestore.FieldValue.arrayRemove(uidForTyping))
                 .addOnFailureListener {{ android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }}
         }}
