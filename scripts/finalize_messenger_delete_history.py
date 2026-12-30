@@ -8,11 +8,19 @@ screen = root / "app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
 
 # The model must expose the per-user deletion marker so Firestore can deserialize it.
 s = model.read_text()
-if "val hiddenForIds: List<String>" not in s:
+chat_start = s.find("data class ChatMessage(")
+if chat_start < 0:
+    raise SystemExit("ChatMessage model declaration not found")
+chat_end = s.find("\n}", chat_start)
+if chat_end < 0:
+    raise SystemExit("ChatMessage model end not found")
+chat_block = s[chat_start:chat_end]
+if "val hiddenForIds: List<String>" not in chat_block:
     anchor = "    val deleted: Boolean = false,"
-    if anchor not in s:
-        raise SystemExit("ChatMessage model anchor not found")
-    s = s.replace(anchor, anchor + "\n    val hiddenForIds: List<String> = emptyList(),", 1)
+    if anchor not in chat_block:
+        raise SystemExit("ChatMessage deleted field anchor not found")
+    chat_block = chat_block.replace(anchor, anchor + "\n    val hiddenForIds: List<String> = emptyList(),", 1)
+    s = s[:chat_start] + chat_block + s[chat_end:]
     model.write_text(s)
 
 # Filter every message stream, including the in-chat search which derives from this stream.
