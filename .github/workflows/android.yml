@@ -836,6 +836,9 @@ jobs:
       - name: Add Messenger voice playback controls and multi-media sending
         run: python3 scripts/add_messenger_voice_media_enhancements.py source/socialbari_work
 
+      - name: Add Messenger privacy and chat management controls
+        run: python3 scripts/add_messenger_privacy_controls.py source/socialbari_work
+
       - name: Resize Messenger composer icons and widen message field
         run: |
           python3 - <<'PY'
