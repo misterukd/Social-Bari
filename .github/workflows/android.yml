@@ -926,6 +926,20 @@ jobs:
           grep -Fq 'val archivedForIds: List<String>' "$MODEL"
           echo "Verified Messenger friend long-press actions and persistent per-user states."
 
+      - name: Add Messenger group management controls
+        run: |
+          python3 scripts/add_messenger_group_management.py source/socialbari_work
+          SCREEN="source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          DIALOG="source/socialbari_work/app/src/main/java/com/example/ui/messenger/GroupManagementDialog.kt"
+          MODEL="source/socialbari_work/app/src/main/java/com/example/data/model/CommunityAndCommerceModels.kt"
+          grep -Fq 'Text("Manage group")' "$SCREEN"
+          grep -Fq 'GroupManagementDialog(' "$SCREEN"
+          grep -Fq 'val moderatorIds: List<String>' "$MODEL"
+          grep -Fq 'Create / refresh invite link' "$DIALOG"
+          grep -Fq 'Remove Admin' "$DIALOG"
+          grep -Fq 'Delete group' "$DIALOG"
+          echo "Verified Messenger group management entry point, roles, membership and invite controls."
+
       - name: Integrate Messenger message requests and spam controls
         run: |
           python3 scripts/integrate_messenger_message_requests.py source/socialbari_work
