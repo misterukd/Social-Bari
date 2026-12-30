@@ -148,17 +148,22 @@ player = """private fun VoiceBubblePlayer(audioUrl: String, isMine: Boolean) {
 """
 s = s[:start] + player + s[end:]
 
-package_line = s.splitlines()[0]
-for imp in [
+import re
+package_match = re.search(r"(?m)^package [^\\n]+$", s)
+if not package_match:
+    raise SystemExit("Messenger package declaration not found")
+import_block = [
     "import androidx.compose.foundation.background",
     "import androidx.compose.foundation.clickable",
     "import androidx.compose.foundation.layout.width",
     "import androidx.compose.ui.draw.clip",
     "import androidx.compose.foundation.shape.RoundedCornerShape",
     "import androidx.compose.material.icons.rounded.Pause",
-]:
-    if imp not in s:
-        s = s.replace(package_line + "\n", package_line + "\n" + imp + "\n", 1)
+]
+missing = [imp for imp in import_block if imp not in s]
+if missing:
+    insert_at = package_match.end()
+    s = s[:insert_at] + "\\n" + "\\n".join(missing) + s[insert_at:]
 
 if "PickMultipleVisualMedia()" not in s or 'text = "${speed}x"' not in s or "prepared.playbackParams.setSpeed(speed)" not in s:
     raise SystemExit("Voice/media enhancement verification failed")
