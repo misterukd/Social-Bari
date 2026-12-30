@@ -76,47 +76,57 @@ if old in s:
 elif 'call.get("hiddenFor") as? List<*>' not in s:
     raise SystemExit("Inline call-history filter anchor missing")
 
-# Use IME inset changes as a layout event. If the user was at the bottom before
-# the keyboard opened, re-align after Compose has measured the reduced viewport.
-if "import androidx.compose.foundation.layout.ime" not in s:
-    anchor = "import androidx.compose.foundation.layout.WindowInsets\n"
-    if anchor not in s: raise SystemExit("WindowInsets import anchor missing")
-    s = s.replace(anchor, anchor + "import androidx.compose.foundation.layout.ime\n", 1)
-
-if "import androidx.compose.foundation.layout.WindowInsets" not in s:
-    anchor = "import androidx.compose.foundation.layout.PaddingValues\n"
-    if anchor not in s: raise SystemExit("PaddingValues import anchor missing")
-    s = s.replace(anchor, anchor + "import androidx.compose.foundation.layout.WindowInsets\n", 1)
-
-if "import androidx.compose.ui.platform.LocalDensity" not in s:
-    anchor = "import androidx.compose.ui.platform.LocalContext\n"
-    if anchor not in s: raise SystemExit("LocalContext import anchor missing")
-    s = s.replace(anchor, anchor + "import androidx.compose.ui.platform.LocalDensity\n", 1)
-if "import androidx.compose.ui.platform.LocalView" not in s:
-    pass
-if "val messengerImeBottom = WindowInsets.ime.getBottom(LocalDensity.current)" not in s:
-    anchor = "    val messageListState = rememberLazyListState()\n"
-    if anchor not in s: raise SystemExit("message list state anchor missing")
-    s = s.replace(anchor, anchor + "    val messengerImeBottom = WindowInsets.ime.getBottom(LocalDensity.current)\n", 1)
-
-old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size) {
-                            if (wasAtBottom) {
-                                val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
-                                if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
-                            }
-                        }'''
-new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size, messengerImeBottom) {
+# Detect keyboard-driven viewport resizing through LazyList layout snapshots.
+# This avoids relying on WindowInsets.ime, which is not exposed by the project's
+# resolved Compose artifacts, while preserving conditional bottom-follow behavior.
+for import_line in [
+    "import androidx.compose.foundation.layout.ime\n",
+    "import androidx.compose.foundation.layout.WindowInsets\n",
+    "import androidx.compose.ui.platform.LocalDensity\n",
+]:
+    s = s.replace(import_line, "")
+if "import androidx.compose.runtime.snapshotFlow" not in s:
+    anchor = "import androidx.compose.runtime.rememberCoroutineScope\n"
+    if anchor not in s:
+        anchor = "import androidx.compose.runtime.LaunchedEffect\n"
+    if anchor not in s:
+        raise SystemExit("Compose runtime import anchor missing")
+    s = s.replace(anchor, anchor + "import androidx.compose.runtime.snapshotFlow\n", 1)
+if "import kotlinx.coroutines.flow.distinctUntilChanged" not in s:
+    anchor = "import kotlinx.coroutines.launch\n"
+    if anchor not in s:
+        raise SystemExit("Coroutine launch import anchor missing")
+    s = s.replace(anchor, anchor + "import kotlinx.coroutines.flow.distinctUntilChanged\n", 1)
+s = s.replace("    val messengerImeBottom = WindowInsets.ime.getBottom(LocalDensity.current)\n", "")
+old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size, messengerImeBottom) {
                             if (wasAtBottom) {
                                 androidx.compose.runtime.withFrameNanos { }
                                 val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
                                 if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
                             }
                         }'''
+new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size) {
+                            if (wasAtBottom) {
+                                androidx.compose.runtime.withFrameNanos { }
+                                val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
+                                if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
+                            }
+                        }
+                        LaunchedEffect(messageListState) {
+                            snapshotFlow { messageListState.layoutInfo.viewportEndOffset }
+                                .distinctUntilChanged()
+                                .collect {
+                                    if (wasAtBottom) {
+                                        androidx.compose.runtime.withFrameNanos { }
+                                        val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
+                                        if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
+                                    }
+                                }
+                        }'''
 if old in s:
     s = s.replace(old, new, 1)
-elif "LaunchedEffect(ui.data.size, inlineCallEvents.size, messengerImeBottom)" not in s:
+elif "snapshotFlow { messageListState.layoutInfo.viewportEndOffset }" not in s:
     raise SystemExit("Auto-scroll effect anchor missing")
-
 # Keep a small tail inset so the final bubble is never flush against the composer.
 old = "contentPadding = PaddingValues(14.dp),"
 new = "contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 22.dp),"
