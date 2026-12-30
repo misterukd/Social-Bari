@@ -1,19 +1,19 @@
 from pathlib import Path
-import re
 import sys
 
 root = Path(sys.argv[1])
 screen = root / "app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
 s = screen.read_text(encoding="utf-8")
 
-# Debounced Firestore typing signal: publish only after a short pause, then
-# clear it after the user stops typing. Sending a message also clears it.
+# Scope every typing reference to the chat thread composable. The first draft
+# field in the file belongs to the inbox search and has no conversation object.
+marker = "fun ChatThreadScreen("
+if marker not in s:
+    raise SystemExit("ChatThreadScreen composable anchor missing")
+head, thread = s.split(marker, 1)
 state_anchor = '    var draft by remember { mutableStateOf("") }'
-typing_state = '    var typingSignalEnabled by remember { mutableStateOf(true) }'
-if typing_state not in s:
-    if state_anchor not in s:
-        raise SystemExit("Messenger composer draft state anchor missing")
-    s = s.replace(state_anchor, state_anchor + '\n' + typing_state, 1)
+if state_anchor not in thread:
+    raise SystemExit("ChatThread composer draft state anchor missing")
 
 effect = '''    LaunchedEffect(draft, conv?.id, currentProfile.userId) {
         val conversationIdForTyping = conv?.id ?: return@LaunchedEffect
@@ -34,11 +34,9 @@ effect = '''    LaunchedEffect(draft, conv?.id, currentProfile.userId) {
                 .addOnFailureListener { android.util.Log.w("SocialBariTyping", "Could not clear typing state", it) }
         }
     }
-
 '''
-if "LaunchedEffect(draft, conv?.id, currentProfile.userId)" not in s:
-    # Insert immediately after the draft state declaration.
-    s = s.replace(state_anchor + '\n' + typing_state, state_anchor + '\n' + typing_state + '\n\n' + effect.rstrip(), 1)
+if "LaunchedEffect(draft, conv?.id, currentProfile.userId)" not in thread:
+    thread = thread.replace(state_anchor, state_anchor + "\n\n" + effect, 1)
 
 indicator = '''                if (conv?.type == "DIRECT" && conv.typingUserIds.any { it != currentProfile.userId }) {
                     Text(
@@ -50,15 +48,15 @@ indicator = '''                if (conv?.type == "DIRECT" && conv.typingUserIds.
                 }
 '''
 field_anchor = '                OutlinedTextField(\n                    value = draft,'
-if indicator.strip() not in s:
-    if field_anchor not in s:
-        raise SystemExit("Messenger composer field anchor missing")
-    s = s.replace(field_anchor, indicator + field_anchor, 1)
+if 'text = "Typing…"' not in thread:
+    if field_anchor not in thread:
+        raise SystemExit("ChatThread composer field anchor missing")
+    thread = thread.replace(field_anchor, indicator + field_anchor, 1)
 
-if "LaunchedEffect(draft, conv?.id, currentProfile.userId)" not in s:
-    raise SystemExit("Typing debounce effect verification failed")
-if 'text = "Typing…"' not in s or 'FieldValue.arrayUnion(uidForTyping)' not in s or 'FieldValue.arrayRemove(uidForTyping)' not in s:
-    raise SystemExit("Typing indicator / Firestore state verification failed")
+if "LaunchedEffect(draft, conv?.id, currentProfile.userId)" not in thread:
+    raise SystemExit("Typing effect is not scoped inside ChatThreadScreen")
+if 'text = "Typing…"' not in thread or "FieldValue.arrayUnion(uidForTyping)" not in thread:
+    raise SystemExit("Typing UI / Firestore verification failed")
 
-screen.write_text(s, encoding="utf-8")
-print("Verified debounced real-time typing state and direct-chat Typing indicator.")
+screen.write_text(head + marker + thread, encoding="utf-8")
+print("Verified ChatThread-scoped debounced typing state and live typing indicator.")
