@@ -126,6 +126,7 @@ service cloud.firestore {
              data.profileVisibility in ['PUBLIC', 'FRIENDS', 'PRIVATE'] &&
              (!('friendRequestPrivacy' in data) || data.friendRequestPrivacy in ['EVERYONE', 'FRIENDS_OF_FRIENDS', 'NO_ONE']) &&
              (!('onlineVisible' in data) || data.onlineVisible is bool) &&
+             (!('readReceiptsEnabled' in data) || data.readReceiptsEnabled is bool) &&
              (!('isOnline' in data) || data.isOnline is bool) &&
              (!('lastSeenAt' in data) || isValidTimestamp(data.lastSeenAt)) &&
              (!('accountStatus' in data) || data.accountStatus in ['ACTIVE', 'SUSPENDED']) &&
@@ -352,6 +353,7 @@ service cloud.firestore {
              data.mediaType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE'] &&
              (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
              (!('replyPreview' in data) || (data.replyPreview is string && data.replyPreview.size() <= 200)) &&
+             (!('expiresAt' in data) || data.expiresAt is timestamp) &&
              data.deliveredToIds is list && data.deliveredToIds.size() <= 50 &&
              data.deliveredToIds.hasOnly(data.participantIds) &&
              data.readByIds is list && data.readByIds.size() <= 50 &&
@@ -493,7 +495,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'fullName', 'username', 'bio', 'city',
                          'photoUrl', 'coverUrl', 'profileVisibility',
-                         'friendRequestPrivacy', 'onlineVisible', 'isOnline', 'lastSeenAt', 'accountStatus',
+                         'friendRequestPrivacy', 'onlineVisible', 'readReceiptsEnabled', 'isOnline', 'lastSeenAt', 'accountStatus',
                          'friendsCount', 'followersCount', 'followingCount',
                          'onboardingComplete', 'createdAt', 'updatedAt'
                        ]) &&
@@ -511,7 +513,7 @@ service cloud.firestore {
                          (request.auth.uid == userId &&
                           incoming().diff(existing()).affectedKeys().hasOnly([
                             'fullName', 'username', 'bio', 'city', 'photoUrl', 'coverUrl',
-                            'profileVisibility', 'friendRequestPrivacy', 'onlineVisible',
+                            'profileVisibility', 'friendRequestPrivacy', 'onlineVisible', 'readReceiptsEnabled',
                             'isOnline', 'lastSeenAt', 'onboardingComplete', 'updatedAt'
                           ]) &&
                           (incoming().username == existing().username || (
@@ -952,6 +954,18 @@ service cloud.firestore {
                          ) ||
                          (
                            incoming().diff(existing()).affectedKeys().hasOnly([
+                             'disappearingAfterSeconds', 'hiddenForIds', 'updatedAt'
+                           ]) &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           (!('disappearingAfterSeconds' in incoming()) || incoming().disappearingAfterSeconds in [0, 86400, 604800, 2592000]) &&
+                           (!('hiddenForIds' in incoming()) ||
+                             (incoming().hiddenForIds is list &&
+                              incoming().hiddenForIds.hasOnly(existing().participantIds) &&
+                              incoming().hiddenForIds.hasAll(('hiddenForIds' in existing()) ? existing().hiddenForIds : []) &&
+                              request.auth.uid in incoming().hiddenForIds))
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
                              'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageSenderName',
                              'pinnedBy', 'pinnedAt', 'updatedAt'
                            ]) &&
@@ -1054,7 +1068,7 @@ service cloud.firestore {
                        incoming().senderId == request.auth.uid &&
                        request.auth.uid in incoming().participantIds &&
                        incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'replyToMessageId', 'replyPreview', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'replyToMessageId', 'replyPreview', 'expiresAt', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
@@ -1103,8 +1117,9 @@ service cloud.firestore {
                          )
                        );
 
-      allow delete: if isSignedIn() && isValidId(messageId) &&
-                       canAccessMessage(existing()) && existing().senderId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(messageId) && canAccessMessage(existing()) &&
+                       (existing().senderId == request.auth.uid ||
+                        ('expiresAt' in existing() && existing().expiresAt is timestamp && existing().expiresAt <= request.time));
     }
 
     match /groups/{groupId} {
