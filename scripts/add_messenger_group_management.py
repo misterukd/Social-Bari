@@ -102,7 +102,7 @@ internal fun GroupManagementDialog(conversationId:String,currentUserId:String,on
                     items(members,key={it}) { id ->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(id,style=MaterialTheme.typography.bodySmall)
+                                GroupMemberProfileButton(id)
                                 Text(when { id in admins -> "Admin"; id in moderators -> "Moderator"; else -> "Member" },style=MaterialTheme.typography.labelSmall)
                             }
                             if(id!=currentUserId && canManage && id !in admins) TextButton(onClick={
@@ -161,6 +161,27 @@ internal fun GroupManagementDialog(conversationId:String,currentUserId:String,on
             doc.delete().addOnSuccessListener{onDismiss()}.addOnFailureListener{error=it.localizedMessage}
         }){Text("Delete",color=MaterialTheme.colorScheme.error)}},
         dismissButton={TextButton(onClick={confirmDelete=false}){Text("Cancel")}})
+}
+''',encoding="utf-8")
+dialog.write_text(dialog.read_text(encoding="utf-8") + r'''
+@Composable
+private fun GroupMemberProfileButton(userId:String) {
+    val db=remember { FirebaseFirestore.getInstance() }
+    var name by remember(userId) { mutableStateOf("Loading profile…") }
+    var photo by remember(userId) { mutableStateOf("") }
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(userId) {
+        db.collection("users").document(userId).get()
+            .addOnSuccessListener { snap ->
+                name=snap.getString("fullName") ?: snap.getString("name") ?: userId
+                photo=snap.getString("photoUrl") ?: snap.getString("profilePhotoUrl").orEmpty()
+            }
+            .addOnFailureListener { name=userId }
+    }
+    TextButton(onClick={show=true}) { Text(name,style=MaterialTheme.typography.bodySmall) }
+    if(show) AlertDialog(onDismissRequest={show=false},title={Text(name)},
+        text={Text("User ID: "+userId+(if(photo.isNotBlank()) "\nProfile photo: "+photo else ""))},
+        confirmButton={TextButton(onClick={show=false}){Text("Close")}})
 }
 ''',encoding="utf-8")
 if 'Text("Manage group")' not in screen.read_text() or "GroupManagementDialog(" not in screen.read_text():
