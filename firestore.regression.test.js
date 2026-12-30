@@ -99,6 +99,26 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       createdAt: now,
     }));
 
+    console.log("RULE_TEST_STAGE: messenger_message_requests");
+    const requestId = "alice_123_bob_456";
+    await labeled("MESSAGE_REQUEST_CREATE", () => assertSucceeds(alice.collection("messenger_requests").doc(requestId).set({
+      senderId: "alice_123",
+      receiverId: "bob_456",
+      senderName: "Alice Rahman",
+      status: "PENDING",
+      createdAt: now,
+      updatedAt: now,
+    })));
+    await labeled("MESSAGE_REQUEST_RECIPIENT_QUERY", () => assertSucceeds(bob.collection("messenger_requests").where("receiverId", "==", "bob_456").where("status", "==", "PENDING").get()));
+    await assertFails(charlie.collection("messenger_requests").doc(requestId).get());
+    await assertFails(charlie.collection("messenger_requests").doc(requestId).update({ status: "ACCEPTED", updatedAt: later }));
+    await labeled("MESSAGE_REQUEST_ACCEPT", () => assertSucceeds(bob.collection("messenger_requests").doc(requestId).update({
+      status: "ACCEPTED",
+      conversationId: "direct_alice_123_bob_456",
+      updatedAt: later,
+    })));
+    await assertFails(alice.collection("messenger_requests").doc(requestId).update({ status: "REJECTED", updatedAt: later }));
+
     console.log("RULE_TEST_STAGE: messenger_start");
     // Direct Messenger chat creation and message send use the exact app document shape.
     const conversationId = "direct_alice_123_bob_456";
