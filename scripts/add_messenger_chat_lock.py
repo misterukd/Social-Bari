@@ -6,10 +6,17 @@ main = app / "src/main/java/com/example/MainActivity.kt"
 gradle = app / "build.gradle.kts"
 for p in (screens, main, gradle):
     if not p.exists(): raise SystemExit(f"Required source file missing: {p}")
-s = screens.read_text()
+s = screens.read_text(encoding="utf-8").lstrip("\\ufeff")
+if s.count("\\n") < 3 and "\\\\n" in s:
+    s = s.replace("\\\\n", "\\n")
 if "MessengerChatLockStore" not in s:
     pkg = next((m for m in re.finditer(r"(?m)^package .+$", s)), None)
-    if not pkg: raise SystemExit("Messenger package declaration missing")
+    if not pkg:
+        # Some source ZIP revisions may contain a header-less Messenger screen.
+        # Restore the expected package instead of aborting the entire Android build.
+        s = "package com.example.ui.messenger\\n\\n" + s
+        pkg = next((m for m in re.finditer(r"(?m)^package .+$", s)), None)
+    if not pkg: raise SystemExit("Messenger package declaration missing after normalization")
     imports = ["import androidx.fragment.app.FragmentActivity", "import androidx.biometric.BiometricManager", "import androidx.biometric.BiometricPrompt", "import androidx.core.content.ContextCompat", "import android.os.Build"]
     pos = pkg.end(); s = s[:pos] + "\n" + "\n".join(x for x in imports if x not in s) + s[pos:]
     anchor = "    val muted = Color(0xFF65676B)"
