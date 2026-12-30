@@ -288,6 +288,7 @@ service cloud.firestore {
              (!('inviteEnabled' in data) || data.inviteEnabled is bool) &&
              (!('title' in data) || (data.title is string && data.title.size() <= 80)) &&
              (!('photoUrl' in data) || isValidUrl(data.photoUrl)) &&
+             (!('coverUrl' in data) || isValidUrl(data.coverUrl)) &&
              (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() <= 500)) &&
              (!('lastMessageSenderId' in data) || isValidId(data.lastMessageSenderId)) &&
              (!('lastMessageAt' in data) || isValidTimestamp(data.lastMessageAt)) &&
@@ -945,7 +946,7 @@ service cloud.firestore {
           incoming().type == 'GROUP' &&
           request.auth.uid in incoming().participantIds &&
           incoming().keys().hasAll(['type', 'participantIds', 'adminIds', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'moderatorIds', 'inviteCode', 'inviteEnabled', 'title', 'photoUrl', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['type', 'participantIds', 'adminIds', 'moderatorIds', 'inviteCode', 'inviteEnabled', 'title', 'photoUrl', 'coverUrl', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'typingUserIds', 'unreadUserIds', 'createdAt', 'updatedAt']) &&
           isValidConversation(incoming())
         )
       );
@@ -994,11 +995,12 @@ service cloud.firestore {
                            (!('inviteEnabled' in incoming()) || incoming().inviteEnabled is bool) &&
                            (!('title' in incoming()) || (incoming().title is string && incoming().title.size() <= 80)) &&
                            (!('photoUrl' in incoming()) || isValidUrl(incoming().photoUrl)) &&
+                           (!('coverUrl' in incoming()) || isValidUrl(incoming().coverUrl)) &&
                            isValidTimestamp(incoming().updatedAt) &&
                            (
                              (request.auth.uid in existing().adminIds &&
                               incoming().diff(existing()).affectedKeys().hasOnly([
-                                'participantIds', 'adminIds', 'moderatorIds', 'title', 'photoUrl',
+                                'participantIds', 'adminIds', 'moderatorIds', 'title', 'photoUrl', 'coverUrl',
                                 'inviteCode', 'inviteEnabled', 'updatedAt'
                               ])) ||
                              (('moderatorIds' in existing() && request.auth.uid in existing().moderatorIds) &&
