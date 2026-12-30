@@ -841,6 +841,7 @@ jobs:
 
       - name: Build Facebook Messenger-style inbox page
         run: python3 scripts/redesign_messenger_inbox_facebook_style.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+        # Re-run after fixing the inbox source verification marker.
 
       - name: Resize Messenger composer icons and widen message field
         run: |
