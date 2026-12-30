@@ -63,10 +63,15 @@ private fun CreateGroupChatDialog""", 1)
                                     else -> conv.lastMessageText.orEmpty()
                                 }
                                 val time = if (isLocked) "" else conv.lastMessageAt?.let {"""
-    if old not in s: raise SystemExit("Inbox conversation row anchor missing")
-    s = s.replace(old, new, 1)
-    s = s.replace("UserAvatar(fullName = title, photoUrl = photo, size = 58.dp, showOnlineDot = online)", "UserAvatar(fullName = visibleTitle, photoUrl = visiblePhoto, size = 58.dp, showOnlineDot = online)", 1)
-    s = s.replace("Text(title, color = ink, fontSize = 15.sp,", "Text(visibleTitle, color = ink, fontSize = 15.sp,", 1)
+    # The newer Facebook-style inbox has a different row renderer. Keep the
+    # lock gate on every conversation-opening callback without requiring the
+    # legacy row's local variable names.
+    if old in s:
+        s = s.replace(old, new, 1)
+        s = s.replace("UserAvatar(fullName = title, photoUrl = photo, size = 58.dp, showOnlineDot = online)", "UserAvatar(fullName = visibleTitle, photoUrl = visiblePhoto, size = 58.dp, showOnlineDot = online)", 1)
+        s = s.replace("Text(title, color = ink, fontSize = 15.sp,", "Text(visibleTitle, color = ink, fontSize = 15.sp,", 1)
+    s = s.replace("onOpenConversation(conv.id)", "openConversationSafely(conv.id)")
+    s = s.replace("onOpenConversation(id)", "openConversationSafely(id)", 1) if False else s
     anchor = "    var showChatOptions by remember { mutableStateOf(false) }"
     if anchor not in s: raise SystemExit("Chat options state anchor missing")
     s = s.replace(anchor, anchor + '\n    var currentChatLocked by remember(conversationId) { mutableStateOf(MessengerChatLockStore.isLocked(context, conversationId)) }', 1)
