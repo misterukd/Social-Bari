@@ -780,6 +780,14 @@ jobs:
           python3 scripts/integrate_background_calls.py source/socialbari_work
           echo 'Verified FCM background call notification integration.'
 
+      - name: Integrate Messenger call history
+        run: |
+          python3 scripts/integrate_messenger_call_history.py source/socialbari_work
+          grep -Fq 'contentDescription = "Call history"' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'whereArrayContains("participantIds", userId)' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'onCallBack(peerId, video)' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          echo 'Verified Messenger call history filters, call details and one-tap callback.'
+
       - name: Verify Messenger call controls and lifecycle metadata
         run: |
           CALLS="source/socialbari_work/app/src/main/java/com/example/ui/messenger/SocialBariWebRtcCallManager.kt"
