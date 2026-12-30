@@ -32,7 +32,6 @@ menu_anchor = '                        DropdownMenuItem(text = { Text("Create gr
 if 'Text("Message requests")' not in s:
     if menu_anchor not in s: raise SystemExit("Messenger inbox overflow menu anchor missing")
     item = '''                        DropdownMenuItem(
-                            leadingIcon = { Icon(Icons.Rounded.MarkEmailUnread, contentDescription = null) },
                             text = { Text("Message requests") },
                             onClick = { showInboxMenu = false; showMessageRequestsDialog = true }
                         )
@@ -91,8 +90,8 @@ private fun MessengerMessageRequestsDialog(
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = selectedTab == "REQUESTS", onClick = { selectedTab = "REQUESTS" }, label = { Text("Requests") })
-                    FilterChip(selected = selectedTab == "SPAM", onClick = { selectedTab = "SPAM" }, label = { Text("Spam") })
+                    TextButton(onClick = { selectedTab = "REQUESTS" }) { Text(if (selectedTab == "REQUESTS") "✓ Requests" else "Requests") }
+                    TextButton(onClick = { selectedTab = "SPAM" }) { Text(if (selectedTab == "SPAM") "✓ Spam" else "Spam") }
                 }
                 errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
