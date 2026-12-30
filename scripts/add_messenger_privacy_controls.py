@@ -115,7 +115,7 @@ methods = """    suspend fun setDisappearingMessages(conversationId: String, sec
             )).await()
             Result.success(Unit)
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, "users/$uid"); Result.failure(e)
+            handleFirestoreError(e, OperationType.UPDATE, "users"); Result.failure(e)
         }
     }
 
