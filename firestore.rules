@@ -599,6 +599,9 @@ service cloud.firestore {
       // the signed-in user's own absent-ID existence checks.
       allow get: if isSignedIn() && isValidId(requestId) && (
         (resource != null && request.auth.uid in resource.data.participantIds) ||
+        (resource != null && resource.data.type == 'GROUP' &&
+         resource.data.inviteEnabled == true && resource.data.inviteCode is string &&
+         resource.data.inviteCode.size() > 0) ||
         (resource == null && (
           requestId.matches('^' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
           requestId.matches('^[A-Za-z0-9_-]+_' + request.auth.uid + '$')
@@ -949,7 +952,16 @@ service cloud.firestore {
       // Keep direct-chat summary updates compact so normal message sends stay under
       // Firestore's expression budget. Group membership changes use a separate compact branch.
       allow update: if isSignedIn() && isValidId(conversationId) &&
-                       request.auth.uid in existing().participantIds &&
+                       (
+                         request.auth.uid in existing().participantIds ||
+                         (existing().type == 'GROUP' && existing().inviteEnabled == true &&
+                          existing().inviteCode is string && incoming().inviteCode == existing().inviteCode &&
+                          incoming().participantIds is list &&
+                          incoming().participantIds.size() == existing().participantIds.size() + 1 &&
+                          existing().participantIds.size() < 50 &&
+                          incoming().participantIds.hasAll(existing().participantIds) &&
+                          request.auth.uid in incoming().participantIds)
+                       ) &&
                        incoming().createdAt == existing().createdAt && (
                          (
                            incoming().diff(existing()).affectedKeys().hasOnly([
@@ -993,6 +1005,18 @@ service cloud.firestore {
                              (!(request.auth.uid in incoming().participantIds) &&
                               incoming().diff(existing()).affectedKeys().hasOnly([
                                 'participantIds', 'adminIds', 'moderatorIds', 'updatedAt'
+                              ])) ||
+                             (!(request.auth.uid in existing().participantIds) &&
+                              existing().inviteEnabled == true &&
+                              existing().inviteCode is string &&
+                              incoming().inviteCode == existing().inviteCode &&
+                              incoming().participantIds is list &&
+                              incoming().participantIds.size() == existing().participantIds.size() + 1 &&
+                              existing().participantIds.size() < 50 &&
+                              incoming().participantIds.hasAll(existing().participantIds) &&
+                              request.auth.uid in incoming().participantIds &&
+                              incoming().diff(existing()).affectedKeys().hasOnly([
+                                'participantIds', 'updatedAt'
                               ]))
                            )
                          ) ||
