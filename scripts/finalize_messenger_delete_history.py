@@ -25,13 +25,31 @@ if "val hiddenForIds: List<String>" not in chat_block:
 
 # Filter every message stream, including the in-chat search which derives from this stream.
 s = repo.read_text()
+# Avoid a composite Firestore index requirement for array-contains + orderBy.
+# The deployed rules authorize message listing through conversation membership.
+old_query = '''            db.collection("messages")
+                .whereEqualTo("conversationId", conversationId)
+                .whereArrayContains("participantIds", uid)
+                .orderBy("createdAt", Query.Direction.ASCENDING)
+                .limit(120L)
+                .snapshots()'''
+new_query = '''            // Query by conversationId; deployed rules verify live membership.
+            // Sort locally so a composite array-contains/orderBy index is not required.
+            db.collection("messages")
+                .whereEqualTo("conversationId", conversationId)
+                .limit(120L)
+                .snapshots()'''
+if new_query not in s:
+    if old_query not in s:
+        raise SystemExit("observeMessages query anchor not found")
+    s = s.replace(old_query, new_query, 1)
 old = '''                    snap.documents.filterNot { it in expired }.mapNotNull { doc ->
                         doc.toObject(ChatMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                     }'''
 new = '''                    snap.documents.filterNot { it in expired }.mapNotNull { doc ->
                         val message = doc.toObject(ChatMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                         message?.takeIf { uid !in it.hiddenForIds }
-                    }'''
+                    }.sortedBy { it.createdAt?.toDate()?.time ?: 0L }'''
 if "message?.takeIf { uid !in it.hiddenForIds }" not in s:
     if old not in s:
         raise SystemExit("observeMessages mapping anchor not found")
@@ -100,6 +118,8 @@ screen.write_text(s)
 checks = [
     (model, "val hiddenForIds: List<String>"),
     (repo, "message?.takeIf { uid !in it.hiddenForIds }"),
+    (repo, "Query by conversationId; deployed rules verify live membership."),
+    (repo, '.sortedBy { it.createdAt?.toDate()?.time ?: 0L }'),
     (repo, '"hiddenForIds" to FieldValue.arrayRemove(uid)'),
     (screen, '.whereArrayContains("participantIds", deletingUid)'),
     (screen, 'batch.update(messageDoc.reference, "hiddenForIds", FieldValue.arrayUnion(deletingUid))'),
