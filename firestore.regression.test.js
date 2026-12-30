@@ -38,6 +38,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const alice = env.authenticatedContext("alice_123").firestore();
     const bob = env.authenticatedContext("bob_456").firestore();
     const charlie = env.authenticatedContext("charlie_789").firestore();
+    const eve = env.authenticatedContext("eve_888").firestore();
     const now = new Date(Date.now() - 1000);
     const later = new Date(Date.now() - 500);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
@@ -307,6 +308,16 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       inviteCode: "abc123def456",
       inviteEnabled: true,
       updatedAt: later,
+    })));
+    await labeled("GROUP_INVITE_NON_MEMBER_CAN_PREVIEW", () => assertSucceeds(eve.collection("conversations").doc(groupId).get()));
+    await labeled("GROUP_INVITE_NON_MEMBER_CAN_JOIN", () => assertSucceeds(eve.collection("conversations").doc(groupId).update({
+      participantIds: ["alice_123", "bob_456", "charlie_789", "eve_888"],
+      updatedAt: new Date(Date.now() - 450),
+    })));
+    await labeled("GROUP_INVITE_NON_MEMBER_CANNOT_CHANGE_TITLE", () => assertFails(eve.collection("conversations").doc(groupId).update({
+      title: "Unauthorized invite edit",
+      participantIds: ["alice_123", "bob_456", "charlie_789", "eve_888"],
+      updatedAt: new Date(Date.now() - 425),
     })));
     await labeled("GROUP_MEMBER_CANNOT_RENAME", () => assertFails(charlie.collection("conversations").doc(groupId).update({
       title: "Unauthorized title",
