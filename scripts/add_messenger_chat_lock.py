@@ -11,7 +11,7 @@ if "MessengerChatLockStore" not in s:
     pkg = next((m for m in re.finditer(r"(?m)^package .+$", s)), None)
     if not pkg: raise SystemExit("Messenger package declaration missing")
     imports = ["import androidx.fragment.app.FragmentActivity", "import androidx.biometric.BiometricManager", "import androidx.biometric.BiometricPrompt", "import androidx.core.content.ContextCompat", "import android.os.Build"]
-    pos = pkg.end(); s = s[:pos] + "\\n" + "\\n".join(x for x in imports if x not in s) + s[pos:]
+    pos = pkg.end(); s = s[:pos] + "\n" + "\n".join(x for x in imports if x not in s) + s[pos:]
     anchor = "    val muted = Color(0xFF65676B)"
     if anchor not in s: raise SystemExit("Inbox state anchor missing")
     s = s.replace(anchor, anchor + """
@@ -30,13 +30,13 @@ if "MessengerChatLockStore" not in s:
     s = s.replace("onOpenConversation(id)", "openConversationSafely(id)", 1) if False else s
     anchor = "    var showChatOptions by remember { mutableStateOf(false) }"
     if anchor in s:
-        s = s.replace(anchor, anchor + '\\n    var currentChatLocked by remember(conversationId) { mutableStateOf(MessengerChatLockStore.isLocked(context, conversationId)) }', 1)
+        s = s.replace(anchor, anchor + '\n    var currentChatLocked by remember(conversationId) { mutableStateOf(MessengerChatLockStore.isLocked(context, conversationId)) }', 1)
         menu_index = s.find('DropdownMenuItem(text = { Text("Disappearing messages: Off") }')
         if menu_index < 0:
             print("Current options menu has no disappearing-message item; keeping inbox biometric gate and skipping menu toggle insertion.")
         else:
-            menu_start = s.rfind("\\n", 0, menu_index) + 1
-            menu_end = s.find("\\n", menu_index)
+            menu_start = s.rfind("\n", 0, menu_index) + 1
+            menu_end = s.find("\n", menu_index)
             menu = s[menu_start:menu_end]
             item = """                            DropdownMenuItem(text = { Text(if (currentChatLocked) "Unlock this chat" else "Lock this chat") }, onClick = {
                                 showChatOptions = false
@@ -61,7 +61,7 @@ if "class MainActivity : ComponentActivity()" in m:
 elif "class MainActivity : FragmentActivity()" not in m: raise SystemExit("MainActivity base class is not recognized")
 g = gradle.read_text()
 if "androidx.biometric:biometric:" not in g:
-    g = g.replace("dependencies {", 'dependencies {\\n  implementation("androidx.biometric:biometric:1.1.0")\\n  implementation("androidx.fragment:fragment-ktx:1.8.5")', 1)
+    g = g.replace("dependencies {", 'dependencies {\n  implementation("androidx.biometric:biometric:1.1.0")\n  implementation("androidx.fragment:fragment-ktx:1.8.5")', 1)
     gradle.write_text(g)
 helper = app / "src/main/java/com/example/ui/messenger/MessengerChatLock.kt"
 if not helper.exists():
