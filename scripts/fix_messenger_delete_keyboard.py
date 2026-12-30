@@ -131,10 +131,10 @@ gradle = root / "app/build.gradle.kts"
 g = gradle.read_text(encoding="utf-8")
 foundation_layout = '  implementation("androidx.compose.foundation:foundation-layout")'
 if foundation_layout not in g:
-    dependency_anchor = "  implementation(libs.androidx.compose.material3)\\n"
+    dependency_anchor = "  implementation(libs.androidx.compose.material3)\n"
     if dependency_anchor not in g:
         raise SystemExit("Compose Material3 dependency anchor missing")
-    g = g.replace(dependency_anchor, dependency_anchor + foundation_layout + "\\n", 1)
+    g = g.replace(dependency_anchor, dependency_anchor + foundation_layout + "\n", 1)
     gradle.write_text(g, encoding="utf-8")
 if foundation_layout not in gradle.read_text(encoding="utf-8"):
     raise SystemExit("Compose Foundation Layout dependency verification failed")
