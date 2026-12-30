@@ -827,6 +827,9 @@ jobs:
       - name: Add Messenger edit and unsend for everyone
         run: python3 scripts/add_messenger_edit_unsend.py source/socialbari_work
 
+      - name: Add Messenger delivery and read receipts
+        run: python3 scripts/add_messenger_delivery_read_receipts.py source/socialbari_work
+
       - name: Resize Messenger composer icons and widen message field
         run: |
           python3 - <<'PY'
