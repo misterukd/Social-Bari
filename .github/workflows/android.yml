@@ -1339,12 +1339,6 @@ jobs:
         run: python3 scripts/finalize_messenger_delete_history.py source/socialbari_work
 
 
-      - name: Add Messenger message management settings
-        run: python3 scripts/add_messenger_message_management.py source/socialbari_work
-
-      - name: Show call history inline and preserve chat scroll
-        run: python3 scripts/add_messenger_thread_call_history_and_scroll.py source/socialbari_work
-
       - name: Build Android APK
         run: |
           cd source/socialbari_work
