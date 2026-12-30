@@ -67,6 +67,33 @@ if new not in s:
     s = s.replace(old, new, 1)
 if 'batch.update(messageDoc.reference, "hiddenForIds", FieldValue.arrayUnion(deletingUid))' not in s:
     raise SystemExit("Delete chat per-message marker update missing")
+
+# Delete both incoming and outgoing call documents for this conversation, scoped
+# to the signed-in user. This keeps the other participant's independent history intact.
+call_anchor = '''                                                    managementDb.collection("conversations").document(conv.id)
+                                                        .update("hiddenForIds", FieldValue.arrayUnion(deletingUid)).await()'''
+call_replacement = '''                                                    val callQueries = listOf(
+                                                        managementDb.collection("calls")
+                                                            .whereEqualTo("conversationId", conv.id)
+                                                            .whereEqualTo("callerId", deletingUid),
+                                                        managementDb.collection("calls")
+                                                            .whereEqualTo("conversationId", conv.id)
+                                                            .whereEqualTo("calleeId", deletingUid)
+                                                    )
+                                                    callQueries.forEach { query ->
+                                                        val oldCalls = query.get().await()
+                                                        oldCalls.documents.chunked(400).forEach { page ->
+                                                            val batch = managementDb.batch()
+                                                            page.forEach { callDoc -> batch.delete(callDoc.reference) }
+                                                            batch.commit().await()
+                                                        }
+                                                    }
+                                                    managementDb.collection("conversations").document(conv.id)
+                                                        .update("hiddenForIds", FieldValue.arrayUnion(deletingUid)).await()'''
+if call_replacement not in s:
+    if call_anchor not in s:
+        raise SystemExit("Delete conversation update anchor not found")
+    s = s.replace(call_anchor, call_replacement, 1)
 screen.write_text(s)
 
 # Hard verification: fail the build if any essential part is missing.
