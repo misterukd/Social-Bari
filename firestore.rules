@@ -1085,6 +1085,7 @@ service cloud.firestore {
                        request.resource.data.senderName == resource.data.senderName &&
                        request.resource.data.mediaType == resource.data.mediaType &&
                        request.resource.data.createdAt == resource.data.createdAt &&
+                       (!('expiresAt' in resource.data) || request.resource.data.expiresAt == resource.data.expiresAt) &&
                        (!('mediaUrl' in resource.data) ||
                          request.resource.data.mediaUrl == resource.data.mediaUrl) &&
                        (!('replyToMessageId' in resource.data) ||
