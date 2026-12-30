@@ -271,7 +271,7 @@ fun MessengerInboxScreen(
 }
 '''
 s = s[:start] + screen + s[end:]
-checks = ['text = "Chats"', 'placeholder = { Text("Search"', 'listOf("All", "Unread", "Groups")',
+checks = ['Text("Chats"', 'placeholder = { Text("Search"', 'listOf("All", "Unread", "Groups")',
            'activePeople.take(16)', 'onOpenConversation(conv.id)', 'CreateGroupChatDialog(']
 missing = [x for x in checks if x not in s]
 if missing:
