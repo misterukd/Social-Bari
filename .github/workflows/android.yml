@@ -1133,10 +1133,21 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/java/com/example/ui/messenger/MessengerScreens.kt")
-          lines = p.read_text(encoding="utf-8").splitlines()
-          print("FINAL MessengerScreens.kt lines 380-405 immediately before compile:")
-          for n in range(380, min(406, len(lines) + 1)):
-              print(f"{n}: {lines[n-1]}")
+          source = p.read_text(encoding="utf-8")
+          # Force the two inbox preview/time color branches to concrete Compose Color values.
+          # Some later Messenger patch scripts widen these expressions to Any.
+          source = source.replace(
+              "color = if (unread) ink else muted",
+              "color = if (unread) androidx.compose.ui.graphics.Color(0xFF17191C) else androidx.compose.ui.graphics.Color(0xFF65676B)"
+          )
+          source = source.replace(
+              "color = if (unread) blue else muted",
+              "color = if (unread) androidx.compose.ui.graphics.Color(0xFF0866FF) else androidx.compose.ui.graphics.Color(0xFF65676B)"
+          )
+          if "color = if (unread) ink else muted" in source or "color = if (unread) blue else muted" in source:
+              raise SystemExit("Messenger inbox Color type repair did not apply")
+          p.write_text(source, encoding="utf-8")
+          print("Verified: Messenger inbox preview and timestamp use explicit Compose Color values.")
           PY
           chmod +x gradlew
           # Robolectric currently supports API 35; normalize the starter test that requests API 36.
