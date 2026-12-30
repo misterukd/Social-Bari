@@ -72,40 +72,7 @@ if extra_close in s:
 elif correct_branch not in s:
     raise SystemExit("Timeline message-to-call branch structure anchor missing")
 
-# Keep the optional reply preview as a scoped let expression. This avoids
-# the nullable conditional being inferred as the final value of a Compose branch.
-old_reply = '''            if (replyingTo != null) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("${stringResource(R.string.feed_replying_to)} ${replyingTo!!.senderName}", style = MaterialTheme.typography.labelMedium)
-                        IconButton(onClick = { replyingTo = null }) {
-                            Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-            }'''
-new_reply = '''            replyingTo?.let { replyMessage ->
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("${stringResource(R.string.feed_replying_to)} ${replyMessage.senderName}", style = MaterialTheme.typography.labelMedium)
-                        IconButton(onClick = { replyingTo = null }) {
-                            Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-            }'''
-if old_reply in s:
-    s = s.replace(old_reply, new_reply, 1)
-elif 'replyingTo?.let { replyMessage ->' not in s:
-    raise SystemExit("Reply preview scope anchor missing")
+# Preserve the original reply-preview conditional; this timeline change does not need to rewrite it.
 
 if 'items(visibleMessages, key = { it.id })' in s or 'items(inlineCallEvents, key = { "call_" + it.id })' in s:
     raise SystemExit("Separate message/call LazyColumn streams remain")
