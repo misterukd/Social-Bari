@@ -831,6 +831,17 @@ jobs:
 
       - name: Add Messenger emoji picker and selectable reactions
         run: python3 scripts/add_messenger_features.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+      - name: Verify Messenger reactions and reply preview
+        run: |
+          SCREEN="source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          VM="source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerViewModel.kt"
+          REPO="source/socialbari_work/app/src/main/java/com/example/data/repository/MessengerRepository.kt"
+          grep -Fq 'reactionSummary.forEach { (type, count)' "$SCREEN"
+          grep -Fq 'Text("Replying to ${reply.senderName}"' "$SCREEN"
+          grep -Fq 'IconButton(onClick = { replyingTo = null })' "$SCREEN"
+          grep -Fq 'Map<String, List<String>>' "$VM"
+          grep -Fq 'Flow<Map<String, List<String>>>' "$REPO"
+          echo "Verified multi-user reaction counts and dismissible reply preview."
 
       - name: Add Messenger contact profile dialog
         run: python3 scripts/add_contact_profile_dialog.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
