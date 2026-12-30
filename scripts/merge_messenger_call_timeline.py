@@ -48,6 +48,14 @@ if new_call not in s:
         raise SystemExit("Call LazyColumn items anchor mismatch")
     s = s.replace(old_call, new_call, 1)
 
+# Keep call-only conversations visible; the empty state applies only when both streams are empty.
+old_empty = '''                    if (ui.data.isEmpty() || visibleMessages.isEmpty()) {'''
+new_empty = '''                    if (visibleMessages.isEmpty() && inlineCallEvents.isEmpty()) {'''
+if old_empty in s:
+    s = s.replace(old_empty, new_empty, 1)
+elif new_empty not in s:
+    raise SystemExit("Call-only empty-state anchor missing")
+
 # Keep the message branch open so the call branch is the matching else of the timeline entry.
 broken = '''                        }
                             } else {
@@ -65,5 +73,7 @@ if s.count('items(timelineOrder.size, key = { timelineIndex ->') != 1:
     raise SystemExit("Unified timeline item stream verification failed")
 if 'val call = inlineCallEvents[timelineEntry.third]' not in s:
     raise SystemExit("Call timeline branch missing")
+if 'if (visibleMessages.isEmpty() && inlineCallEvents.isEmpty()) {' not in s:
+    raise SystemExit("Call-only conversation visibility verification failed")
 screen.write_text(s, encoding="utf-8")
 print("PASS: Messenger messages and calls share one LazyColumn stream, sorted by createdAt.")
