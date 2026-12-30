@@ -84,6 +84,15 @@ class SocialBariWebRtcCallManager(
     val localVideo: StateFlow<VideoTrack?> = _localVideo.asStateFlow()
     private val _remoteVideo = MutableStateFlow<VideoTrack?>(null)
     val remoteVideo: StateFlow<VideoTrack?> = _remoteVideo.asStateFlow()
+    private val _microphoneEnabled = MutableStateFlow(true)
+    val microphoneEnabled: StateFlow<Boolean> = _microphoneEnabled.asStateFlow()
+    private val _cameraEnabled = MutableStateFlow(true)
+    val cameraEnabled: StateFlow<Boolean> = _cameraEnabled.asStateFlow()
+    private val _speakerEnabled = MutableStateFlow(true)
+    val speakerEnabled: StateFlow<Boolean> = _speakerEnabled.asStateFlow()
+    private var callStartedAtMs: Long? = null
+    private var previousAudioMode = AudioManager.MODE_NORMAL
+    private var previousSpeakerphone = false
 
     var eglContext: EglBase.Context? = null
         private set
@@ -292,7 +301,8 @@ class SocialBariWebRtcCallManager(
     fun rejectIncoming(id: String) {
         stopRingbackTone()
         db.collection("calls").document(id).update(
-            mapOf("status" to "REJECTED", "updatedAt" to FieldValue.serverTimestamp())
+            mapOf("status" to "REJECTED", "endedAt" to FieldValue.serverTimestamp(),
+                "durationSeconds" to 0L, "updatedAt" to FieldValue.serverTimestamp())
         ).addOnCompleteListener {
             cleanup()
             _state.value = SocialBariCallState.Idle
@@ -303,8 +313,10 @@ class SocialBariWebRtcCallManager(
         stopRingbackTone()
         val id = callId
         if (id != null) {
+            val duration = callStartedAtMs?.let { ((System.currentTimeMillis() - it) / 1000L).coerceAtLeast(0L) } ?: 0L
             db.collection("calls").document(id).update(
-                mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
+                mapOf("status" to "ENDED", "endedAt" to FieldValue.serverTimestamp(),
+                    "durationSeconds" to duration, "updatedAt" to FieldValue.serverTimestamp())
             )
         }
         cleanup()
@@ -312,11 +324,42 @@ class SocialBariWebRtcCallManager(
     }
 
     fun toggleMicrophone() {
-        audioTrack?.setEnabled(audioTrack?.enabled() != true)
+        val enabled = !_microphoneEnabled.value
+        audioTrack?.setEnabled(enabled)
+        _microphoneEnabled.value = enabled
     }
 
     fun toggleCamera() {
-        localVideoTrack?.setEnabled(localVideoTrack?.enabled() != true)
+        val enabled = !_cameraEnabled.value
+        localVideoTrack?.setEnabled(enabled)
+        _cameraEnabled.value = enabled
+    }
+
+    fun toggleSpeaker() {
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val enabled = !_speakerEnabled.value
+        audio.isSpeakerphoneOn = enabled
+        _speakerEnabled.value = enabled
+    }
+
+    private fun configureCallAudio() {
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        previousAudioMode = audio.mode
+        previousSpeakerphone = audio.isSpeakerphoneOn
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        audio.isSpeakerphoneOn = true
+        _speakerEnabled.value = true
+        _microphoneEnabled.value = true
+        _cameraEnabled.value = true
+    }
+
+    private fun restoreCallAudio() {
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        runCatching {
+            audio.isSpeakerphoneOn = previousSpeakerphone
+            audio.mode = previousAudioMode
+        }
+        _speakerEnabled.value = previousSpeakerphone
     }
 
     fun switchCamera() {
@@ -324,6 +367,8 @@ class SocialBariWebRtcCallManager(
     }
 
     private fun preparePeer(video: Boolean) {
+        configureCallAudio()
+        callStartedAtMs = System.currentTimeMillis()
         if (factory == null) {
             PeerConnectionFactory.initialize(
                 PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions()
@@ -560,6 +605,10 @@ class SocialBariWebRtcCallManager(
         videoSource = null
         _localVideo.value = null
         _remoteVideo.value = null
+        callStartedAtMs = null
+        _microphoneEnabled.value = true
+        _cameraEnabled.value = true
+        restoreCallAudio()
         callDocumentReady = false
         remoteDescriptionSet = false
         pendingCandidates.clear()
@@ -620,6 +669,9 @@ fun SocialBariWebRtcCallDialog(
     val state by manager.state.collectAsStateWithLifecycle()
     val localTrack by manager.localVideo.collectAsStateWithLifecycle()
     val remoteTrack by manager.remoteVideo.collectAsStateWithLifecycle()
+    val microphoneEnabled by manager.microphoneEnabled.collectAsStateWithLifecycle()
+    val cameraEnabled by manager.cameraEnabled.collectAsStateWithLifecycle()
+    val speakerEnabled by manager.speakerEnabled.collectAsStateWithLifecycle()
     if (state is SocialBariCallState.Idle) return
 
     val video = when (val current = state) {
@@ -796,8 +848,18 @@ fun SocialBariWebRtcCallDialog(
                                         androidx.compose.foundation.shape.CircleShape
                                     )
                                 ) {
-                                    Icon(Icons.Rounded.Mic, contentDescription = "Toggle microphone",
-                                        tint = androidx.compose.ui.graphics.Color.White)
+                                    Icon(Icons.Rounded.Mic, contentDescription = if (microphoneEnabled) "Mute microphone" else "Unmute microphone",
+                                        tint = if (microphoneEnabled) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
+                                }
+                                IconButton(
+                                    onClick = manager::toggleSpeaker,
+                                    modifier = Modifier.size(58.dp).background(
+                                        androidx.compose.ui.graphics.Color(0xFF24436F),
+                                        androidx.compose.foundation.shape.CircleShape
+                                    )
+                                ) {
+                                    Text(if (speakerEnabled) "SPK" else "EAR", color = androidx.compose.ui.graphics.Color.White,
+                                        style = MaterialTheme.typography.labelLarge)
                                 }
                                 if (video) {
                                     Spacer(Modifier.width(28.dp))
@@ -808,8 +870,8 @@ fun SocialBariWebRtcCallDialog(
                                             androidx.compose.foundation.shape.CircleShape
                                         )
                                     ) {
-                                        Icon(Icons.Rounded.Videocam, contentDescription = "Toggle camera",
-                                            tint = androidx.compose.ui.graphics.Color.White)
+                                        Icon(Icons.Rounded.Videocam, contentDescription = if (cameraEnabled) "Turn camera off" else "Turn camera on",
+                                            tint = if (cameraEnabled) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
                                     }
                                     Spacer(Modifier.width(28.dp))
                                     IconButton(
