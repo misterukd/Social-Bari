@@ -911,6 +911,9 @@ service cloud.firestore {
       // Once it exists, only its participants may read it.
       allow get: if isSignedIn() && isValidId(conversationId) && (
         (resource != null && request.auth.uid in resource.data.participantIds) ||
+        (resource != null && resource.data.type == 'GROUP' &&
+         resource.data.inviteEnabled == true && resource.data.inviteCode is string &&
+         resource.data.inviteCode.size() > 0) ||
         (resource == null && (
           conversationId.matches('^direct_' + request.auth.uid + '_[A-Za-z0-9_-]+$') ||
           conversationId.matches('^direct_[A-Za-z0-9_-]+_' + request.auth.uid + '$')
