@@ -10,13 +10,21 @@ s = screen.read_text(encoding="utf-8")
 marker = "fun ChatThreadScreen("
 if marker not in s:
     raise SystemExit("ChatThreadScreen composable anchor missing")
+import re
+signature = re.search(r"fun ChatThreadScreen\\((.*?)\\)\\s*\\{", s, re.S)
+if not signature:
+    raise SystemExit("Could not parse ChatThreadScreen parameters")
+conversation_match = re.search(r"\\b([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*Conversation\\??", signature.group(1))
+if not conversation_match:
+    raise SystemExit("ChatThreadScreen Conversation parameter not found")
+conversation_var = conversation_match.group(1)
 head, thread = s.split(marker, 1)
 state_anchor = '    var draft by remember { mutableStateOf("") }'
 if state_anchor not in thread:
     raise SystemExit("ChatThread composer draft state anchor missing")
 
-effect = '''    LaunchedEffect(draft, conv?.id, currentProfile.userId) {
-        val conversationIdForTyping = conv?.id ?: return@LaunchedEffect
+effect = f'''    LaunchedEffect(draft, {conversation_var}?.id, currentProfile.userId) {
+        val conversationIdForTyping = {conversation_var}?.id ?: return@LaunchedEffect
         val uidForTyping = currentProfile.userId
         val dbForTyping = FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
         if (draft.isBlank()) {
@@ -35,10 +43,10 @@ effect = '''    LaunchedEffect(draft, conv?.id, currentProfile.userId) {
         }
     }
 '''
-if "LaunchedEffect(draft, conv?.id, currentProfile.userId)" not in thread:
+if f"LaunchedEffect(draft, {conversation_var}?.id, currentProfile.userId)" not in thread:
     thread = thread.replace(state_anchor, state_anchor + "\n\n" + effect, 1)
 
-indicator = '''                if (conv?.type == "DIRECT" && conv.typingUserIds.any { it != currentProfile.userId }) {
+indicator = f'''                if ({conversation_var}?.type == "DIRECT" && {conversation_var}.typingUserIds.any {{ it != currentProfile.userId }}) {{
                     Text(
                         text = "Typing…",
                         color = MaterialTheme.colorScheme.tertiary,
