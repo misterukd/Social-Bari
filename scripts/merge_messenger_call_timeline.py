@@ -47,6 +47,17 @@ if new_call not in s:
         raise SystemExit("Call LazyColumn items anchor mismatch")
     s = s.replace(old_call, new_call, 1)
 
+# Keep the message branch open so the call branch is the matching else of the timeline entry.
+broken = '''                        }
+                            } else {
+                            val call = inlineCallEvents[timelineEntry.third]'''
+correct = '''                            } else {
+                            val call = inlineCallEvents[timelineEntry.third]'''
+if broken in s:
+    s = s.replace(broken, correct, 1)
+elif correct not in s:
+    raise SystemExit("Timeline branch brace repair anchor missing")
+
 if 'items(visibleMessages, key = { it.id })' in s or 'items(inlineCallEvents, key = { "call_" + it.id })' in s:
     raise SystemExit("Separate message/call LazyColumn streams remain")
 if s.count('items(timelineOrder.size, key = { timelineIndex ->') != 1:
