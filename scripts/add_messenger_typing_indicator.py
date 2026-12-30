@@ -39,7 +39,7 @@ effect = f'''    LaunchedEffect(draft, {activeConversation_var}?.id, currentProf
 if "LaunchedEffect(draft," not in thread:
     thread = thread.replace(state_anchor, state_anchor + "\n\n" + effect, 1)
 
-indicator = f'''                if ({activeConversation_var}?.type == "DIRECT" && {activeConversation_var}.typingUserIds.any {{ it != currentProfile.userId }}) {{
+indicator = f'''                if ({activeConversation_var}?.let {{ it.type == "DIRECT" && it.typingUserIds.any {{ uid -> uid != currentProfile.userId }} }} == true) {{
                     Text(
                         text = "Typing…",
                         color = MaterialTheme.colorScheme.tertiary,
