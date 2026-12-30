@@ -9,9 +9,15 @@ model = root / "app/src/main/java/com/example/data/model/CommunityAndCommerceMod
 def add_import(src, imp):
     if imp in src:
         return src
-    marker = "package "
-    end = src.find("\n")
-    return src[:end+1] + "\n" + imp + src[end+1:]
+    # Insert after the complete package declaration, preserving a blank line
+    # and ensuring each import remains a separate Kotlin source line.
+    lines = src.splitlines()
+    package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
+    if package_index is None:
+        raise SystemExit("Messenger package declaration missing while adding imports")
+    lines.insert(package_index + 1, "")
+    lines.insert(package_index + 2, imp)
+    return "\n".join(lines) + "\n"
 
 # Message model: per-user deletion marker, so deleting a chat never deletes it for the other participant.
 m = model.read_text()
