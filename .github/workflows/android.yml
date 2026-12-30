@@ -821,6 +821,8 @@ jobs:
         run: python3 scripts/add_messenger_forwarding.py source/socialbari_work
       - name: Add functional Messenger in-chat search
         run: python3 scripts/add_messenger_in_chat_search.py source/socialbari_work
+      - name: Add functional Messenger message pin and unpin
+        run: python3 scripts/add_messenger_pin.py source/socialbari_work
 
       - name: Resize Messenger composer icons and widen message field
         run: |
