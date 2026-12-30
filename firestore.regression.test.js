@@ -252,7 +252,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     }));
     await assertSucceeds(bob.collection("calls").doc(callId).get());
     await assertFails(charlie.collection("calls").doc(callId).get());
-    await labeled("BOB_CALL_HISTORY_QUERY", () => assertSucceeds(bob.collection("calls").where("calleeId", "==", "bob_456").get()));
+    await labeled("BOB_CALL_HISTORY_QUERY", () => assertSucceeds(bob.collection("calls").where("calleeId", "==", "bob_456").where("participantIds", "array-contains", "bob_456").get()));
     await labeled("ALICE_FOREIGN_CALL_HISTORY_QUERY_DENIED", () => assertFails(alice.collection("calls").where("participantIds", "array-contains", "bob_456").get()));
     await assertSucceeds(bob.collection("calls").doc(callId).update({
       status: "RINGING",
