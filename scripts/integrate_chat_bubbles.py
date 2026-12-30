@@ -435,8 +435,12 @@ manifest.write_text(m)
 service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
 s = service.read_text()
 if "import java.security.MessageDigest" not in s:
-    s = s.replace("package com.example.data.firebase\\n",
-                  "package com.example.data.firebase\\nimport java.security.MessageDigest\\n", 1)
+    lines = s.splitlines()
+    package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
+    if package_index is None:
+        raise SystemExit("Messaging service package declaration missing for MessageDigest import")
+    lines.insert(package_index + 1, "import java.security.MessageDigest")
+    s = "\n".join(lines) + "\n"
 old_shortcut = 'val shortcutId = "socialbari_chat_" + conversationId.take(48)'
 new_shortcut = '''val shortcutSuffix = MessageDigest.getInstance("SHA-256")
                 .digest(conversationId.toByteArray(Charsets.UTF_8))
