@@ -175,6 +175,30 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       unreadUserIds: ["bob_456"],
       updatedAt: later,
     })));
+    await labeled("DISAPPEARING_MESSAGES_SETTING", () => assertSucceeds(alice.collection("conversations").doc(conversationId).update({
+      disappearingAfterSeconds: 86400,
+      updatedAt: new Date(Date.now() - 300),
+    })));
+    await labeled("PER_USER_CHAT_HIDE", () => assertSucceeds(alice.collection("conversations").doc(conversationId).update({
+      hiddenForIds: ["alice_123"],
+      updatedAt: new Date(Date.now() - 200),
+    })));
+    await labeled("EXPIRED_MESSAGE_CREATE", () => assertSucceeds(alice.collection("messages").doc("expired_message_123").set({
+      conversationId,
+      participantIds: ["alice_123", "bob_456"],
+      senderId: "alice_123",
+      senderName: "Alice Rahman",
+      text: "This message has expired",
+      mediaType: "TEXT",
+      deliveredToIds: ["alice_123"],
+      readByIds: ["alice_123"],
+      edited: false,
+      deleted: false,
+      expiresAt: new Date(Date.now() - 1000),
+      createdAt: now,
+      updatedAt: now,
+    })));
+    await labeled("RECIPIENT_EXPIRED_MESSAGE_DELETE", () => assertSucceeds(bob.collection("messages").doc("expired_message_123").delete()));
     console.log("MESSENGER_UPDATE_1_ALICE_RECEIPT");
     await labeled("ALICE_RECEIPT_UPDATE", () => assertSucceeds(alice.collection("messages").doc("message_123").update({ readByIds: ["alice_123", "bob_456"], updatedAt: later })));
 
