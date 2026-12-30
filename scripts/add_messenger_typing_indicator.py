@@ -7,12 +7,30 @@ screen = root / "app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
 s = screen.read_text(encoding="utf-8")
 
 marker = "fun ChatThreadScreen("
-signature = re.search(r"fun ChatThreadScreen\((.*?)\)\s*\{", s, re.S)
-if not signature:
-    raise SystemExit("Could not parse ChatThreadScreen parameters")
+start = s.find(marker)
+if start < 0:
+    raise SystemExit("ChatThreadScreen declaration not found")
+
+# Find the matching closing parenthesis; Kotlin parameters may contain function types.
+open_paren = s.find("(", start)
+depth = 0
+close_paren = -1
+for index in range(open_paren, len(s)):
+    char = s[index]
+    if char == "(":
+        depth += 1
+    elif char == ")":
+        depth -= 1
+        if depth == 0:
+            close_paren = index
+            break
+if close_paren < 0:
+    raise SystemExit("Could not parse ChatThreadScreen parameter list")
+
+params = s[open_paren + 1:close_paren]
 conversation_match = re.search(
-    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*:\s*Conversation\??",
-    signature.group(1)
+    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:[\w.]+\.)?Conversation\??",
+    params
 )
 if not conversation_match:
     raise SystemExit("ChatThreadScreen Conversation parameter not found")
