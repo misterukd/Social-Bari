@@ -18,6 +18,8 @@ def add_import(line):
 
 for imp in [
     "import androidx.compose.foundation.combinedClickable",
+    "import androidx.compose.foundation.ExperimentalFoundationApi",
+    "import androidx.compose.material3.Text",
     "import com.google.firebase.firestore.FieldValue",
 ]:
     add_import(imp)
@@ -25,7 +27,7 @@ for imp in [
 # Add a lightweight in-app chat-head preview and persistent per-user management fields.
 fn = s.index("@Composable\nfun MessengerInboxScreen(")
 end = s.index("\n@Composable\nprivate fun CreateGroupChatDialog(", fn)
-part = s[fn:end]
+part = s[fn:end]\nif "@OptIn(ExperimentalFoundationApi::class)" not in part:\n    part = part.replace("@Composable\\nfun MessengerInboxScreen(", "@OptIn(ExperimentalFoundationApi::class)\\n@Composable\\nfun MessengerInboxScreen(", 1)
 
 anchor = '    var selectedFilter by remember { mutableStateOf("All") }'
 if "var chatHeadConversation by remember" not in part:
