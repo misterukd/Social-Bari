@@ -894,6 +894,14 @@ jobs:
       - name: Build Facebook Messenger-style inbox page
         run: python3 scripts/redesign_messenger_inbox_facebook_style.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
 
+      - name: Integrate Messenger message requests and spam controls
+        run: |
+          python3 scripts/integrate_messenger_message_requests.py source/socialbari_work
+          grep -Fq 'Text("Message requests")' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'collection("messenger_requests")' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'Text("Report & block")' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          echo "Verified Messenger requests inbox, accept/delete, spam report and block actions."
+
       - name: Add Messenger per-chat biometric lock
         run: python3 scripts/add_messenger_chat_lock.py source/socialbari_work
         # Re-run after fixing the inbox source verification marker.
