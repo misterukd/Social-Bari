@@ -1192,7 +1192,12 @@ service cloud.firestore {
                            request.resource.data.hiddenForIds is list &&
                            request.resource.data.hiddenForIds.hasOnly(resource.data.participantIds) &&
                            request.auth.uid in request.resource.data.hiddenForIds &&
-                           request.resource.data.hiddenForIds.size() == ((('hiddenForIds' in resource.data) ? resource.data.hiddenForIds.size() : 0) + 1) &&
+                           (
+                             request.resource.data.hiddenForIds.size() == ((('hiddenForIds' in resource.data) ? resource.data.hiddenForIds.size() : 0) + 1) ||
+                             (('hiddenForIds' in resource.data) &&
+                              request.resource.data.hiddenForIds.size() == resource.data.hiddenForIds.size() &&
+                              request.resource.data.hiddenForIds.hasAll(resource.data.hiddenForIds))
+                           ) &&
                            (('hiddenForIds' in resource.data) ? request.resource.data.hiddenForIds.hasAll(resource.data.hiddenForIds) : true)
                          ) ||
                          (
