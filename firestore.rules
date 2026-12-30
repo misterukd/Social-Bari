@@ -949,6 +949,27 @@ service cloud.firestore {
                                 'participantIds', 'adminIds', 'updatedAt'
                               ]))
                            )
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'pinnedMessageId', 'pinnedMessageText', 'pinnedMessageSenderName',
+                             'pinnedBy', 'pinnedAt', 'updatedAt'
+                           ]) &&
+                           incoming().diff(existing()).affectedKeys().hasAny(['pinnedMessageId', 'pinnedAt']) &&
+                           isValidTimestamp(incoming().updatedAt) &&
+                           (existing().type != 'GROUP' || request.auth.uid in existing().adminIds) &&
+                           (
+                             (!('pinnedMessageId' in incoming()) && !('pinnedBy' in incoming())) ||
+                             (
+                               incoming().pinnedMessageId is string && isValidId(incoming().pinnedMessageId) &&
+                               incoming().pinnedMessageText is string && incoming().pinnedMessageText.size() <= 180 &&
+                               incoming().pinnedMessageSenderName is string && incoming().pinnedMessageSenderName.size() <= 60 &&
+                               incoming().pinnedBy == request.auth.uid &&
+                               isValidTimestamp(incoming().pinnedAt) &&
+                               exists(/databases/$(database)/documents/messages/$(incoming().pinnedMessageId)) &&
+                               get(/databases/$(database)/documents/messages/$(incoming().pinnedMessageId)).data.conversationId == conversationId
+                             )
+                           )
                          )
                        );
 
