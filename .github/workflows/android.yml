@@ -1130,6 +1130,14 @@ jobs:
         run: |
           cd source/socialbari_work
           # Keep the Compose scroll assertion: the approved login layout scrolls on shorter phones.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/example/ui/messenger/MessengerScreens.kt")
+          lines = p.read_text(encoding="utf-8").splitlines()
+          print("FINAL MessengerScreens.kt lines 380-405 immediately before compile:")
+          for n in range(380, min(406, len(lines) + 1)):
+              print(f"{n}: {lines[n-1]}")
+          PY
           chmod +x gradlew
           # Robolectric currently supports API 35; normalize the starter test that requests API 36.
           sed -i 's/sdk = [[]36[]]/sdk = [35]/g' app/src/test/java/com/example/*.kt
