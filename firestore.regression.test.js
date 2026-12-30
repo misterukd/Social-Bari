@@ -324,7 +324,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: new Date(Date.now() - 400),
     })));
     await labeled("GROUP_MODERATOR_ADD_MEMBER", () => assertSucceeds(bob.collection("conversations").doc(groupId).update({
-      participantIds: ["alice_123", "bob_456", "charlie_789", "dave_999"],
+      participantIds: ["alice_123", "bob_456", "charlie_789", "eve_888", "dave_999"],
       updatedAt: new Date(Date.now() - 300),
     })));
     await labeled("GROUP_MODERATOR_CANNOT_PROMOTE_ADMIN", () => assertFails(bob.collection("conversations").doc(groupId).update({
@@ -332,7 +332,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       updatedAt: new Date(Date.now() - 200),
     })));
     await labeled("GROUP_MEMBER_CAN_LEAVE", () => assertSucceeds(charlie.collection("conversations").doc(groupId).update({
-      participantIds: ["alice_123", "bob_456", "dave_999"],
+      participantIds: ["alice_123", "bob_456", "eve_888", "dave_999"],
       updatedAt: new Date(Date.now() - 100),
     })));
     await labeled("GROUP_NON_ADMIN_CANNOT_DELETE", () => assertFails(bob.collection("conversations").doc(groupId).delete()));
