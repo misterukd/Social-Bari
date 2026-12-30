@@ -22,7 +22,8 @@ if "val messengerSettingsRepository" not in s:
     anchor = "    val managementDb = remember { FirebaseFirestore.getInstance() }\n"
     if anchor not in s:
         raise SystemExit("Inbox repository anchor missing")
-    s = s.replace(anchor, anchor + """    val messengerSettingsRepository = remember(context) { UserPreferencesRepository(context.applicationContext) }
+    s = s.replace(anchor, anchor + """    val messengerSettingsContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val messengerSettingsRepository = remember(messengerSettingsContext) { UserPreferencesRepository(messengerSettingsContext) }
     val messengerSettingsScope = rememberCoroutineScope()
     val messengerPreferences by messengerSettingsRepository.preferences.collectAsStateWithLifecycle(
         initialValue = com.example.data.preferences.UserPreferences()
