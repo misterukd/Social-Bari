@@ -829,6 +829,7 @@ jobs:
 
       - name: Add Messenger delivery and read receipts
         run: python3 scripts/add_messenger_delivery_read_receipts.py source/socialbari_work
+        run: python3 scripts/integrate_messenger_notification_controls.py source/socialbari_work
 
       - name: Resize Messenger composer icons and widen message field
         run: |
