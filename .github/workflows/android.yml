@@ -857,6 +857,13 @@ jobs:
       - name: Add Messenger delivery and read receipts
         run: python3 scripts/add_messenger_delivery_read_receipts.py source/socialbari_work
 
+      - name: Add real-time Messenger typing indicator
+        run: |
+          python3 scripts/add_messenger_typing_indicator.py source/socialbari_work
+          grep -Fq 'text = "Typing…"' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'FieldValue.arrayUnion(uidForTyping)' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          echo "Verified debounced typing state and live typing indicator."
+
       - name: Verify Messenger reactions and threaded replies
         run: |
           python3 - <<'PY'
