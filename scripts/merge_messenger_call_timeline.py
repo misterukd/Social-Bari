@@ -8,16 +8,17 @@ s = screen.read_text(encoding="utf-8")
 # Build one chronological index for both message documents and call documents.
 anchor = '''                        LazyColumn(
                         state = messageListState,'''
-insert = '''                        val timelineOrder = (
-                            (visibleMessages.indices.map { index ->
-                                Triple(visibleMessages[index].createdAt?.toDate()?.time ?: 0L, false, index)
-                            } + inlineCallEvents.indices.map { index ->
-                                Triple(inlineCallEvents[index].getTimestamp("createdAt")?.toDate()?.time ?: 0L, true, index)
-                            }).sortedWith(
-                                compareBy<Triple<Long, Boolean, Int>> { it.first }
-                                    .thenBy { if (it.second) 0 else 1 }
-                            )
-                        }
+insert = '''                        val timelineOrder: List<Triple<Long, Boolean, Int>> = buildList {
+                            visibleMessages.forEachIndexed { index, message ->
+                                add(Triple(message.createdAt?.toDate()?.time ?: 0L, false, index))
+                            }
+                            inlineCallEvents.forEachIndexed { index, callEvent ->
+                                add(Triple(callEvent.getTimestamp("createdAt")?.toDate()?.time ?: 0L, true, index))
+                            }
+                        }.sortedWith(
+                            compareBy<Triple<Long, Boolean, Int>> { it.first }
+                                .thenBy { if (it.second) 0 else 1 }
+                        )
                         LazyColumn(
                         state = messageListState,'''
 if 'val timelineOrder = remember(visibleMessages, inlineCallEvents)' not in s:
