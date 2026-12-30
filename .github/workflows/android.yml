@@ -839,6 +839,9 @@ jobs:
       - name: Add Messenger privacy and chat management controls
         run: python3 scripts/add_messenger_privacy_controls.py source/socialbari_work
 
+      - name: Build Facebook Messenger-style inbox page
+        run: python3 scripts/redesign_messenger_inbox_facebook_style.py source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+
       - name: Resize Messenger composer icons and widen message field
         run: |
           python3 - <<'PY'
