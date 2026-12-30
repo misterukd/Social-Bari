@@ -59,7 +59,7 @@ if 'if (showMessageManagement)' not in s:
                             TextButton(onClick = { managementDb.collection("blocks").document(block.id).delete() }) { Text("Unblock") }
                         }
                     }
-                    androidx.compose.material3.HorizontalDivider()
+                    Divider()
                     Text("Restricted", fontWeight = FontWeight.Bold, color = blue)
                     val restricted = conversationsForManagement.filter { currentProfile.userId in it.restrictedForIds }
                     if (restricted.isEmpty()) Text("No restricted chats", color = muted)
@@ -74,7 +74,7 @@ if 'if (showMessageManagement)' not in s:
                             }) { Text("Unrestrict") }
                         }
                     }
-                    androidx.compose.material3.HorizontalDivider()
+                    Divider()
                     Text("Archived", fontWeight = FontWeight.Bold, color = blue)
                     val archived = conversationsForManagement.filter { currentProfile.userId in it.archivedForIds }
                     if (archived.isEmpty()) Text("No archived chats", color = muted)
