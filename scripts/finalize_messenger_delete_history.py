@@ -139,7 +139,10 @@ new_listener = '''    DisposableEffect(conversationId, currentProfile.userId) {
             inlineCallEvents.clear()
             inlineCallEvents.addAll((incomingCalls.values + outgoingCalls.values)
                 .distinctBy { it.id }
-                .filter { it.getString("conversationId") == conversationId }
+                .filter { call ->
+                    call.getString("conversationId") == conversationId &&
+                        (call.get("hiddenFor") as? List<*>)?.contains(currentProfile.userId) != true
+                }
                 .sortedBy { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L })
         }
         val incomingRegistration = db.collection("calls")
