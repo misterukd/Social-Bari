@@ -79,49 +79,49 @@ anchor = '''                                    }
     if (showNewChatDialog)'''
 menu = '''                                    }
                                     DropdownMenu(expanded = showFriendActions, onDismissRequest = { showFriendActions = false }) {
-                                        DropdownMenuItem(text = { Text(if (pinned) "Unpin" else "Pin") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text(if (pinned) "Unpin" else "Pin") }, onClick = {
                                             showFriendActions = false
                                             actionBusy = true
                                             val op = if (pinned) FieldValue.arrayRemove(currentProfile.userId) else FieldValue.arrayUnion(currentProfile.userId)
                                             managementDb.collection("conversations").document(conv.id).update("pinnedForIds", op)
                                                 .addOnCompleteListener { actionBusy = false }
                                         })
-                                        DropdownMenuItem(text = { Text(if (archived) "Unarchive" else "Archive") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text(if (archived) "Unarchive" else "Archive") }, onClick = {
                                             showFriendActions = false
                                             actionBusy = true
                                             val op = if (archived) FieldValue.arrayRemove(currentProfile.userId) else FieldValue.arrayUnion(currentProfile.userId)
                                             managementDb.collection("conversations").document(conv.id).update("archivedForIds", op)
                                                 .addOnCompleteListener { actionBusy = false }
                                         })
-                                        DropdownMenuItem(text = { Text(if (muted) "Unmute" else "Mute") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text(if (muted) "Unmute" else "Mute") }, onClick = {
                                             showFriendActions = false
                                             actionBusy = true
                                             val op = if (muted) FieldValue.arrayRemove(currentProfile.userId) else FieldValue.arrayUnion(currentProfile.userId)
                                             managementDb.collection("conversations").document(conv.id).update("mutedForIds", op)
                                                 .addOnCompleteListener { actionBusy = false }
                                         })
-                                        DropdownMenuItem(text = { Text("Create group chat with $title") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text("Create group chat with $title") }, onClick = {
                                             showFriendActions = false
                                             val members = (conv.participantIds + currentProfile.userId).distinct()
                                             viewModel.createGroupChat("$title group", null, members) { id -> onOpenConversation(id) }
                                         })
-                                        DropdownMenuItem(text = { Text("Open chat head") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text("Open chat head") }, onClick = {
                                             showFriendActions = false
                                             chatHeadConversation = conv
                                         })
-                                        DropdownMenuItem(text = { Text("Mark as unread") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text("Mark as unread") }, onClick = {
                                             showFriendActions = false
                                             managementDb.collection("conversations").document(conv.id)
                                                 .update("unreadUserIds", FieldValue.arrayUnion(currentProfile.userId))
                                         })
-                                        DropdownMenuItem(text = { Text("Restrict") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text("Restrict") }, onClick = {
                                             showFriendActions = false
                                             actionBusy = true
                                             managementDb.collection("conversations").document(conv.id)
                                                 .update("restrictedForIds", FieldValue.arrayUnion(currentProfile.userId))
                                                 .addOnCompleteListener { actionBusy = false }
                                         })
-                                        DropdownMenuItem(text = { Text("Block") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text("Block") }, onClick = {
                                             showFriendActions = false
                                             val peer = conv.participantIds.firstOrNull { it != currentProfile.userId }
                                             if (peer != null) {
@@ -134,7 +134,7 @@ menu = '''                                    }
                                                 )).addOnCompleteListener { actionBusy = false }
                                             }
                                         })
-                                        DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                                        DropdownMenuItem(text = { androidx.compose.material3.Text("Delete") }, onClick = {
                                             showFriendActions = false
                                             managementDb.collection("conversations").document(conv.id)
                                                 .update("hiddenForIds", FieldValue.arrayUnion(currentProfile.userId))
@@ -153,10 +153,10 @@ menu = '''                                    }
         val head = chatHeadConversation!!
         AlertDialog(
             onDismissRequest = { chatHeadConversation = null },
-            title = { Text(head.title ?: "Chat head") },
-            text = { Text("Chat head preview is open. Open the conversation to continue messaging.") },
-            confirmButton = { TextButton(onClick = { chatHeadConversation = null; onOpenConversation(head.id) }) { Text("Open chat") } },
-            dismissButton = { TextButton(onClick = { chatHeadConversation = null }) { Text("Close") } }
+            title = { androidx.compose.material3.Text(head.title ?: "Chat head") },
+            text = { androidx.compose.material3.Text("Chat head preview is open. Open the conversation to continue messaging.") },
+            confirmButton = { TextButton(onClick = { chatHeadConversation = null; onOpenConversation(head.id) }) { androidx.compose.material3.Text("Open chat") } },
+            dismissButton = { TextButton(onClick = { chatHeadConversation = null }) { androidx.compose.material3.Text("Close") } }
         )
     }
 
