@@ -780,6 +780,20 @@ jobs:
           python3 scripts/integrate_background_calls.py source/socialbari_work
           echo 'Verified FCM background call notification integration.'
 
+      - name: Verify Messenger call controls and lifecycle metadata
+        run: |
+          CALLS="source/socialbari_work/app/src/main/java/com/example/ui/messenger/SocialBariWebRtcCallManager.kt"
+          grep -Fq 'fun toggleMicrophone()' "$CALLS"
+          grep -Fq 'fun toggleCamera()' "$CALLS"
+          grep -Fq 'fun toggleSpeaker()' "$CALLS"
+          grep -Fq 'AudioManager.MODE_IN_COMMUNICATION' "$CALLS"
+          grep -Fq '"durationSeconds" to duration' "$CALLS"
+          grep -Fq 'manager::toggleSpeaker' "$CALLS"
+          grep -Fq 'microphoneEnabled by manager.microphoneEnabled.collectAsStateWithLifecycle()' "$CALLS"
+          grep -Fq 'cameraEnabled by manager.cameraEnabled.collectAsStateWithLifecycle()' "$CALLS"
+          grep -Fq 'speakerEnabled by manager.speakerEnabled.collectAsStateWithLifecycle()' "$CALLS"
+          echo "PASS: call audio routing, reactive mic/camera/speaker controls and call end metadata."
+
       - name: Integrate configurable Messenger chat bubbles
         run: |
           python3 scripts/integrate_chat_bubbles.py source/socialbari_work
