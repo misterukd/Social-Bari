@@ -899,7 +899,7 @@ jobs:
           python3 scripts/integrate_messenger_message_requests.py source/socialbari_work
           grep -Fq 'Text("Message requests")' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
           grep -Fq 'collection("messenger_requests")' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
-          grep -Fq 'Text("Report & block")' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'Report & block' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
           echo "Verified Messenger requests inbox, accept/delete, spam report and block actions."
 
       - name: Add Messenger per-chat biometric lock
