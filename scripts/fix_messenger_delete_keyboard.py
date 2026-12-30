@@ -135,20 +135,6 @@ if old in s:
 
 screen.write_text(s, encoding="utf-8")
 
-# WindowInsets.ime is provided by Compose Foundation Layout. Declare the
-# BOM-managed module explicitly instead of relying on an indirect dependency.
-gradle = root / "app/build.gradle.kts"
-g = gradle.read_text(encoding="utf-8")
-foundation_layout = '  implementation("androidx.compose.foundation:foundation-layout")'
-if foundation_layout not in g:
-    dependency_anchor = "  implementation(libs.androidx.compose.material3)\n"
-    if dependency_anchor not in g:
-        raise SystemExit("Compose Material3 dependency anchor missing")
-    g = g.replace(dependency_anchor, dependency_anchor + foundation_layout + "\n", 1)
-    gradle.write_text(g, encoding="utf-8")
-if foundation_layout not in gradle.read_text(encoding="utf-8"):
-    raise SystemExit("Compose Foundation Layout dependency verification failed")
-
 # Keep the inbox observer's per-user filter in place. Do not alter Firebase Rules.
 r = repo.read_text(encoding="utf-8")
 if "conversations.filter { uid !in it.hiddenForIds }" not in r:
@@ -166,7 +152,7 @@ checks = [
     (screen, '.whereArrayContains("participantIds", deletingUid)'),
     (screen, 'batch.update(callDoc.reference, "hiddenFor", FieldValue.arrayUnion(deletingUid))'),
     (screen, 'call.get("hiddenFor") as? List<*>'),
-    (screen, 'messengerImeBottom'),
+    (screen, 'snapshotFlow { messageListState.layoutInfo.viewportEndOffset }'),
     (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
