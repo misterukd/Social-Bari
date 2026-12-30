@@ -16,7 +16,7 @@ if 'val inlineCallEvents = remember' not in s:
     DisposableEffect(conversationId, currentProfile.userId) {
         val registration = FirebaseFirestore.getInstance()
             .collection("calls")
-            .whereArrayContains("participantIds", currentProfile.userId)
+            .whereEqualTo("calleeId", currentProfile.userId)
             .limit(100)
             .addSnapshotListener { snapshot, error ->
                 if (error == null && snapshot != null) {
