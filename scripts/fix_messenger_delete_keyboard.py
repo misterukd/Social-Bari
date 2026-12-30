@@ -98,9 +98,8 @@ if "import kotlinx.coroutines.flow.distinctUntilChanged" not in s:
         raise SystemExit("Coroutine launch import anchor missing")
     s = s.replace(anchor, anchor + "import kotlinx.coroutines.flow.distinctUntilChanged\n", 1)
 s = s.replace("    val messengerImeBottom = WindowInsets.ime.getBottom(LocalDensity.current)\n", "")
-old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size, messengerImeBottom) {
+old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size) {
                             if (wasAtBottom) {
-                                androidx.compose.runtime.withFrameNanos { }
                                 val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
                                 if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
                             }
