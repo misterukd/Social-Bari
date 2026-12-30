@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 import sys
 
 root = Path(sys.argv[1])
@@ -7,36 +6,12 @@ screen = root / "app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
 s = screen.read_text(encoding="utf-8")
 
 marker = "fun ChatThreadScreen("
-start = s.find(marker)
-if start < 0:
+if marker not in s:
     raise SystemExit("ChatThreadScreen declaration not found")
-
-# Find the matching closing parenthesis; Kotlin parameters may contain function types.
-open_paren = s.find("(", start)
-depth = 0
-close_paren = -1
-for index in range(open_paren, len(s)):
-    char = s[index]
-    if char == "(":
-        depth += 1
-    elif char == ")":
-        depth -= 1
-        if depth == 0:
-            close_paren = index
-            break
-if close_paren < 0:
-    raise SystemExit("Could not parse ChatThreadScreen parameter list")
-
-params = s[open_paren + 1:close_paren]
-conversation_match = re.search(
-    r"\b([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:[\w.]+\.)?Conversation\??",
-    params
-)
-if not conversation_match:
-    raise SystemExit("ChatThreadScreen Conversation parameter not found")
-conversation_var = conversation_match.group(1)
 head, thread = s.split(marker, 1)
 
+# The existing Messenger thread uses the nullable conversation variable named conv.
+conversation_var = "conv"
 state_anchor = '    var draft by remember { mutableStateOf("") }'
 if state_anchor not in thread:
     raise SystemExit("ChatThread composer draft state anchor missing")
@@ -83,4 +58,4 @@ if "LaunchedEffect(draft," not in thread or 'text = "Typing…"' not in thread:
     raise SystemExit("Typing UI / Firestore verification failed")
 
 screen.write_text(head + marker + thread, encoding="utf-8")
-print(f"Verified typing indicator using ChatThreadScreen conversation parameter: {conversation_var}.")
+print("Verified debounced typing indicator using existing ChatThread conv state.")
