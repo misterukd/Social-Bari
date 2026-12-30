@@ -1000,7 +1000,9 @@ service cloud.firestore {
       // A receiver may query only calls addressed to their own authenticated UID.
       // Call documents themselves remain readable only by the two participants.
       allow get: if isSignedIn() && callParticipants();
-      allow list: if isSignedIn() && resource.data.calleeId == request.auth.uid;
+      allow list: if isSignedIn() &&
+                     resource.data.participantIds is list &&
+                     request.auth.uid in resource.data.participantIds;
       allow create: if isSignedIn() && isValidId(callId) &&
                        incoming().keys().hasOnly([
                          'conversationId', 'callerId', 'calleeId', 'participantIds',
@@ -1023,19 +1025,33 @@ service cloud.firestore {
                        get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds.hasAll(incoming().participantIds);
       allow update: if isSignedIn() && callParticipants() &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'status', 'answerSdp', 'updatedAt'
+                         'status', 'answerSdp', 'updatedAt', 'endedAt', 'durationSeconds', 'hiddenFor'
                        ]) &&
-                       incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED'] &&
-                       (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
-                         (request.auth.uid == existing().calleeId &&
-                          incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
                        (
-                         (request.auth.uid == existing().calleeId &&
-                          incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED']) ||
-                         (request.auth.uid in [existing().callerId, existing().calleeId] &&
-                          incoming().status == 'ENDED')
-                       ) &&
-                       isValidTimestamp(incoming().updatedAt);
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['hiddenFor']) &&
+                           incoming().hiddenFor is list && incoming().hiddenFor.size() <= 2 &&
+                           request.auth.uid in incoming().hiddenFor &&
+                           (!('hiddenFor' in existing()) || incoming().hiddenFor.hasAll(existing().hiddenFor))
+                         ) ||
+                         (
+                           incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED', 'ENDED'] &&
+                           (!incoming().diff(existing()).affectedKeys().hasAny(['answerSdp']) ||
+                             (request.auth.uid == existing().calleeId &&
+                              incoming().answerSdp is string && incoming().answerSdp.size() <= 20000)) &&
+                           (
+                             (request.auth.uid == existing().calleeId &&
+                              incoming().status in ['RINGING', 'ACCEPTED', 'REJECTED']) ||
+                             (request.auth.uid in [existing().callerId, existing().calleeId] &&
+                              incoming().status == 'ENDED')
+                           ) &&
+                           (!incoming().diff(existing()).affectedKeys().hasAny(['endedAt']) ||
+                             incoming().endedAt is timestamp) &&
+                           (!incoming().diff(existing()).affectedKeys().hasAny(['durationSeconds']) ||
+                             (incoming().durationSeconds is int && incoming().durationSeconds >= 0 && incoming().durationSeconds <= 86400)) &&
+                           isValidTimestamp(incoming().updatedAt)
+                         )
+                       );
       allow delete: if false;
 
       match /candidates/{candidateId} {
