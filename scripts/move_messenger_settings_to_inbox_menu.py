@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 import sys
 
 project = Path(sys.argv[1])
@@ -8,7 +7,6 @@ settings = project / "app/src/main/java/com/example/ui/settings/SettingsScreen.k
 s = messenger.read_text(encoding="utf-8")
 t = settings.read_text(encoding="utf-8")
 
-# Add the preference switch import and the menu/dialog state.
 if "import androidx.compose.material3.Switch" not in s:
     s = s.replace("import androidx.compose.material3.Surface\n", "import androidx.compose.material3.Surface\nimport androidx.compose.material3.Switch\n")
 if "import com.example.data.preferences.UserPreferencesRepository" not in s:
@@ -30,8 +28,6 @@ if "val messengerSettingsRepository" not in s:
     )
 """, 1)
 
-
-# Put Settings in the top-right three-dot menu.
 menu_anchor = """                        DropdownMenuItem(text = { Text("Create group") }, onClick = {
                             showInboxMenu = false
                             showNewGroupDialog = true
@@ -46,10 +42,7 @@ if 'Text("Messenger settings")' not in s:
                         )
 """, 1)
 
-# Show all existing Messenger notification preferences in this dialog.
 dialog_anchor = "    Scaffold(containerColor = Color.White, snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->\n"
-if dialog_anchor not in s:
-    raise SystemExit("Inbox Scaffold anchor missing")
 dialog = """    if (showMessengerSettings) {
         AlertDialog(
             onDismissRequest = { showMessengerSettings = false },
@@ -77,10 +70,11 @@ dialog = """    if (showMessengerSettings) {
     }
 
 """
+if dialog_anchor not in s:
+    raise SystemExit("Inbox Scaffold anchor missing")
 if "if (showMessengerSettings)" not in s:
     s = s.replace(dialog_anchor, dialog + dialog_anchor, 1)
 
-# Add a small reusable row component before ChatThreadScreen.
 helper_anchor = "@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)\n@Composable\nfun ChatThreadScreen("
 helper = """@Composable
 private fun MessengerPreferenceRow(
@@ -108,7 +102,8 @@ if "private fun MessengerPreferenceRow(" not in s:
         raise SystemExit("ChatThreadScreen insertion anchor missing")
     s = s.replace(helper_anchor, helper + helper_anchor, 1)
 
-# Remove only the Messenger notifications Card using balanced braces.
+# Remove the entire Card composable, beginning at its Card( token and
+# matching the Card body's own opening brace (not the nested Column brace).
 marker = 'Text("Messenger notifications"'
 title_at = t.find(marker)
 if title_at < 0:
@@ -116,7 +111,7 @@ if title_at < 0:
 card_at = t.rfind("            Card(", 0, title_at)
 if card_at < 0:
     raise SystemExit("Messenger notifications Card start not found")
-open_at = t.find("{", title_at)
+open_at = t.find("{", card_at)
 if open_at < 0:
     raise SystemExit("Messenger notifications Card body not found")
 depth = 1
@@ -129,6 +124,11 @@ while pos < len(t) and depth:
     pos += 1
 if depth:
     raise SystemExit("Messenger notifications Card braces are unbalanced")
+# Include the Card call's closing parenthesis and following newline.
+while pos < len(t) and t[pos] in " )\t":
+    pos += 1
+if pos < len(t) and t[pos] == "\n":
+    pos += 1
 t2 = t[:card_at] + t[pos:]
 settings.write_text(t2, encoding="utf-8")
 messenger.write_text(s, encoding="utf-8")
@@ -146,4 +146,4 @@ if any(x not in final for x in required):
     raise SystemExit("Messenger settings menu verification failed")
 if "Messenger notifications" in settings.read_text(encoding="utf-8"):
     raise SystemExit("Messenger settings still remain on the global Settings page")
-print("Messenger settings moved into the Messenger inbox three-dot menu; duplicate global card removed.")
+print("Messenger settings moved into the Messenger inbox three-dot menu; duplicate global card removed with balanced Card braces.")
