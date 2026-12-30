@@ -87,7 +87,7 @@ def screen(s):
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Star, contentDescription = "Pinned message", tint = MaterialTheme.colorScheme.primary)
+                                Text("📌")
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text("Pinned message", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -104,7 +104,7 @@ def screen(s):
  menu='''                                        if (conv != null && !msg.deleted && (conv.type != "GROUP" || currentProfile.userId in conv.adminIds)) {
                                             DropdownMenuItem(
                                                 text = { Text(if (conv.pinnedMessageId == msg.id) "Unpin message" else "Pin message") },
-                                                leadingIcon = { Icon(Icons.Rounded.Star, contentDescription = null) },
+                                                leadingIcon = { Text("📌") },
                                                 onClick = {
                                                     showMsgMenu = false
                                                     if (conv.pinnedMessageId == msg.id) viewModel.unpinMessage(conv)
