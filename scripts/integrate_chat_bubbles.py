@@ -429,4 +429,30 @@ for needle in ['android:allowEmbedded=', 'android:resizeableActivity=']:
         raise SystemExit("Bubble Activity manifest requirement missing: " + needle)
 manifest.write_text(m)
 
+
+# Keep one live notification/bubble per conversation. Repeated incoming messages
+# update that conversation's existing bubble instead of spawning duplicate heads.
+service = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+s = service.read_text()
+if "import java.security.MessageDigest" not in s:
+    s = s.replace("package com.example.data.firebase\\n",
+                  "package com.example.data.firebase\\nimport java.security.MessageDigest\\n", 1)
+old_shortcut = 'val shortcutId = "socialbari_chat_" + conversationId.take(48)'
+new_shortcut = '''val shortcutSuffix = MessageDigest.getInstance("SHA-256")
+                .digest(conversationId.toByteArray(Charsets.UTF_8))
+                .take(12).joinToString("") { "%02x".format(it) }
+            val shortcutId = "socialbari_chat_" + shortcutSuffix'''
+if old_shortcut in s:
+    s = s.replace(old_shortcut, new_shortcut, 1)
+old_notify = 'manager.notify(System.currentTimeMillis().toInt(), builder.build())'
+new_notify = '''val notificationId = if (conversationId.isNotBlank()) conversationId.hashCode()
+            else System.currentTimeMillis().toInt()
+        manager.notify(notificationId, builder.build())'''
+if old_notify in s:
+    s = s.replace(old_notify, new_notify, 1)
+for needle in ["MessageDigest.getInstance(\"SHA-256\")", "val notificationId = if (conversationId.isNotBlank())", "manager.notify(notificationId, builder.build())"]:
+    if needle not in s:
+        raise SystemExit("Stable per-conversation bubble update missing: " + needle)
+service.write_text(s)
+
 print("Verified: profile-avatar bubble, stable notification channel, cold/warm tap-to-chat routing, and resizable bubble Activity.")
