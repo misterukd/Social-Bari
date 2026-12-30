@@ -29,9 +29,6 @@ if "val messengerSettingsRepository" not in s:
     )
 """, 1)
 
-# The context variable is declared below the original repository block; use LocalContext directly instead.
-s = s.replace("remember(context) { UserPreferencesRepository(context.applicationContext) }",
-              "remember { UserPreferencesRepository(androidx.compose.ui.platform.LocalContext.current.applicationContext) }")
 
 # Put Settings in the top-right three-dot menu.
 menu_anchor = """                        DropdownMenuItem(text = { Text("Create group") }, onClick = {
