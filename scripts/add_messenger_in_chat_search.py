@@ -24,9 +24,20 @@ actions_new = '''                actions = {
                     }
                     if (conv?.type == "DIRECT" && peerId != null) {'''
 if 'contentDescription = "Search in conversation"' not in s:
-    if actions_anchor not in s:
-        raise SystemExit("Messenger top bar actions anchor missing")
-    s = s.replace(actions_anchor, actions_new, 1)
+    # Call-history integration adds its own toolbar action before the direct-call
+    # controls, so locate the ChatThread actions block without assuming its first child.
+    marker = "                actions = {"
+    pos = s.find(marker)
+    if pos < 0:
+        raise SystemExit("Messenger top bar actions block missing")
+    insert_at = pos + len(marker)
+    s = s[:insert_at] + """
+                    IconButton(onClick = {
+                        showMessageSearch = !showMessageSearch
+                        if (!showMessageSearch) messageSearchQuery = ""
+                    }) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search in conversation")
+                    }""" + s[insert_at:]
 
 progress_anchor = '''            if (uploadProgress != null) {
                 LinearProgressIndicator(progress = { uploadProgress!! }, modifier = Modifier.fillMaxWidth())
