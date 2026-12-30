@@ -926,6 +926,19 @@ jobs:
           grep -Fq 'val archivedForIds: List<String>' "$MODEL"
           echo "Verified Messenger friend long-press actions and persistent per-user states."
 
+      - name: Fix Messenger delete chat history and restore on new message
+        run: |
+          python3 scripts/fix_messenger_delete_chat_restore.py source/socialbari_work
+          SCREEN="source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt"
+          REPO="source/socialbari_work/app/src/main/java/com/example/data/repository/MessengerRepository.kt"
+          MODEL="source/socialbari_work/app/src/main/java/com/example/data/model/CommunityAndCommerceModels.kt"
+          grep -Fq 'oldMessages.documents.chunked(400)' "$SCREEN"
+          grep -Fq 'uid !in it.hiddenForIds' "$REPO"
+          grep -Fq '"hiddenForIds" to FieldValue.arrayRemove(uid)' "$REPO"
+          grep -Fq 'val hiddenForIds: List<String>' "$MODEL"
+          grep -Fq 'incoming().hiddenForIds' firestore.rules
+          echo "Verified per-user chat deletion, message-history filtering, and chat restoration on a new message."
+
       - name: Add Messenger group management controls
         run: |
           python3 scripts/add_messenger_group_management.py source/socialbari_work
