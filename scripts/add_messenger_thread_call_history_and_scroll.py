@@ -17,7 +17,6 @@ if 'val inlineCallEvents = remember' not in s:
         val registration = FirebaseFirestore.getInstance()
             .collection("calls")
             .whereEqualTo("calleeId", currentProfile.userId)
-            .whereArrayContains("participantIds", currentProfile.userId)
             .limit(100)
             .addSnapshotListener { snapshot, error ->
                 if (error == null && snapshot != null) {
