@@ -149,7 +149,7 @@ player = """private fun VoiceBubblePlayer(audioUrl: String, isMine: Boolean) {
 s = s[:start] + player + s[end:]
 
 import re
-package_match = re.search(r"(?m)^package [^\\n]+$", s)
+package_match = re.search(r"(?m)^package [^\n]+$", s)
 if not package_match:
     raise SystemExit("Messenger package declaration not found")
 import_block = [
@@ -163,7 +163,7 @@ import_block = [
 missing = [imp for imp in import_block if imp not in s]
 if missing:
     insert_at = package_match.end()
-    s = s[:insert_at] + "\\n" + "\\n".join(missing) + s[insert_at:]
+    s = s[:insert_at] + "\n" + "\n".join(missing) + s[insert_at:]
 
 if "PickMultipleVisualMedia()" not in s or 'text = "${speed}x"' not in s or "prepared.playbackParams.setSpeed(speed)" not in s:
     raise SystemExit("Voice/media enhancement verification failed")
