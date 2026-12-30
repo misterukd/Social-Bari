@@ -163,6 +163,16 @@ internal fun GroupManagementDialog(conversationId:String,currentUserId:String,on
         dismissButton={TextButton(onClick={confirmDelete=false}){Text("Cancel")}})
 }
 ''',encoding="utf-8")
+manifest=root/"app/src/main/AndroidManifest.xml"
+if not manifest.exists(): raise SystemExit("AndroidManifest.xml missing")
+manifest_text=manifest.read_text(encoding="utf-8")
+if 'android:scheme="socialbari"' not in manifest_text:
+    activity=re.search(r'(<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)(.*?)(</activity>)',manifest_text,re.S)
+    if not activity: raise SystemExit("MainActivity manifest entry missing; cannot register group invite links")
+    intent='''\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="socialbari" android:host="group" />\n            </intent-filter>\n'''
+    manifest_text=manifest_text[:activity.end(2)]+intent+manifest_text[activity.end(2):]
+    manifest.write_text(manifest_text,encoding="utf-8")
+
 dialog.write_text(dialog.read_text(encoding="utf-8") + r'''
 @Composable
 private fun GroupMemberProfileButton(userId:String) {
