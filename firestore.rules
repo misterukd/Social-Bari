@@ -970,7 +970,7 @@ service cloud.firestore {
                          (
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'lastMessageText', 'lastMessageSenderId', 'lastMessageAt',
-                             'typingUserIds', 'unreadUserIds', 'updatedAt'
+                             'typingUserIds', 'unreadUserIds', 'hiddenForIds', 'updatedAt'
                            ]) &&
                            (!('lastMessageText' in incoming()) ||
                              (incoming().lastMessageText is string && incoming().lastMessageText.size() <= 500)) &&
@@ -982,6 +982,12 @@ service cloud.firestore {
                            (!('unreadUserIds' in incoming()) ||
                              (incoming().unreadUserIds is list && incoming().unreadUserIds.size() <= 50 &&
                               incoming().unreadUserIds.hasOnly(existing().participantIds))) &&
+                           (!('hiddenForIds' in incoming()) ||
+                             (incoming().hiddenForIds is list && incoming().hiddenForIds.hasOnly(existing().participantIds) &&
+                              (incoming().hiddenForIds.size() == (('hiddenForIds' in existing()) ? existing().hiddenForIds.size() : 0) ||
+                               (('hiddenForIds' in existing()) && request.auth.uid in existing().hiddenForIds &&
+                                request.auth.uid !in incoming().hiddenForIds &&
+                                incoming().hiddenForIds.size() == existing().hiddenForIds.size() - 1)))) &&
                            (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt))
                          ) ||
                          (
@@ -1155,7 +1161,7 @@ service cloud.firestore {
                        incoming().senderId == request.auth.uid &&
                        request.auth.uid in incoming().participantIds &&
                        incoming().keys().hasAll(['conversationId', 'participantIds', 'senderId', 'senderName', 'mediaType', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'replyToMessageId', 'replyPreview', 'expiresAt', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['conversationId', 'participantIds', 'senderId', 'senderName', 'text', 'mediaUrl', 'mediaType', 'replyToMessageId', 'replyPreview', 'expiresAt', 'deliveredToIds', 'readByIds', 'edited', 'deleted', 'hiddenForIds', 'createdAt', 'updatedAt']) &&
                        isValidMessage(incoming()) &&
                        messageMatchesConversation(incoming());
 
@@ -1165,7 +1171,9 @@ service cloud.firestore {
                        isValidId(messageId) &&
                        resource.data.participantIds is list &&
                        request.auth.uid in resource.data.participantIds &&
-                       request.resource.data.keys().size() == resource.data.keys().size() &&
+                       (request.resource.data.keys().size() == resource.data.keys().size() ||
+                        (!('hiddenForIds' in resource.data) && 'hiddenForIds' in request.resource.data &&
+                         request.resource.data.keys().size() == resource.data.keys().size() + 1)) &&
                        request.resource.data.conversationId == resource.data.conversationId &&
                        request.resource.data.participantIds == resource.data.participantIds &&
                        request.resource.data.senderId == resource.data.senderId &&
@@ -1180,6 +1188,13 @@ service cloud.firestore {
                        (!('replyPreview' in resource.data) ||
                          request.resource.data.replyPreview == resource.data.replyPreview) &&
                        (
+                         (
+                           request.resource.data.hiddenForIds is list &&
+                           request.resource.data.hiddenForIds.hasOnly(resource.data.participantIds) &&
+                           request.auth.uid in request.resource.data.hiddenForIds &&
+                           request.resource.data.hiddenForIds.size() == ((('hiddenForIds' in resource.data) ? resource.data.hiddenForIds.size() : 0) + 1) &&
+                           (('hiddenForIds' in resource.data) ? request.resource.data.hiddenForIds.hasAll(resource.data.hiddenForIds) : true)
+                         ) ||
                          (
                            request.resource.data.deliveredToIds is list &&
                            request.resource.data.deliveredToIds.size() <= 50 &&
