@@ -39,6 +39,7 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
     const bob = env.authenticatedContext("bob_456").firestore();
     const charlie = env.authenticatedContext("charlie_789").firestore();
     const now = new Date(Date.now() - 1000);
+    const later = new Date(Date.now() - 500);
     const owner = env.authenticatedContext("gQ2eobETkpPdnNtP0UU18XBMag43").firestore();
 
     console.log("RULE_TEST_STAGE: badges");
@@ -186,7 +187,6 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       createdAt: now,
       updatedAt: now,
     })));
-    const later = new Date(Date.now() - 500);
     await labeled("CONVERSATION_SUMMARY_UPDATE", () => assertSucceeds(alice.collection("conversations").doc(conversationId).update({
       lastMessageText: "Sent a photo",
       lastMessageSenderId: "alice_123",
