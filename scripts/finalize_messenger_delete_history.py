@@ -11,9 +11,9 @@ s = model.read_text()
 chat_start = s.find("data class ChatMessage(")
 if chat_start < 0:
     raise SystemExit("ChatMessage model declaration not found")
-chat_end = s.find("\n}", chat_start)
+chat_end = s.find("\n\n", chat_start)
 if chat_end < 0:
-    raise SystemExit("ChatMessage model end not found")
+    chat_end = len(s)
 chat_block = s[chat_start:chat_end]
 if "val hiddenForIds: List<String>" not in chat_block:
     anchor = "    val deleted: Boolean = false,"
