@@ -209,3 +209,8 @@ if missing:
     raise SystemExit("Messenger long-press verification failed: " + ", ".join(missing))
 screen.write_text(s, encoding="utf-8")
 print("PASS: Messenger long-press menu and persistent chat management actions integrated.")
+
+lines = screen.read_text(encoding="utf-8").splitlines()
+print("DIAGNOSTIC: MessengerScreens.kt lines 380-405 after long-press patch:")
+for number in range(380, min(406, len(lines) + 1)):
+    print(f"{number}: {lines[number - 1]}")
