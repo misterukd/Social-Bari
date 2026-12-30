@@ -114,6 +114,116 @@ if call_replacement not in s:
     s = s.replace(call_anchor, call_replacement, 1)
 screen.write_text(s)
 
+
+# Show both incoming and outgoing calls in the chat, with Messenger-style alignment.
+old_listener = '''    DisposableEffect(conversationId, currentProfile.userId) {
+        val registration = FirebaseFirestore.getInstance()
+            .collection("calls")
+            .whereEqualTo("calleeId", currentProfile.userId)
+            .limit(100)
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    inlineCallEvents.clear()
+                    inlineCallEvents.addAll(snapshot.documents.filter {
+                        it.getString("conversationId") == conversationId
+                    }.sortedBy { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L })
+                }
+            }
+        onDispose { registration.remove() }
+    }'''
+new_listener = '''    DisposableEffect(conversationId, currentProfile.userId) {
+        val db = FirebaseFirestore.getInstance()
+        val incomingCalls = linkedMapOf<String, DocumentSnapshot>()
+        val outgoingCalls = linkedMapOf<String, DocumentSnapshot>()
+        fun publishCallHistory() {
+            inlineCallEvents.clear()
+            inlineCallEvents.addAll((incomingCalls.values + outgoingCalls.values)
+                .distinctBy { it.id }
+                .filter { it.getString("conversationId") == conversationId }
+                .sortedBy { it.getTimestamp("createdAt")?.toDate()?.time ?: 0L })
+        }
+        val incomingRegistration = db.collection("calls")
+            .whereEqualTo("calleeId", currentProfile.userId)
+            .limit(100)
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    incomingCalls.clear()
+                    snapshot.documents.forEach { incomingCalls[it.id] = it }
+                    publishCallHistory()
+                }
+            }
+        val outgoingRegistration = db.collection("calls")
+            .whereEqualTo("callerId", currentProfile.userId)
+            .limit(100)
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    outgoingCalls.clear()
+                    snapshot.documents.forEach { outgoingCalls[it.id] = it }
+                    publishCallHistory()
+                }
+            }
+        onDispose {
+            incomingRegistration.remove()
+            outgoingRegistration.remove()
+        }
+    }'''
+if new_listener not in s:
+    if old_listener not in s:
+        raise SystemExit("Call history listener anchor not found")
+    s = s.replace(old_listener, new_listener, 1)
+
+old_card = '''                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                    .clickable { if (otherId.isNotBlank()) requestCall(videoCall, otherId) },
+                                color = Color(0xFFF0F2F5),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(if (videoCall) Icons.Rounded.Videocam else Icons.Rounded.Call,
+                                        contentDescription = null, tint = if (rawStatus in listOf("MISSED", "REJECTED", "NO_ANSWER")) Color(0xFFB3261E) else Color(0xFF0866FF))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(callStatus, fontWeight = FontWeight.SemiBold, color = Color(0xFF17191C))
+                                        Text(if (videoCall) "Video call" else "Voice call", style = MaterialTheme.typography.bodySmall, color = Color(0xFF65676B))
+                                    }
+                                    Text(callDate, style = MaterialTheme.typography.labelSmall, color = Color(0xFF65676B))
+                                }
+                            }'''
+new_card = '''                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.82f)
+                                        .clickable { if (otherId.isNotBlank()) requestCall(videoCall, otherId) },
+                                    color = if (outgoing) Color(0xFFE7F0FF) else Color(0xFFF0F2F5),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Icon(if (videoCall) Icons.Rounded.Videocam else Icons.Rounded.Call,
+                                            contentDescription = null, tint = if (rawStatus in listOf("MISSED", "REJECTED", "NO_ANSWER")) Color(0xFFB3261E) else Color(0xFF0866FF))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(callStatus, fontWeight = FontWeight.SemiBold, color = Color(0xFF17191C))
+                                            Text(
+                                                (if (videoCall) "Video call" else "Voice call") +
+                                                    (call.getLong("durationSeconds")?.takeIf { it > 0L }?.let { " · " + (it / 60) + ":" + (it % 60).toString().padStart(2, '0') } ?: ""),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color(0xFF65676B)
+                                            )
+                                        }
+                                        Text(callDate, style = MaterialTheme.typography.labelSmall, color = Color(0xFF65676B))
+                                    }
+                                }
+                            }'''
+if new_card not in s:
+    if old_card not in s:
+        raise SystemExit("Call history bubble layout anchor missing")
+    s = s.replace(old_card, new_card, 1)
+screen.write_text(s)
+
 # Hard verification: fail the build if any essential part is missing.
 checks = [
     (model, "val hiddenForIds: List<String>"),
@@ -123,6 +233,9 @@ checks = [
     (repo, '"hiddenForIds" to FieldValue.arrayRemove(uid)'),
     (screen, '.whereArrayContains("participantIds", deletingUid)'),
     (screen, 'batch.update(messageDoc.reference, "hiddenForIds", FieldValue.arrayUnion(deletingUid))'),
+    (screen, '.whereEqualTo("callerId", currentProfile.userId)'),
+    (screen, '.whereEqualTo("calleeId", currentProfile.userId)'),
+    (screen, 'horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start'),
 ]
 for path, marker in checks:
     if marker not in path.read_text():
