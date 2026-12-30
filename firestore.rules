@@ -1076,10 +1076,16 @@ service cloud.firestore {
         return request.auth != null &&
                request.auth.uid in resource.data.participantIds;
       }
-      // A receiver may query only calls addressed to their own authenticated UID.
-      // Call documents themselves remain readable only by the two participants.
+      // Direct document reads remain restricted to the two participants.
       allow get: if isSignedIn() && callParticipants();
-      allow list: if isSignedIn() && callParticipants();
+      // Firestore evaluates list queries against their constraints, not as filters.
+      // The incoming-call listener queries whereEqualTo("calleeId", auth.uid),
+      // so authorize only documents addressed to this authenticated receiver.
+      // Also verify participant membership on each returned call document.
+      allow list: if isSignedIn() &&
+                    resource.data.calleeId == request.auth.uid &&
+                    resource.data.participantIds is list &&
+                    request.auth.uid in resource.data.participantIds;
       allow create: if isSignedIn() && isValidId(callId) &&
                        incoming().keys().hasOnly([
                          'conversationId', 'callerId', 'calleeId', 'participantIds',
