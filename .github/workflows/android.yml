@@ -952,6 +952,16 @@ jobs:
           grep -Fq 'This invitation has expired or was disabled.' "$INVITE"
           echo "Verified invite deep-link preview, validation and join flow."
 
+      - name: Add Messenger group photo, cover and shared media gallery
+        run: |
+          python3 scripts/add_messenger_group_media_management.py source/socialbari_work
+          DIALOG="source/socialbari_work/app/src/main/java/com/example/ui/messenger/GroupManagementDialog.kt"
+          grep -Fq 'Change group photo' "$DIALOG"
+          grep -Fq 'Change cover' "$DIALOG"
+          grep -Fq 'Shared photos, videos & files' "$DIALOG"
+          grep -Fq 'GroupMediaGalleryDialog(' "$DIALOG"
+          echo "Verified group photo/cover upload and shared media gallery actions."
+
       - name: Integrate Messenger message requests and spam controls
         run: |
           python3 scripts/integrate_messenger_message_requests.py source/socialbari_work
