@@ -1016,6 +1016,15 @@ jobs:
           print("Messenger composer updated: compact icons; message input receives remaining row width.")
           PY
 
+      - name: Move Messenger settings into inbox three-dot menu
+        run: python3 scripts/move_messenger_settings_to_inbox_menu.py source/socialbari_work
+
+      - name: Add Messenger message management settings
+        run: python3 scripts/add_messenger_message_management.py source/socialbari_work
+
+      - name: Show call history inline and preserve chat scroll
+        run: python3 scripts/add_messenger_thread_call_history_and_scroll.py source/socialbari_work
+
       - name: Run production Firestore and Storage security regression tests
         run: |
           # Test the exact rules deployed to Firebase, not the stale rules bundled in the source ZIP.
@@ -1329,8 +1338,6 @@ jobs:
       - name: Finalize Messenger per-user chat deletion and message filtering
         run: python3 scripts/finalize_messenger_delete_history.py source/socialbari_work
 
-      - name: Move Messenger settings into inbox three-dot menu
-        run: python3 scripts/move_messenger_settings_to_inbox_menu.py source/socialbari_work
 
       - name: Add Messenger message management settings
         run: python3 scripts/add_messenger_message_management.py source/socialbari_work
