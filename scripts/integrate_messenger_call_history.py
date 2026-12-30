@@ -17,6 +17,8 @@ for imp in [
     "import androidx.compose.foundation.lazy.LazyColumn",
     "import androidx.compose.foundation.lazy.items",
     "import androidx.compose.material.icons.rounded.History",
+    "import androidx.compose.material.icons.rounded.DeleteOutline",
+    "import com.google.firebase.firestore.FieldValue",
     "import androidx.compose.material.icons.rounded.Phone",
     "import androidx.compose.material.icons.rounded.Videocam",
     "import androidx.compose.material3.AlertDialog",
@@ -168,6 +170,11 @@ private fun MessengerCallHistoryDialog(
                                 }
                                 IconButton(onClick = { if (peerId.isNotBlank()) onCallBack(peerId, video) }) {
                                     Icon(if (video) Icons.Rounded.Videocam else Icons.Rounded.Phone, contentDescription = "Call back")
+                                }
+                                IconButton(onClick = {
+                                    doc.reference.update("hiddenFor", FieldValue.arrayUnion(userId))
+                                }) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hide call from history")
                                 }
                             }
                             HorizontalDivider()
