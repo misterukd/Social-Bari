@@ -784,7 +784,12 @@ jobs:
         run: |
           python3 scripts/integrate_chat_bubbles.py source/socialbari_work
           python3 scripts/fix_message_notification_channel.py source/socialbari_work
-          echo 'Verified configurable chat bubble and status notification integration.'
+          SERVICE=source/socialbari_work/app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt
+          grep -Fq 'MessageDigest.getInstance("SHA-256")' "$SERVICE"
+          grep -Fq 'manager.notify(notificationId, builder.build())' "$SERVICE"
+          grep -Fq 'setBubbleMetadata' "$SERVICE"
+          grep -Fq 'android:allowEmbedded="true"' source/socialbari_work/app/src/main/AndroidManifest.xml
+          echo 'Verified one stable native chat bubble per conversation, SHA-256 shortcut IDs and embedded bubble activity.'
 
       - name: Integrate real Messenger presence and last-seen status
         run: |
