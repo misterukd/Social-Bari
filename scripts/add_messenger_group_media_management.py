@@ -39,6 +39,11 @@ source = source.replace(snap_anchor, snap_anchor + '\n                cover=snap
 picker_anchor = '    DisposableEffect(conversationId) {'
 if picker_anchor not in source:
     raise SystemExit("Group listener anchor missing")
+# Move the save helper above picker callbacks; Kotlin local functions must be declared before these references.
+save_start = source.index("    fun save(values:Map<String,Any>) {")
+save_end = source.index("\n    }", save_start) + len("\n    }")
+existing_save = source[save_start:save_end] + "\n"
+source = source[:save_start] + source[save_end:]
 pickers = r"""
     val groupPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -65,7 +70,7 @@ pickers = r"""
         }
     }
 """
-source = source.replace(picker_anchor, pickers + "\n" + picker_anchor, 1)
+source = source.replace(picker_anchor, existing_save + pickers + "\n" + picker_anchor, 1)
 
 field_anchor = '                OutlinedTextField(photo,{photo=it.take(500)},label={Text("Group photo URL")},enabled=isAdmin,modifier=Modifier.fillMaxWidth())'
 if field_anchor not in source:
