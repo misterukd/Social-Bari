@@ -106,8 +106,8 @@ test("production Firestore and Storage rules allow Social-Bari core user flows o
       receiverId: "bob_456",
       senderName: "Alice Rahman",
       status: "PENDING",
-      createdAt: now,
-      updatedAt: now,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     })));
     await labeled("MESSAGE_REQUEST_RECIPIENT_QUERY", () => assertSucceeds(bob.collection("messenger_requests").where("receiverId", "==", "bob_456").where("status", "==", "PENDING").get()));
     await assertFails(charlie.collection("messenger_requests").doc(requestId).get());
