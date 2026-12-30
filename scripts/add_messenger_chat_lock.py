@@ -75,14 +75,12 @@ private fun CreateGroupChatDialog""", 1)
     anchor = "    var showChatOptions by remember { mutableStateOf(false) }"
     if anchor not in s: raise SystemExit("Chat options state anchor missing")
     s = s.replace(anchor, anchor + '\n    var currentChatLocked by remember(conversationId) { mutableStateOf(MessengerChatLockStore.isLocked(context, conversationId)) }', 1)
-    menu = '                            DropdownMenuItem(text = { Text("Disappearing messages: Off") }, onClick = {'
+    menu_match = re.search(r'(?m)^(\\s*DropdownMenuItem\\(text = \\{ Text\\("Disappearing messages: Off"\\) \\}, onClick = \\{)', s)
+    if not menu_match: raise SystemExit("Chat options menu anchor missing: disappearing-message item not found")
+    menu = menu_match.group(1)
     item = """                            DropdownMenuItem(text = { Text(if (currentChatLocked) "Unlock this chat" else "Lock this chat") }, onClick = {
                                 showChatOptions = false
-                                MessengerChatLockAuth.authenticate(
-                                    context,
-                                    if (currentChatLocked) "Unlock chat" else "Lock chat",
-                                    "Confirm your identity to ${if (currentChatLocked) "unlock" else "lock"} this conversation"
-                                ) { success ->
+                                MessengerChatLockAuth.authenticate(context, if (currentChatLocked) "Unlock chat" else "Lock chat", "Confirm your identity to change this chat lock") { success ->
                                     if (success) {
                                         val next = !currentChatLocked
                                         MessengerChatLockStore.setLocked(context, conversationId, next)
@@ -91,9 +89,8 @@ private fun CreateGroupChatDialog""", 1)
                                     }
                                 }
                             })
-""" + menu
-    if menu not in s: raise SystemExit("Chat options menu anchor missing")
-    s = s.replace(menu, item, 1)
+"""
+    s = s.replace(menu, item + menu, 1)
     screens.write_text(s)
 m = main.read_text()
 if "class MainActivity : ComponentActivity()" in m:
