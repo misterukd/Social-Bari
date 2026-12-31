@@ -65,6 +65,13 @@ object ChatHeadOverlayController {
         start(app, conversationId, title, photoUrl)
     }
 
+    fun openFromIncomingMessage(context: Context, conversationId: String, title: String, photoUrl: String) {
+        val app = context.applicationContext
+        // Never launch the overlay permission screen from a background FCM service.
+        if (!Settings.canDrawOverlays(app) || conversationId.isBlank()) return
+        start(app, conversationId, title.ifBlank { "Chat" }, photoUrl)
+    }
+
     fun resumePending(context: Context) {
         val app = context.applicationContext
         if (!Settings.canDrawOverlays(app)) return
@@ -320,6 +327,33 @@ manifest.write_text(m, encoding="utf-8")
 import xml.etree.ElementTree as ET
 ET.parse(manifest)
 
+
+# Wire incoming FCM chat messages to the overlay when permission and the
+# user's chat-bubble preference are enabled. The regular notification remains.
+fcm = java / "data/firebase/SocialBariMessagingService.kt"
+fcm_text = fcm.read_text(encoding="utf-8")
+controller_import = "import com.example.ui.messenger.ChatHeadOverlayController"
+if controller_import not in fcm_text:
+    fcm_text = fcm_text.replace(
+        "import com.example.ui.messenger.IncomingCallActivity",
+        "import com.example.ui.messenger.IncomingCallActivity\\n" + controller_import,
+        1
+    )
+if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
+    anchor = '        val previewEnabled = notificationPrefs?.notificationPreviewEnabled ?: true\\n'
+    call = """        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true
+        if (bubbleEnabled && data["type"] == "CHAT_MESSAGE" && conversationId.isNotBlank()) {
+            ChatHeadOverlayController.openFromIncomingMessage(
+                applicationContext, conversationId, title, data["avatarUrl"].orEmpty()
+            )
+        }
+"""
+    if anchor not in fcm_text:
+        raise SystemExit("FCM notification preference insertion point missing")
+    fcm_text = fcm_text.replace(anchor, anchor + call, 1)
+fcm.write_text(fcm_text, encoding="utf-8")
+if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
+    raise SystemExit("Automatic incoming-message chat head hook was not installed")
 
 # The long-press menu is injected by add_messenger_friend_chat_actions.py earlier in the workflow.
 # Import the overlay controller there so its Open chat head action resolves at compile time.
