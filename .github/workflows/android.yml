@@ -926,6 +926,14 @@ jobs:
           grep -Fq 'val archivedForIds: List<String>' "$MODEL"
           echo "Verified Messenger friend long-press actions and persistent per-user states."
 
+      - name: Integrate user-launched floating chat head overlay
+        run: |
+          python3 scripts/integrate_overlay_chat_heads.py source/socialbari_work
+          grep -Fq 'ChatHeadOverlayController.open(chatHeadContext, conv.id, title)' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'android.permission.SYSTEM_ALERT_WINDOW' source/socialbari_work/app/src/main/AndroidManifest.xml
+          grep -Fq 'TYPE_APPLICATION_OVERLAY' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+          echo 'Verified manual Open chat head permission flow and system overlay service.'
+
       - name: Fix Messenger delete chat history and restore on new message
         run: |
           python3 scripts/fix_messenger_delete_chat_restore.py source/socialbari_work
@@ -1343,14 +1351,6 @@ jobs:
 
       - name: Fix Messenger per-user deletion and keyboard scroll behavior
         run: python3 scripts/fix_messenger_delete_keyboard.py source/socialbari_work
-
-      - name: Integrate user-launched floating chat head overlay
-        run: |
-          python3 scripts/integrate_overlay_chat_heads.py source/socialbari_work
-          grep -Fq 'ChatHeadOverlayController.open(chatHeadContext, conv.id, title)' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
-          grep -Fq 'android.permission.SYSTEM_ALERT_WINDOW' source/socialbari_work/app/src/main/AndroidManifest.xml
-          grep -Fq 'TYPE_APPLICATION_OVERLAY' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
-          echo 'Verified manual Open chat head permission flow and system overlay service.'
 
       - name: Build Android APK
         run: |
