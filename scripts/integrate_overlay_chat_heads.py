@@ -343,7 +343,7 @@ if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
     anchor = '        val previewEnabled = notificationPrefs?.notificationPreviewEnabled ?: true\n'
     # The notification-controls integration already declares bubbleEnabled.
     # Add only the overlay invocation after that existing preference declaration.
-    anchor = '        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true\\n'
+    anchor = '        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true\n'
     call = """        if (bubbleEnabled && data["type"] == "CHAT_MESSAGE" && conversationId.isNotBlank()) {
             ChatHeadOverlayController.openFromIncomingMessage(
                 applicationContext, conversationId, title, data["avatarUrl"].orEmpty()
