@@ -10,7 +10,7 @@ for statement in [
     "import kotlinx.coroutines.coroutineScope",
 ]:
     if statement not in source:
-        source = source.replace("import kotlinx.coroutines.CancellationException\\n", "import kotlinx.coroutines.CancellationException\\n" + statement + "\\n", 1)
+        source = source.replace("import kotlinx.coroutines.CancellationException\n", "import kotlinx.coroutines.CancellationException\n" + statement + "\n", 1)
 old = '''                        val fieldsRef = db.collection("users").document(userId).collection("profileFields")
                         // Never request personal identifiers from another user's field collection,
                         // even if an old record accidentally carries PUBLIC/FRIENDS visibility.
