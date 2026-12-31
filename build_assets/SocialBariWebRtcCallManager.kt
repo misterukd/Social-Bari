@@ -838,51 +838,65 @@ fun SocialBariWebRtcCallDialog(
                         if (isActive || state is SocialBariCallState.Connecting) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
+                                horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
-                                IconButton(
-                                    onClick = manager::toggleMicrophone,
-                                    modifier = Modifier.size(58.dp).background(
-                                        androidx.compose.ui.graphics.Color(0xFF24436F),
-                                        androidx.compose.foundation.shape.CircleShape
-                                    )
-                                ) {
-                                    Icon(Icons.Rounded.Mic, contentDescription = if (microphoneEnabled) "Mute microphone" else "Unmute microphone",
-                                        tint = if (microphoneEnabled) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = manager::toggleMicrophone,
+                                        modifier = Modifier.size(58.dp).background(
+                                            androidx.compose.ui.graphics.Color(0xFF24436F),
+                                            androidx.compose.foundation.shape.CircleShape
+                                        )
+                                    ) {
+                                        Icon(Icons.Rounded.Mic, contentDescription = if (microphoneEnabled) "Mute microphone" else "Unmute microphone",
+                                            tint = if (microphoneEnabled) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
+                                    }
+                                    Text(if (microphoneEnabled) "Mute" else "Unmute", color = androidx.compose.ui.graphics.Color.White,
+                                        style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
                                 }
-                                IconButton(
-                                    onClick = manager::toggleSpeaker,
-                                    modifier = Modifier.size(58.dp).background(
-                                        androidx.compose.ui.graphics.Color(0xFF24436F),
-                                        androidx.compose.foundation.shape.CircleShape
-                                    )
-                                ) {
-                                    Text(if (speakerEnabled) "SPK" else "EAR", color = androidx.compose.ui.graphics.Color.White,
-                                        style = MaterialTheme.typography.labelLarge)
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = manager::toggleSpeaker,
+                                        modifier = Modifier.size(58.dp).background(
+                                            androidx.compose.ui.graphics.Color(0xFF24436F),
+                                            androidx.compose.foundation.shape.CircleShape
+                                        )
+                                    ) {
+                                        Text(if (speakerEnabled) "SPK" else "EAR", color = androidx.compose.ui.graphics.Color.White,
+                                            style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    Text(if (speakerEnabled) "Speaker" else "Earpiece", color = androidx.compose.ui.graphics.Color.White,
+                                        style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
                                 }
                                 if (video) {
-                                    Spacer(Modifier.width(28.dp))
-                                    IconButton(
-                                        onClick = manager::toggleCamera,
-                                        modifier = Modifier.size(58.dp).background(
-                                            androidx.compose.ui.graphics.Color(0xFF24436F),
-                                            androidx.compose.foundation.shape.CircleShape
-                                        )
-                                    ) {
-                                        Icon(Icons.Rounded.Videocam, contentDescription = if (cameraEnabled) "Turn camera off" else "Turn camera on",
-                                            tint = if (cameraEnabled) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
+                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        IconButton(
+                                            onClick = manager::toggleCamera,
+                                            modifier = Modifier.size(58.dp).background(
+                                                androidx.compose.ui.graphics.Color(0xFF24436F),
+                                                androidx.compose.foundation.shape.CircleShape
+                                            )
+                                        ) {
+                                            Icon(Icons.Rounded.Videocam, contentDescription = if (cameraEnabled) "Turn camera off" else "Turn camera on",
+                                                tint = if (cameraEnabled) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFFFB4AB))
+                                        }
+                                        Text(if (cameraEnabled) "Camera off" else "Camera on", color = androidx.compose.ui.graphics.Color.White,
+                                            style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
                                     }
-                                    Spacer(Modifier.width(28.dp))
-                                    IconButton(
-                                        onClick = manager::switchCamera,
-                                        modifier = Modifier.size(58.dp).background(
-                                            androidx.compose.ui.graphics.Color(0xFF24436F),
-                                            androidx.compose.foundation.shape.CircleShape
-                                        )
-                                    ) {
-                                        Text("↻", color = androidx.compose.ui.graphics.Color.White,
-                                            style = MaterialTheme.typography.titleLarge)
+                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        IconButton(
+                                            onClick = manager::switchCamera,
+                                            modifier = Modifier.size(58.dp).background(
+                                                androidx.compose.ui.graphics.Color(0xFF24436F),
+                                                androidx.compose.foundation.shape.CircleShape
+                                            )
+                                        ) {
+                                            Text("↻", color = androidx.compose.ui.graphics.Color.White,
+                                                style = MaterialTheme.typography.titleLarge)
+                                        }
+                                        Text("Flip", color = androidx.compose.ui.graphics.Color.White,
+                                            style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
                                     }
                                 }
                             }
