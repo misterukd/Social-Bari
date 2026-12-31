@@ -71,10 +71,11 @@ routes.write_text(route_source, encoding="utf-8")
 
 xml = strings.read_text(encoding="utf-8")
 if 'name="nav_profile"' not in xml:
-    anchor = '    <string name="nav_notifications">Notifications</string>'
-    if anchor not in xml:
+    match = re.search(r'    <string name="nav_notifications">[^<]*</string>', xml)
+    if not match:
         raise SystemExit("Could not locate notifications label to add Profile label")
-    xml = xml.replace(anchor, anchor + '\n    <string name="nav_profile">Profile</string>', 1)
+    anchor = match.group(0)
+    xml = xml.replace(anchor, anchor + '\\n    <string name="nav_profile">Profile</string>', 1)
 strings.write_text(xml, encoding="utf-8")
 
 verified = main.read_text(encoding="utf-8")
