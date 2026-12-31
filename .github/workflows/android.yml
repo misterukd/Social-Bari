@@ -1095,6 +1095,9 @@ jobs:
 
           echo "Firebase configuration found"
 
+      - name: Integrate background notification and incoming-call permissions
+        run: python3 scripts/integrate_background_delivery_permissions.py source/socialbari_work
+
       - name: Restore permanent Debug Keystore
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
