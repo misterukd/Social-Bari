@@ -10,7 +10,7 @@ for statement in [
     "import kotlinx.coroutines.coroutineScope",
 ]:
     if statement not in source:
-        source = source.replace("import kotlinx.coroutines.CancellationException\\n", "import kotlinx.coroutines.CancellationException\\n" + statement + "\\n", 1)
+        source = source.replace("import kotlinx.coroutines.CancellationException\n", "import kotlinx.coroutines.CancellationException\n" + statement + "\n", 1)
 old = '''                        val fieldsRef = db.collection("users").document(userId).collection("profileFields")
                         val fieldDocs = try {
                             if (isOwner) fieldsRef.get().await().documents
@@ -48,5 +48,5 @@ index_path = root / "firestore.indexes.json"
 if index_path.exists():
     data = json.loads(index_path.read_text(encoding="utf-8"))
     data["indexes"] = [item for item in data.get("indexes", []) if item.get("collectionGroup") != "profileFields"]
-    index_path.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+    index_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 print("Profile field reads now use owner-checked direct document gets; no composite index is required.")
