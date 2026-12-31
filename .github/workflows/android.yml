@@ -1399,6 +1399,13 @@ jobs:
           python3 scripts/remove_blue_ui_borders.py source/socialbari_work/app/src/main/java/com/example
           echo "Verified: no blue borders remain in Profile, Messenger, Stories or any other Compose screen."
 
+      - name: Set Messenger and Profile headers to white
+        run: |
+          python3 scripts/set_white_profile_header.py source/socialbari_work
+          grep -Fq 'containerColor = Color.White' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'containerColor = androidx.compose.ui.graphics.Color.White' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          echo "Verified: Messenger friend chat call header and Profile name/share/settings header are white."
+
       - name: Build Android APK
         run: |
           cd source/socialbari_work
