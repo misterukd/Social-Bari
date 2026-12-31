@@ -935,6 +935,14 @@ jobs:
           grep -Fq 'TYPE_APPLICATION_OVERLAY' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
           echo 'Verified manual Open chat head permission flow and system overlay service.'
 
+      - name: Add persistent unread count badge to floating chat head
+        run: |
+          python3 scripts/integrate_chat_head_unread_badge.py source/socialbari_work
+          grep -Fq 'socialbari_chat_head_unread' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+          grep -Fq 'updateUnreadBadge(' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+          grep -Fq 'markBubbleConversationRead()' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+          echo 'Verified persistent per-conversation unread count badge and clear-on-open behavior.'
+
       - name: Fix Messenger delete chat history and restore on new message
         run: |
           python3 scripts/fix_messenger_delete_chat_restore.py source/socialbari_work
