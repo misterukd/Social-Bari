@@ -1048,6 +1048,7 @@ jobs:
           base64 -d scripts/profile_restore.patch.gz.b64 | gzip -dc > /tmp/profile_restore.patch
           patch --batch --forward -p0 -d source/socialbari_work < /tmp/profile_restore.patch
           python3 scripts/restore_profile_legacy_read_fallback.py source/socialbari_work
+          python3 scripts/harden_profile_fields.py source/socialbari_work
           cp firestore.profile.test.js source/socialbari_work/firestore.profile.test.js
           MODEL="source/socialbari_work/app/src/main/java/com/example/data/model/SocialBariModels.kt"
           REPO="source/socialbari_work/app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt"
