@@ -20,6 +20,7 @@ for imp in [
     "import androidx.compose.foundation.combinedClickable",
     "import androidx.compose.foundation.ExperimentalFoundationApi",
     "import com.google.firebase.firestore.FieldValue",
+    "import androidx.compose.ui.platform.LocalContext",
 ]:
     add_import(imp)
 
