@@ -17,8 +17,8 @@ imports = [
 for imp, anchor in imports:
     if imp not in s:
         if anchor not in s: raise SystemExit("Missing import anchor: " + anchor)
-        s = s.replace(anchor, anchor + "\\n" + imp, 1)
-anchor = "    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()\\n\\n    LaunchedEffect(firebaseUser.uid) {"
+        s = s.replace(anchor, anchor + "\n" + imp, 1)
+anchor = "    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()\n\n    LaunchedEffect(firebaseUser.uid) {"
 lines = [
 '    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()',
 '    var showFullScreenAccessPrompt by remember(firebaseUser.uid) { mutableStateOf(false) }',
@@ -58,7 +58,7 @@ lines = [
 '    }',
 '',
 '    LaunchedEffect(firebaseUser.uid) {'
-].join("\\n");
+].join("\n");
 if (!s.includes(anchor)) throw new Error("AuthenticatedSessionHost insertion anchor missing");
 s = s.replace(anchor, lines, 1);
 for (const needle of ["POST_NOTIFICATIONS", "canUseFullScreenIntent()", "ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT", "socialbari_delivery_permissions"]) {
