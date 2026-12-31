@@ -52,7 +52,7 @@ def remove_blue_calls(source, pattern, property_name=None):
         if property_name:
             line_start = source.rfind("\n", 0, start) + 1
             prefix = source[line_start:start]
-            if not re.search(r"\b" + re.escape(property_name) + r"\s*=\s*$", prefix):
+            if not re.search(r"\b" + re.escape(property_name) + r"\s*=", prefix):
                 continue
             line_end = source.find("\n", end)
             if line_end < 0:
