@@ -1391,6 +1391,9 @@ jobs:
       - name: Fix Messenger per-user deletion and keyboard scroll behavior
         run: python3 scripts/fix_messenger_delete_keyboard.py source/socialbari_work
 
+      - name: Set requested Home bottom navigation order
+        run: python3 scripts/set_requested_bottom_navigation_order.py source/socialbari_work
+
       - name: Build Android APK
         run: |
           cd source/socialbari_work
