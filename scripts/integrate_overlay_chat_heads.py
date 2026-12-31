@@ -72,6 +72,19 @@ object ChatHeadOverlayController {
         start(app, conversationId, title.ifBlank { "Chat" }, photoUrl)
     }
 
+    fun showIncomingPreview(context: Context, conversationId: String, title: String, photoUrl: String, message: String) {
+        val app = context.applicationContext
+        // Show only when overlay permission is already granted; never open Settings in background.
+        if (!Settings.canDrawOverlays(app) || conversationId.isBlank() || message.isBlank()) return
+        val intent = Intent(app, ChatHeadOverlayService::class.java)
+            .putExtra("conversationId", conversationId)
+            .putExtra("conversationTitle", title.ifBlank { "Chat" })
+            .putExtra("photoUrl", photoUrl)
+            .putExtra("messagePreview", message)
+            .putExtra("showMessagePreview", true)
+        if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(intent) else app.startService(intent)
+    }
+
     fun resumePending(context: Context) {
         val app = context.applicationContext
         if (!Settings.canDrawOverlays(app)) return
@@ -125,8 +138,123 @@ class ChatHeadOverlayService : Service() {
         conversationId = intent?.getStringExtra("conversationId").orEmpty()
         conversationTitle = intent?.getStringExtra("conversationTitle")?.ifBlank { "Chat" } ?: "Chat"
         photoUrl = intent?.getStringExtra("photoUrl").orEmpty()
-        if (conversationId.isNotBlank() && Settings.canDrawOverlays(this)) showBubble()
+        if (conversationId.isNotBlank() && Settings.canDrawOverlays(this)) {
+            if (intent?.getBooleanExtra("showMessagePreview", false) == true) {
+                showMessagePreview(intent.getStringExtra("messagePreview").orEmpty())
+            } else {
+                showBubble()
+            }
+        } else {
+            stopSelf()
+        }
         return START_NOT_STICKY
+    }
+
+    private fun showMessagePreview(message: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(218, 226, 240))
+            }
+            elevation = 18f
+            isClickable = true
+            isFocusable = true
+        }
+        val avatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(8, 102, 255))
+            }
+            clipToOutline = true
+        }
+        val initials = TextView(this).apply {
+            text = conversationTitle.trim().take(1).uppercase().ifBlank { "S" }
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(8, 102, 255))
+            }
+        }
+        val avatarFrame = FrameLayout(this).apply {
+            addView(avatar, FrameLayout.LayoutParams(dp(44), dp(44)))
+            addView(initials, FrameLayout.LayoutParams(dp(44), dp(44)))
+        }
+        card.addView(avatarFrame, LinearLayout.LayoutParams(dp(44), dp(44)))
+        val textColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+        }
+        textColumn.addView(TextView(this).apply {
+            text = conversationTitle
+            textSize = 14f
+            setTextColor(Color.rgb(25, 35, 55))
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+        })
+        textColumn.addView(TextView(this).apply {
+            text = message
+            textSize = 14f
+            setTextColor(Color.rgb(55, 65, 80))
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(2), 0, 0)
+        })
+        card.addView(textColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        card.setOnClickListener {
+            val open = Intent(this, MainActivity::class.java).apply {
+                action = "com.socialbari.OPEN_CHAT"
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("conversationId", conversationId)
+            }
+            startActivity(open)
+            stopSelf()
+        }
+        if (photoUrl.isNotBlank()) {
+            imageExecutor.execute {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(photoUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5000
+                        readTimeout = 5000
+                        instanceFollowRedirects = true
+                    }
+                    val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                    if (bitmap != null) mainHandler.post { avatar.setImageBitmap(bitmap); initials.visibility = View.GONE }
+                } catch (_: Exception) {
+                    // Initials remain visible when the avatar cannot be loaded.
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = dp(48)
+        }
+        try {
+            windowManager.addView(card, lp)
+            mainHandler.postDelayed({
+                try { windowManager.removeView(card) } catch (_: Exception) {}
+                stopSelf()
+            }, 5000L)
+        } catch (_: Exception) {
+            stopSelf()
+        }
     }
 
     private fun showBubble() {
@@ -345,8 +473,9 @@ if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
     # Add only the overlay invocation after that existing preference declaration.
     anchor = '        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true\n'
     call = """        if (bubbleEnabled && data["type"] == "CHAT_MESSAGE" && conversationId.isNotBlank()) {
-            ChatHeadOverlayController.openFromIncomingMessage(
-                applicationContext, conversationId, title, data["avatarUrl"].orEmpty()
+            ChatHeadOverlayController.showIncomingPreview(
+                applicationContext, conversationId, title, data["avatarUrl"].orEmpty(),
+                data["body"].orEmpty()
             )
         }
 """
