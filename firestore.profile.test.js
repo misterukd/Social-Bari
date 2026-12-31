@@ -21,6 +21,9 @@ test("profile fields honor visibility and personal details stay owner-only", asy
         profileVisibility: "PUBLIC", birthDate: "1995-01-01", friendsCount: 0, followersCount: 0, followingCount: 0,
         onboardingComplete: true, createdAt: now, updatedAt: now
       });
+      await firestore().collection("users").doc(ownerId).collection("profileFields").doc("birthDate").set({
+        ownerId, fieldId: "birthDate", value: "1995-01-01", visibility: "PUBLIC", updatedAt: now
+      });
     });
     const owner = env.authenticatedContext(ownerId).firestore();
     const reader = env.authenticatedContext(readerId).firestore();
@@ -41,9 +44,6 @@ test("profile fields honor visibility and personal details stay owner-only", asy
     }));
     await assertFails(reader.collection("users").doc(ownerId).collection("profileFields").doc("favoriteBook").get());
     // Even a legacy record incorrectly marked PUBLIC must never expose personal data.
-    await assertSucceeds(fields.doc("birthDate").set({
-      ownerId, fieldId: "birthDate", value: "1995-01-01", visibility: "PUBLIC", updatedAt: now
-    }));
     await assertFails(reader.collection("users").doc(ownerId).collection("profileFields").doc("birthDate").get());
     await assertFails(reader.collection("users").doc(ownerId).collection("profileFields").doc("occupation").set({
       ownerId: readerId, fieldId: "occupation", value: "Injected", visibility: "PUBLIC", updatedAt: now
