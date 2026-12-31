@@ -8,6 +8,7 @@ nl = "\n"
 
 imports = [
     "import android.Manifest",
+    "import android.content.Intent",
     "import android.content.pm.PackageManager",
     "import android.os.Build",
     "import android.app.NotificationManager",
@@ -16,6 +17,8 @@ imports = [
     "import androidx.activity.compose.rememberLauncherForActivityResult",
     "import androidx.activity.result.contract.ActivityResultContracts",
     "import androidx.core.content.ContextCompat",
+    "import androidx.compose.runtime.getValue",
+    "import androidx.compose.runtime.setValue",
     "import androidx.compose.material3.AlertDialog",
     "import androidx.compose.material3.TextButton",
 ]
