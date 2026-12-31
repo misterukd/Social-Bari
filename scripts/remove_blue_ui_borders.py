@@ -3,15 +3,11 @@ import re
 import sys
 
 root = Path(sys.argv[1])
-BLUE_TOKEN = re.compile(
-    r"Color\\.Blue|BariBlue|colorScheme\\.primary|"
-    r"Color\\(0xFF(?:[0-9A-Fa-f]{2}){3}\\)"
-)
 
 def is_blue(expr):
-    if re.search(r"Color\\.Blue|BariBlue|colorScheme\\.primary", expr):
+    if re.search(r"Color\.Blue|BariBlue|colorScheme\.primary", expr):
         return True
-    for value in re.findall(r"Color\\(0xFF([0-9A-Fa-f]{6})\\)", expr):
+    for value in re.findall(r"Color\(0xFF([0-9A-Fa-f]{6})\)", expr):
         red, green, blue = (int(value[i:i+2], 16) for i in (0, 2, 4))
         if blue >= 128 and blue > red * 1.12 and blue > green * 1.04:
             return True
@@ -26,7 +22,7 @@ def call_end(source, open_pos):
         if quote:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == quote:
                 quote = None
@@ -54,11 +50,11 @@ def remove_blue_calls(source, pattern, property_name=None):
         if not is_blue(expression):
             continue
         if property_name:
-            line_start = source.rfind("\\n", 0, start) + 1
+            line_start = source.rfind("\n", 0, start) + 1
             prefix = source[line_start:start]
-            if not re.search(r"\\b" + re.escape(property_name) + r"\\s*=\\s*$", prefix):
+            if not re.search(r"\b" + re.escape(property_name) + r"\s*=\s*$", prefix):
                 continue
-            line_end = source.find("\\n", end)
+            line_end = source.find("\n", end)
             if line_end < 0:
                 line_end = len(source)
             else:
@@ -75,19 +71,19 @@ for path in sorted(root.rglob("*.kt")):
     source = path.read_text(encoding="utf-8")
     original = source
 
-    source, n = remove_blue_calls(source, r"\\.border\\s*\\(")
+    source, n = remove_blue_calls(source, r"\.border\s*\(")
     counts["modifier_border"] += n
 
-    source, n = remove_blue_calls(source, r"BorderStroke\\s*\\(", property_name="border")
+    source, n = remove_blue_calls(source, r"BorderStroke\s*\(", property_name="border")
     counts["border_stroke"] += n
 
-    source, n = remove_blue_calls(source, r"(?:HorizontalDivider|Divider)\\s*\\(")
+    source, n = remove_blue_calls(source, r"(?:HorizontalDivider|Divider)\s*\(")
     counts["blue_divider"] += n
 
     # Text-field outlines are border strokes too. Keep label/text colors unchanged.
     lines = []
     for line in source.splitlines(keepends=True):
-        match = re.search(r"((?:focused|unfocused)BorderColor)\\s*=\\s*([^,]+)", line)
+        match = re.search(r"((?:focused|unfocused)BorderColor)\s*=\s*([^,]+)", line)
         if match and is_blue(match.group(2)):
             line = line[:match.start(2)] + "Color.Transparent" + line[match.end(2):]
             counts["text_field_border"] += 1
@@ -103,16 +99,17 @@ remaining = []
 for path in root.rglob("*.kt"):
     source = path.read_text(encoding="utf-8")
     for pattern, label in (
-        (r"\\.border\\s*\\(", "Modifier.border"),
-        (r"BorderStroke\\s*\\(", "BorderStroke"),
-        (r"(?:HorizontalDivider|Divider)\\s*\\(", "Divider"),
+        (r"\.border\s*\(", "Modifier.border"),
+        (r"BorderStroke\s*\(", "BorderStroke"),
+        (r"(?:HorizontalDivider|Divider)\s*\(", "Divider"),
     ):
         for match in re.finditer(pattern, source):
-            end = call_end(source, source.find("(", match.start(), match.end() + 1))
+            open_pos = source.find("(", match.start(), match.end() + 1)
+            end = call_end(source, open_pos)
             if is_blue(source[match.start():end]):
                 remaining.append(f"{path.relative_to(root)}: {label}")
     for line_no, line in enumerate(source.splitlines(), 1):
-        match = re.search(r"(?:focused|unfocused)BorderColor\\s*=\\s*([^,]+)", line)
+        match = re.search(r"(?:focused|unfocused)BorderColor\s*=\s*([^,]+)", line)
         if match and is_blue(match.group(1)):
             remaining.append(f"{path.relative_to(root)}:{line_no}: TextField border")
 
