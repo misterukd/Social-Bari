@@ -336,11 +336,11 @@ controller_import = "import com.example.ui.messenger.ChatHeadOverlayController"
 if controller_import not in fcm_text:
     fcm_text = fcm_text.replace(
         "import com.example.ui.messenger.IncomingCallActivity",
-        "import com.example.ui.messenger.IncomingCallActivity\\n" + controller_import,
+        "import com.example.ui.messenger.IncomingCallActivity\n" + controller_import,
         1
     )
 if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
-    anchor = '        val previewEnabled = notificationPrefs?.notificationPreviewEnabled ?: true\\n'
+    anchor = '        val previewEnabled = notificationPrefs?.notificationPreviewEnabled ?: true\n'
     call = """        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true
         if (bubbleEnabled && data["type"] == "CHAT_MESSAGE" && conversationId.isNotBlank()) {
             ChatHeadOverlayController.openFromIncomingMessage(
