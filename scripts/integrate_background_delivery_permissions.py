@@ -108,5 +108,4 @@ for item in required:
         raise SystemExit("Permission setup verification failed: " + item)
 
 main.write_text(source, encoding="utf-8")
-main.write_text(source, encoding="utf-8")
 print("Installed direct sequential Android runtime permission prompts; removed the in-app permission setup dialog.")
