@@ -216,8 +216,7 @@ if manifest.exists():
 
 required = [
     "SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_START",
-    "RequestMultiplePermissions()",
-    "Allow app permissions together",
+    "ActivityResultContracts.RequestPermission()",
     "Settings.ACTION_MANAGE_OVERLAY_PERMISSION",
     "Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT",
     "Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
@@ -225,7 +224,6 @@ required = [
     "Manifest.permission.READ_CONTACTS",
     "Manifest.permission.ACCESS_FINE_LOCATION",
     "batteryOptimizationExempt",
-    "Open App info (Autostart settings)",
     "setup_completed",
 ]
 for item in required:
@@ -233,7 +231,5 @@ for item in required:
         raise SystemExit("Permission setup verification failed: " + item)
 
 main.write_text(source, encoding="utf-8")
-print("Installed single-screen first-run permission setup with one grouped Android runtime-permission request and dedicated Android special-access settings buttons.")
-
 main.write_text(source, encoding="utf-8")
 print("Installed first-run sequential permission wizard: notifications, overlay Chat Heads, full-screen calls, microphone and camera.")
