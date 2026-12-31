@@ -18,13 +18,16 @@ test("profile fields honor visibility and personal details stay owner-only", asy
     await env.withSecurityRulesDisabled(async ({ firestore }) => {
       await firestore().collection("users").doc(ownerId).set({
         userId: ownerId, fullName: "Profile Owner", username: "profile_owner",
-        profileVisibility: "PUBLIC", friendsCount: 0, followersCount: 0, followingCount: 0,
+        profileVisibility: "PUBLIC", birthDate: "1995-01-01", friendsCount: 0, followersCount: 0, followingCount: 0,
         onboardingComplete: true, createdAt: now, updatedAt: now
       });
     });
     const owner = env.authenticatedContext(ownerId).firestore();
     const reader = env.authenticatedContext(readerId).firestore();
     const fields = owner.collection("users").doc(ownerId).collection("profileFields");
+
+    await assertSucceeds(owner.collection("users").doc(ownerId).get());
+    await assertFails(reader.collection("users").doc(ownerId).get());
 
     await assertSucceeds(fields.doc("occupation").set({
       ownerId, fieldId: "occupation", value: "Teacher", visibility: "PUBLIC", updatedAt: now
