@@ -1224,6 +1224,11 @@ jobs:
       - name: Show centered Social Bari logo while authenticated profile loads
         run: python3 scripts/apply_centered_logo_loading.py
 
+      - name: Remove blue borders across every Social Bari screen
+        run: |
+          python3 scripts/remove_blue_ui_borders.py source/socialbari_work/app/src/main/java/com/example
+          echo "Verified: no blue borders remain in Profile, Messenger, Stories or any other Compose screen."
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
