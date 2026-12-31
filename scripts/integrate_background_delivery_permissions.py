@@ -12,6 +12,7 @@ imports = [
 ("import androidx.activity.result.contract.ActivityResultContracts", "import androidx.activity.compose.rememberLauncherForActivityResult"),
 ("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.CircularProgressIndicator"),
 ("import androidx.compose.material3.TextButton", "import androidx.compose.material3.Text"),
+("import androidx.compose.runtime.setValue", "import androidx.compose.runtime.getValue"),
 ("import androidx.core.content.ContextCompat", "import androidx.compose.ui.unit.dp"),
 ]
 for imp, anchor in imports:
