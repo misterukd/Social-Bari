@@ -10,6 +10,8 @@ imports = [
     "import android.Manifest",
     "import android.content.pm.PackageManager",
     "import android.os.Build",
+    "import android.provider.Settings",
+    "import android.net.Uri",
     "import androidx.activity.compose.rememberLauncherForActivityResult",
     "import androidx.activity.result.contract.ActivityResultContracts",
     "import androidx.core.content.ContextCompat",
@@ -49,16 +51,22 @@ wizard = r'''
         }
     }
     var permissionIndex by remember(firebaseUser.uid) { mutableStateOf(0) }
+    var specialAccessStep by remember(firebaseUser.uid) { mutableStateOf(0) }
+    var specialAccessInFlight by remember(firebaseUser.uid) { mutableStateOf(false) }
+    val specialAccessLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        specialAccessInFlight = false
+        specialAccessStep = (specialAccessStep + 1).coerceAtMost(2)
+    }
     val nativePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
         permissionIndex = (permissionIndex + 1).coerceAtMost(permissionQueue.size)
     }
-    LaunchedEffect(firebaseUser.uid, permissionIndex) {
+    LaunchedEffect(firebaseUser.uid, permissionIndex, specialAccessStep, specialAccessInFlight) {
         if (!permissionPrefs.getBoolean("setup_completed", false)) {
-            if (permissionIndex >= permissionQueue.size) {
-                permissionPrefs.edit().putBoolean("setup_completed", true).apply()
-            } else {
+            if (permissionIndex < permissionQueue.size) {
                 val permission = permissionQueue[permissionIndex]
                 val granted = ContextCompat.checkSelfPermission(
                     permissionContext, permission
@@ -68,12 +76,94 @@ wizard = r'''
                 } else {
                     nativePermissionLauncher.launch(permission)
                 }
+            } else if (!specialAccessInFlight && specialAccessStep == 0) {
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(permissionContext)) {
+                    specialAccessInFlight = true
+                    specialAccessLauncher.launch(
+                        android.content.Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:" + permissionContext.packageName)
+                        )
+                    )
+                } else {
+                    specialAccessStep = 1
+                }
+            } else if (!specialAccessInFlight && specialAccessStep == 1) {
+                if (Build.VERSION.SDK_INT >= 34 &&
+                    !permissionContext.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+                ) {
+                    specialAccessInFlight = true
+                    specialAccessLauncher.launch(
+                        android.content.Intent(
+                            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            android.net.Uri.parse("package:" + permissionContext.packageName)
+                        )
+                    )
+                } else {
+                    specialAccessStep = 2
+                }
+            } else if (!specialAccessInFlight && specialAccessStep >= 2) {
+                permissionPrefs.edit().putBoolean("setup_completed", true).apply()
             }
         }
     }
     // SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_END
 '''
 source = source.replace(anchor, anchor + wizard, 1)
+
+
+# Make incoming-message Chat Heads persistent instead of showing a five-second preview.
+overlay = root / "app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt"
+if overlay.exists():
+    overlay_source = overlay.read_text(encoding="utf-8")
+    old_preview = '''        val intent = Intent(app, ChatHeadOverlayService::class.java)
+            .putExtra("conversationId", conversationId)
+            .putExtra("conversationTitle", title.ifBlank { "Chat" })
+            .putExtra("photoUrl", photoUrl)
+            .putExtra("messagePreview", message)
+            .putExtra("unreadCount", unread)
+            .putExtra("showMessagePreview", true)'''
+    new_preview = '''        val intent = Intent(app, ChatHeadOverlayService::class.java)
+            .putExtra("conversationId", conversationId)
+            .putExtra("conversationTitle", title.ifBlank { "Chat" })
+            .putExtra("photoUrl", photoUrl)
+            .putExtra("unreadCount", unread)
+            # No transient preview flag: create/update the persistent draggable bubble.'''
+    if old_preview in overlay_source:
+        overlay_source = overlay_source.replace(old_preview, new_preview, 1)
+    if '.putExtra("showMessagePreview", true)' in overlay_source:
+        raise SystemExit("Transient-only incoming Chat Head path still exists")
+    overlay.write_text(overlay_source, encoding="utf-8")
+
+# Keep message notifications in the notification shade until the user dismisses them.
+messaging = root / "app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+if messaging.exists():
+    msg = messaging.read_text(encoding="utf-8")
+    msg = msg.replace('''            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)''', '''            .setAutoCancel(false)
+            .setContentIntent(pendingIntent)''', 1)
+    if '.setAutoCancel(false)' not in msg:
+        raise SystemExit("Persistent message-notification setting was not applied")
+    messaging.write_text(msg, encoding="utf-8")
+
+# Surface token-sync failures in logs instead of silently hiding FCM registration errors.
+repo_file = root / "app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt"
+if repo_file.exists():
+    repo_source = repo_file.read_text(encoding="utf-8")
+    old_catch = '''        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun deleteOwnAccount'''
+    new_catch = '''        } catch (error: Exception) {
+            android.util.Log.w("SocialBariFCM", "Could not sync the signed-in user's FCM token", error)
+        }
+    }
+
+    suspend fun deleteOwnAccount'''
+    if old_catch in repo_source:
+        repo_source = repo_source.replace(old_catch, new_catch, 1)
+    repo_file.write_text(repo_source, encoding="utf-8")
 
 # Ensure manifest declares only the runtime permissions requested by this setup screen.
 manifest = root / "app/src/main/AndroidManifest.xml"
@@ -102,6 +192,9 @@ required = [
     "Manifest.permission.ACCESS_FINE_LOCATION",
     "permissionQueue",
     "setup_completed",
+    "ACTION_MANAGE_OVERLAY_PERMISSION",
+    "ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT",
+    "canUseFullScreenIntent()",
 ]
 for item in required:
     if item not in source:
