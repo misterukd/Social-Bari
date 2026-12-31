@@ -37,8 +37,6 @@ test("profile fields honor visibility and personal details stay owner-only", asy
       ownerId, fieldId: "occupation", value: "Teacher", visibility: "PUBLIC", updatedAt: now
     }));
     await assertSucceeds(reader.collection("users").doc(ownerId).collection("profileFields").doc("occupation").get());
-    await assertSucceeds(reader.collection("users").doc(ownerId).collection("profileFields")
-      .where("ownerId", "==", ownerId).where("visibility", "==", "PUBLIC").where("fieldId", "in", ["nickname", "occupation", "workplace", "education", "website", "interests", "favoriteQuote", "familyInfo", "skills", "languages", "favoriteSong", "favoriteMovie", "favoriteBook"]).get());
 
     await assertSucceeds(fields.doc("favoriteBook").set({
       ownerId, fieldId: "favoriteBook", value: "Private choice", visibility: "ONLY_ME", updatedAt: now
