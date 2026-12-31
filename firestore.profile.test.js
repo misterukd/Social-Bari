@@ -31,12 +31,17 @@ test("profile fields honor visibility and personal details stay owner-only", asy
     }));
     await assertSucceeds(reader.collection("users").doc(ownerId).collection("profileFields").doc("occupation").get());
     await assertSucceeds(reader.collection("users").doc(ownerId).collection("profileFields")
-      .where("ownerId", "==", ownerId).where("visibility", "==", "PUBLIC").get());
+      .where("ownerId", "==", ownerId).where("visibility", "==", "PUBLIC").where("fieldId", "in", ["nickname", "occupation", "workplace", "education", "website", "interests", "favoriteQuote", "familyInfo", "skills", "languages", "favoriteSong", "favoriteMovie", "favoriteBook"]).get());
 
     await assertSucceeds(fields.doc("favoriteBook").set({
       ownerId, fieldId: "favoriteBook", value: "Private choice", visibility: "ONLY_ME", updatedAt: now
     }));
     await assertFails(reader.collection("users").doc(ownerId).collection("profileFields").doc("favoriteBook").get());
+    // Even a legacy record incorrectly marked PUBLIC must never expose personal data.
+    await assertSucceeds(fields.doc("birthDate").set({
+      ownerId, fieldId: "birthDate", value: "1995-01-01", visibility: "PUBLIC", updatedAt: now
+    }));
+    await assertFails(reader.collection("users").doc(ownerId).collection("profileFields").doc("birthDate").get());
     await assertFails(reader.collection("users").doc(ownerId).collection("profileFields").doc("occupation").set({
       ownerId: readerId, fieldId: "occupation", value: "Injected", visibility: "PUBLIC", updatedAt: now
     }));
