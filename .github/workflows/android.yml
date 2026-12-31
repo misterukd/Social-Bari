@@ -930,7 +930,7 @@ jobs:
         run: |
           python3 scripts/integrate_overlay_chat_heads.py source/socialbari_work
           grep -Fq 'ChatHeadOverlayController.open(chatHeadContext, conv.id, title, photo.orEmpty())' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
-          grep -Fq 'ChatHeadOverlayController.openFromIncomingMessage(' source/socialbari_work/app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt
+          grep -Fq 'ChatHeadOverlayController.showIncomingPreview(' source/socialbari_work/app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt
           grep -Fq 'android.permission.SYSTEM_ALERT_WINDOW' source/socialbari_work/app/src/main/AndroidManifest.xml
           grep -Fq 'TYPE_APPLICATION_OVERLAY' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
           echo 'Verified manual Open chat head permission flow and system overlay service.'
