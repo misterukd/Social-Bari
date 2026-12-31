@@ -15,13 +15,14 @@ test("profile fields honor visibility and personal details stay owner-only", asy
     const ownerId = "profile_owner_1";
     const readerId = "profile_reader_1";
     const now = new Date(Date.now() - 1000);
-    await env.withSecurityRulesDisabled(async ({ firestore }) => {
-      await firestore().collection("users").doc(ownerId).set({
+    await env.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await adminDb.collection("users").doc(ownerId).set({
         userId: ownerId, fullName: "Profile Owner", username: "profile_owner",
         profileVisibility: "PUBLIC", birthDate: "1995-01-01", friendsCount: 0, followersCount: 0, followingCount: 0,
         onboardingComplete: true, createdAt: now, updatedAt: now
       });
-      await firestore().collection("users").doc(ownerId).collection("profileFields").doc("birthDate").set({
+      await adminDb.collection("users").doc(ownerId).collection("profileFields").doc("birthDate").set({
         ownerId, fieldId: "birthDate", value: "1995-01-01", visibility: "PUBLIC", updatedAt: now
       });
     });
