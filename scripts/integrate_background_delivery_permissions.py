@@ -11,6 +11,7 @@ imports = [
     "import android.content.pm.PackageManager",
     "import android.os.Build",
     "import android.app.NotificationManager",
+    "import android.os.PowerManager",
     "import android.provider.Settings",
     "import androidx.activity.compose.rememberLauncherForActivityResult",
     "import androidx.activity.result.contract.ActivityResultContracts",
@@ -63,6 +64,8 @@ wizard = r'''
     val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(permissionContext)
     val fullScreenGranted = Build.VERSION.SDK_INT < 34 ||
         (permissionContext.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true)
+    val batteryOptimizationExempt = Build.VERSION.SDK_INT < 23 ||
+        (permissionContext.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(permissionContext.packageName) == true)
 
     LaunchedEffect(firebaseUser.uid) {
         if (!permissionPrefs.getBoolean("setup_completed", false)) showPermissionWizard = true
@@ -77,9 +80,10 @@ wizard = r'''
                     Text("Allow the permissions needed for Messenger, calls, friends, posts, video and nearby features.")
                     Spacer(Modifier.height(10.dp))
                     Text("App permissions: $runtimePermissionSummary")
-                    Text("Special access: Display over other apps (Chat Heads) and Full-screen call alerts.")
+                    Text("Special access: Display over other apps (Chat Heads), Full-screen call alerts and Battery Optimization exemption for reliable background delivery.")
+                    Text("Background Autostart: open App info and enable Autostart if your phone provides that option. The exact switch depends on the phone brand.")
                     Spacer(Modifier.height(8.dp))
-                    Text("Photos and videos will use Android Photo Picker when you choose media; Social Bari does not need unrestricted file access.")
+                    Text("Photos and videos: Android Photo Picker will let you select media without granting broad storage access.")
                     Spacer(Modifier.height(8.dp))
                     Text("You can skip any permission. Features that need a declined permission may not work until you enable it.")
                 }
@@ -111,6 +115,24 @@ wizard = r'''
                         }
                     }) { Text(if (fullScreenGranted) "Full-screen calls: Allowed" else "Allow full-screen calls (Settings)") }
                     TextButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= 23 && !batteryOptimizationExempt) {
+                            runCatching {
+                                permissionContext.startActivity(Intent(
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    android.net.Uri.parse("package:" + permissionContext.packageName)
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                    }) { Text(if (batteryOptimizationExempt) "Background battery access: Allowed" else "Allow background battery access (Settings)") }
+                    TextButton(onClick = {
+                        runCatching {
+                            permissionContext.startActivity(Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + permissionContext.packageName)
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }) { Text("Open App info (Autostart settings)") }
+                    TextButton(onClick = {
                         permissionPrefs.edit().putBoolean("setup_completed", true).apply()
                         showPermissionWizard = false
                     }) { Text("Continue to Social Bari") }
@@ -134,6 +156,7 @@ if manifest.exists():
         "android.permission.READ_CONTACTS",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     ]:
         tag = f'<uses-permission android:name="{permission}" />'
         if permission not in m:
@@ -148,8 +171,12 @@ required = [
     "Allow app permissions together",
     "Settings.ACTION_MANAGE_OVERLAY_PERMISSION",
     "Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT",
+    "Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "Settings.ACTION_APPLICATION_DETAILS_SETTINGS",
     "Manifest.permission.READ_CONTACTS",
     "Manifest.permission.ACCESS_FINE_LOCATION",
+    "batteryOptimizationExempt",
+    "Open App info (Autostart settings)",
     "setup_completed",
 ]
 for item in required:
