@@ -109,7 +109,7 @@ menu = '''                                    }
                                         })
                                         DropdownMenuItem(text = { androidx.compose.material3.Text("Open chat head") }, onClick = {
                                             showFriendActions = false
-                                            ChatHeadOverlayController.open(chatHeadContext, conv.id, title)
+                                            ChatHeadOverlayController.open(chatHeadContext, conv.id, title, photo.orEmpty())
                                         })
                                         DropdownMenuItem(text = { androidx.compose.material3.Text("Mark as unread") }, onClick = {
                                             showFriendActions = false
