@@ -79,15 +79,17 @@ provider = """
         val socialBariBaseDensity = LocalDensity.current
         CompositionLocalProvider(
             LocalDensity provides Density(
-                density = socialBariBaseDensity.density * 0.92f,
+                density = socialBariBaseDensity.density,
                 fontScale = socialBariBaseDensity.fontScale * 0.92f
             )
         ) {
 """
 s = s[:row_at] + provider + s[row_at:row_close] + "\n        }" + s[row_close:]
 
-if s.count("CompositionLocalProvider(") != 1 or s.count("socialBariBaseDensity.density * 0.92f") != 1:
-    raise SystemExit("Compact density wrapper validation failed.")
+if s.count("CompositionLocalProvider(") != 1 or s.count("fontScale = socialBariBaseDensity.fontScale * 0.92f") != 1:
+    raise SystemExit("Facebook-like font scale validation failed.")
+if "density = socialBariBaseDensity.density," not in s:
+    raise SystemExit("Layout/icon density must remain unchanged.")
 
 main_activity.write_text(s, encoding="utf-8")
-print("Applied 92% compact UI scale to header, screens, cards, icons, text, and bottom navigation.")
+print("Applied Facebook-like 92% text scale only; layout, icons, touch targets and navigation density remain unchanged.")
