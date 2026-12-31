@@ -5,7 +5,7 @@ import sys
 root = Path(sys.argv[1])
 
 def is_blue(expr):
-    if re.search(r"Color\.Blue|BariBlue|colorScheme\.primary", expr):
+    if re.search(r"Color\.(?:Blue|Cyan|LightBlue)|BariBlue|LightOutline(?:Variant)?|colorScheme\.(?:primary|outline(?:Variant)?)", expr):
         return True
     for value in re.findall(r"Color\(0xFF([0-9A-Fa-f]{6})\)", expr):
         red, green, blue = (int(value[i:i+2], 16) for i in (0, 2, 4))
