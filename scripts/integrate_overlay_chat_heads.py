@@ -341,15 +341,17 @@ if controller_import not in fcm_text:
     )
 if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
     anchor = '        val previewEnabled = notificationPrefs?.notificationPreviewEnabled ?: true\n'
-    call = """        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true
-        if (bubbleEnabled && data["type"] == "CHAT_MESSAGE" && conversationId.isNotBlank()) {
+    # The notification-controls integration already declares bubbleEnabled.
+    # Add only the overlay invocation after that existing preference declaration.
+    anchor = '        val bubbleEnabled = notificationPrefs?.chatBubblesEnabled ?: true\\n'
+    call = """        if (bubbleEnabled && data["type"] == "CHAT_MESSAGE" && conversationId.isNotBlank()) {
             ChatHeadOverlayController.openFromIncomingMessage(
                 applicationContext, conversationId, title, data["avatarUrl"].orEmpty()
             )
         }
 """
     if anchor not in fcm_text:
-        raise SystemExit("FCM notification preference insertion point missing")
+        raise SystemExit("FCM chat-bubble preference declaration missing")
     fcm_text = fcm_text.replace(anchor, anchor + call, 1)
 fcm.write_text(fcm_text, encoding="utf-8")
 if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
