@@ -483,8 +483,8 @@ if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
         raise SystemExit("FCM chat-bubble preference declaration missing")
     fcm_text = fcm_text.replace(anchor, anchor + call, 1)
 fcm.write_text(fcm_text, encoding="utf-8")
-if "ChatHeadOverlayController.openFromIncomingMessage(" not in fcm_text:
-    raise SystemExit("Automatic incoming-message chat head hook was not installed")
+if "ChatHeadOverlayController.showIncomingPreview(" not in fcm_text:
+    raise SystemExit("Automatic incoming-message preview hook was not installed")
 
 # The long-press menu is injected by add_messenger_friend_chat_actions.py earlier in the workflow.
 # Import the overlay controller there so its Open chat head action resolves at compile time.
