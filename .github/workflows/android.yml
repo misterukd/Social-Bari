@@ -1221,6 +1221,9 @@ jobs:
       - name: Apply app-wide compact UI scale
         run: python3 scripts/apply_compact_ui_scale.py
 
+      - name: Show centered Social Bari logo while authenticated profile loads
+        run: python3 scripts/apply_centered_logo_loading.py
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
