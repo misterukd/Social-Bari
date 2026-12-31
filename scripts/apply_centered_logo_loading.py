@@ -21,7 +21,7 @@ imports = [
 ]
 for statement in imports:
     if statement not in source:
-        package_line = source.find("\\n")
+        package_line = source.find("\n")
         if package_line < 0:
             raise SystemExit("Could not locate Kotlin package declaration")
         source = source[:package_line + 1] + statement + "\\n" + source[package_line + 1:]
