@@ -132,6 +132,26 @@ new = "contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, b
 if old in s:
     s = s.replace(old, new, 1)
 
+# Make the composer value-change lambda explicitly return Unit. Its final
+# conditional otherwise becomes an if-expression under the current Kotlin compiler.
+old = '''                    onValueChange = {
+                        if (it.length <= 2000) {
+                            draft = it
+                            conv?.let { c -> viewModel.onTypingChanged(c.id, it.isNotBlank()) }
+                        }
+                    },'''
+new = '''                    onValueChange = {
+                        if (it.length <= 2000) {
+                            draft = it
+                            conv?.let { c -> viewModel.onTypingChanged(c.id, it.isNotBlank()) }
+                        }
+                        Unit
+                    },'''
+if old in s:
+    s = s.replace(old, new, 1)
+elif 'onValueChange = {\\n                        if (it.length <= 2000)' not in s and '                        Unit\\n                    },' not in s:
+    raise SystemExit("Composer onValueChange lambda anchor missing")
+
 screen.write_text(s, encoding="utf-8")
 
 # Keep the inbox observer's per-user filter in place. Do not alter Firebase Rules.
