@@ -14,6 +14,7 @@ imports = [
     ("import android.provider.Settings", "import android.app.NotificationManager"),
     ("import androidx.activity.compose.rememberLauncherForActivityResult", "import androidx.activity.compose.setContent"),
     ("import androidx.activity.result.contract.ActivityResultContracts", "import androidx.activity.compose.rememberLauncherForActivityResult"),
+    ("import androidx.core.content.ContextCompat", "import androidx.activity.result.contract.ActivityResultContracts"),
     ("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.CircularProgressIndicator"),
     ("import androidx.compose.material3.TextButton", "import androidx.compose.material3.Text"),
     ("import androidx.compose.runtime.setValue", "import androidx.compose.runtime.getValue"),
@@ -78,6 +79,7 @@ for needle in [
     "Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT",
     "socialbari_delivery_permissions",
     "import androidx.compose.runtime.setValue",
+    "import androidx.core.content.ContextCompat",
 ]:
     if needle not in s:
         raise SystemExit("Background delivery permission integration missing: " + needle)
