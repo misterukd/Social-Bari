@@ -36,6 +36,7 @@ if "var chatHeadConversation by remember" not in part:
         raise SystemExit("Messenger inbox state anchor missing")
     part = part.replace(anchor, anchor + '''
     var chatHeadConversation by remember { mutableStateOf<Conversation?>(null) }
+    val chatHeadContext = LocalContext.current
     val managementDb = remember { FirebaseFirestore.getInstance() }
 ''', 1)
 
@@ -107,7 +108,7 @@ menu = '''                                    }
                                         })
                                         DropdownMenuItem(text = { androidx.compose.material3.Text("Open chat head") }, onClick = {
                                             showFriendActions = false
-                                            chatHeadConversation = conv
+                                            ChatHeadOverlayController.open(chatHeadContext, conv.id, title)
                                         })
                                         DropdownMenuItem(text = { androidx.compose.material3.Text("Mark as unread") }, onClick = {
                                             showFriendActions = false
