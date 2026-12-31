@@ -478,15 +478,17 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (
         request.auth.uid == userId ||
-        existing().profileVisibility == 'PUBLIC' ||
-        (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId)) ||
-        isAdmin()
+        isAdmin() ||
+        (!existing().keys().hasAny(['birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress']) &&
+          (existing().profileVisibility == 'PUBLIC' ||
+           (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId))))
       );
 
       allow list: if isSignedIn() && (
         resource.data.userId == request.auth.uid ||
-        resource.data.profileVisibility == 'PUBLIC' ||
-        isAdmin()
+        isAdmin() ||
+        (!resource.data.keys().hasAny(['birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress']) &&
+          resource.data.profileVisibility == 'PUBLIC')
       );
 
       allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
