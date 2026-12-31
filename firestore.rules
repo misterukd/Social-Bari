@@ -478,15 +478,17 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (
         request.auth.uid == userId ||
-        existing().profileVisibility == 'PUBLIC' ||
-        (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId)) ||
-        isAdmin()
+        isAdmin() ||
+        (!existing().keys().hasAny(['birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress']) &&
+          (existing().profileVisibility == 'PUBLIC' ||
+           (existing().profileVisibility == 'FRIENDS' && areFriends(request.auth.uid, userId))))
       );
 
       allow list: if isSignedIn() && (
         resource.data.userId == request.auth.uid ||
-        resource.data.profileVisibility == 'PUBLIC' ||
-        isAdmin()
+        isAdmin() ||
+        (!resource.data.keys().hasAny(['birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress']) &&
+          resource.data.profileVisibility == 'PUBLIC')
       );
 
       allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
@@ -533,23 +535,71 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
+      // Extended profile fields are isolated from the public user document.
+      // Personal details remain in an owner-only private document.
+      match /profileFields/{fieldId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(fieldId) && (
+          request.auth.uid == userId ||
+          (resource.data.ownerId == userId &&
+          resource.data.fieldId in ['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook'] && (
+            resource.data.visibility == 'PUBLIC' ||
+            (resource.data.visibility == 'FRIENDS' && areFriends(request.auth.uid, userId))
+          ))
+        );
+        allow list: if isSignedIn() && (
+          request.auth.uid == userId ||
+          (resource.data.ownerId == userId &&
+          resource.data.fieldId in ['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook'] && (
+            resource.data.visibility == 'PUBLIC' ||
+            (resource.data.visibility == 'FRIENDS' && areFriends(request.auth.uid, userId))
+          ))
+        );
+        allow create, update: if isSignedIn() && request.auth.uid == userId &&
+          fieldId in ['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook'] &&
+          incoming().keys().hasOnly(['ownerId', 'fieldId', 'value', 'visibility', 'updatedAt']) &&
+          incoming().ownerId == userId && incoming().fieldId == fieldId &&
+          incoming().value is string && incoming().value.size() <= 500 &&
+          incoming().visibility in ['PUBLIC', 'FRIENDS', 'ONLY_ME'] &&
+          incoming().updatedAt is timestamp;
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+
       match /private/{docId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
         allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
         allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
-                         incoming().userId == request.auth.uid &&
-                         incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
-                         isValidPrivateAccountInfo(incoming());
+                         (docId == 'profileDetails'
+                           ? incoming().userId == request.auth.uid &&
+                             incoming().keys().hasAll(['userId', 'updatedAt']) &&
+                             incoming().keys().hasOnly(['userId', 'birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'updatedAt']) &&
+                             incoming().updatedAt is timestamp &&
+                             (!('birthDate' in incoming()) || (incoming().birthDate is string && incoming().birthDate.size() <= 10)) &&
+                             (!('gender' in incoming()) || (incoming().gender is string && incoming().gender.size() <= 40)) &&
+                             (!('maritalStatus' in incoming()) || (incoming().maritalStatus is string && incoming().maritalStatus.size() <= 40)) &&
+                             (!('bloodGroup' in incoming()) || (incoming().bloodGroup is string && incoming().bloodGroup.size() <= 5)) &&
+                             (!('permanentAddress' in incoming()) || (incoming().permanentAddress is string && incoming().permanentAddress.size() <= 240))
+                           : incoming().userId == request.auth.uid &&
+                             incoming().keys().hasAll(['userId', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                             incoming().keys().hasOnly(['userId', 'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'createdAt', 'updatedAt']) &&
+                             isValidPrivateAccountInfo(incoming()));
 
         allow update: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId &&
-                         isValidPrivateAccountInfo(incoming()) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly([
-                           'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
-                         ]);
+                         (docId == 'profileDetails'
+                           ? incoming().userId == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['birthDate', 'gender', 'maritalStatus', 'bloodGroup', 'permanentAddress', 'updatedAt']) &&
+                             incoming().updatedAt is timestamp &&
+                             (!('birthDate' in incoming()) || (incoming().birthDate is string && incoming().birthDate.size() <= 10)) &&
+                             (!('gender' in incoming()) || (incoming().gender is string && incoming().gender.size() <= 40)) &&
+                             (!('maritalStatus' in incoming()) || (incoming().maritalStatus is string && incoming().maritalStatus.size() <= 40)) &&
+                             (!('bloodGroup' in incoming()) || (incoming().bloodGroup is string && incoming().bloodGroup.size() <= 5)) &&
+                             (!('permanentAddress' in incoming()) || (incoming().permanentAddress is string && incoming().permanentAddress.size() <= 240))
+                           : isValidPrivateAccountInfo(incoming()) &&
+                             incoming().userId == existing().userId &&
+                             incoming().createdAt == existing().createdAt &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'email', 'birthDate', 'fcmToken', 'preferredLanguage', 'themeMode', 'updatedAt'
+                             ]));
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
       }
