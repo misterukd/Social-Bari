@@ -24,7 +24,7 @@ for statement in imports:
         package_line = source.find("\n")
         if package_line < 0:
             raise SystemExit("Could not locate Kotlin package declaration")
-        source = source[:package_line + 1] + statement + "\\n" + source[package_line + 1:]
+        source = source[:package_line + 1] + statement + "\n" + source[package_line + 1:]
 
 old = """        UiState.Loading -> {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -53,7 +53,7 @@ source = source.replace(old, new, 1)
 
 # The loading branch no longer uses the spinner.
 if source.count("CircularProgressIndicator") == 1:
-    source = source.replace("import androidx.compose.material3.CircularProgressIndicator\\n", "")
+    source = source.replace("import androidx.compose.material3.CircularProgressIndicator\n", "")
 elif "CircularProgressIndicator" in source:
     raise SystemExit("Unexpected additional CircularProgressIndicator usage; refusing to remove imports blindly")
 
