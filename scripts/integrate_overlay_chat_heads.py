@@ -239,7 +239,7 @@ permissions = [
     '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
 ]
 manifest_start = m.find("<manifest")
-manifest_line_end = m.find("\\n", manifest_start)
+manifest_line_end = m.find("\n", manifest_start)
 for permission in permissions:
     name = permission.split('"')[1]
     if name not in m:
