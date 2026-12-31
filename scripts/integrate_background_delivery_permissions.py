@@ -156,7 +156,7 @@ if repo_file.exists():
 
     suspend fun deleteOwnAccount'''
     new_catch = '''        } catch (error: Exception) {
-            android.util.Log.w("SocialBariFCM", "Could not sync the signed-in user's FCM token", error)
+            android.util.Log.w("SocialBariFCM", "Could not sync the signed-in account FCM token", error)
         }
     }
 
