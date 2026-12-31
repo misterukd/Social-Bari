@@ -4,6 +4,13 @@ import json, sys
 root = Path(sys.argv[1])
 repo = root / "app/src/main/java/com/example/data/repository/AuthAndProfileRepository.kt"
 source = repo.read_text(encoding="utf-8")
+for statement in [
+    "import kotlinx.coroutines.async",
+    "import kotlinx.coroutines.awaitAll",
+    "import kotlinx.coroutines.coroutineScope",
+]:
+    if statement not in source:
+        source = source.replace("import kotlinx.coroutines.CancellationException\\n", "import kotlinx.coroutines.CancellationException\\n" + statement + "\\n", 1)
 old = '''                        val fieldsRef = db.collection("users").document(userId).collection("profileFields")
                         // Never request personal identifiers from another user's field collection,
                         // even if an old record accidentally carries PUBLIC/FRIENDS visibility.
@@ -26,9 +33,9 @@ new = '''                        val fieldsRef = db.collection("users").document
                         val publicFieldIds = listOf("nickname", "occupation", "workplace", "education", "website", "interests", "favoriteQuote", "familyInfo", "skills", "languages", "favoriteSong", "favoriteMovie", "favoriteBook")
                         val fieldDocs = try {
                             if (isOwner) fieldsRef.get().await().documents
-                            else kotlinx.coroutines.coroutineScope {
+                            else coroutineScope {
                                 publicFieldIds.map { fieldId ->
-                                    kotlinx.coroutines.async {
+                                    async {
                                         try {
                                             fieldsRef.document(fieldId).get().await().takeIf { it.exists() }
                                         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
