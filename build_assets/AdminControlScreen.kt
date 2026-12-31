@@ -331,12 +331,39 @@ fun AdminControlScreen(onBack: () -> Unit) {
                             }
                         }
                     } else Text("Only the Owner can review payments.")
-                    else -> if (owner) LazyColumn {
-                        items(logs, key = { it["id"].toString() }) { item ->
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Text(item["action"]?.toString() ?: "Admin action")
-                                    Text("Target: ${item["targetUid"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                    else -> if (owner) {
+                        var auditFilter by remember { mutableStateOf("") }
+                        Text("Admin Activity Log", style = MaterialTheme.typography.titleMedium)
+                        Text("Recent administrative actions • latest 50 records", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = auditFilter,
+                            onValueChange = { auditFilter = it },
+                            label = { Text("Search action, user UID or details") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        val filteredLogs = logs.filter { item ->
+                            val needle = auditFilter.trim().lowercase()
+                            needle.isBlank() ||
+                                listOf(item["action"], item["targetUid"], item["actorUid"], item["details"])
+                                    .any { it?.toString()?.lowercase()?.contains(needle) == true }
+                        }.sortedByDescending { item ->
+                            (item["createdAt"] as? com.google.firebase.Timestamp)?.toDate()?.time ?: 0L
+                        }
+                        if (filteredLogs.isEmpty()) {
+                            Text("No matching activity records.", style = MaterialTheme.typography.bodySmall)
+                        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(filteredLogs, key = { it["id"].toString() }) { item ->
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(item["action"]?.toString() ?: "Admin action", style = MaterialTheme.typography.titleSmall)
+                                        Text("Target UID: ${item["targetUid"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Performed by: ${item["actorUid"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                                        val details = item["details"]?.toString().orEmpty()
+                                        if (details.isNotBlank()) Text("Details: $details", style = MaterialTheme.typography.bodySmall)
+                                        val created = item["createdAt"] as? com.google.firebase.Timestamp
+                                        Text("Time: ${created?.toDate()?.toString() ?: "Not available"}", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }
