@@ -230,11 +230,21 @@ class ChatHeadOverlayService : Service() {
 ''', encoding="utf-8")
 
 m = manifest.read_text(encoding="utf-8")
-if "android.permission.SYSTEM_ALERT_WINDOW" not in m:
-    m = m.replace("<manifest", '<manifest', 1)
-    insert = '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n'
-    pos = m.find("\n", m.find("<manifest"))
-    m = m[:pos+1] + insert + m[pos+1:]
+# Overlay chat heads run as a foreground service. Android 14+ also requires
+# an explicit foreground-service type; specialUse is the applicable category
+# for a user-requested persistent floating chat-head overlay.
+permissions = [
+    '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+    '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+    '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
+]
+manifest_start = m.find("<manifest")
+manifest_line_end = m.find("\\n", manifest_start)
+for permission in permissions:
+    name = permission.split('"')[1]
+    if name not in m:
+        m = m[:manifest_line_end+1] + permission + "\\n" + m[manifest_line_end+1:]
+        manifest_line_end += len(permission) + 1
 if 'android:name=".ui.messenger.ChatHeadOverlayService"' not in m:
     app_end = m.find("<application")
     if app_end < 0: raise SystemExit("Manifest application tag missing")
@@ -244,7 +254,12 @@ if 'android:name=".ui.messenger.ChatHeadOverlayService"' not in m:
     m = m[:close] + '''        <service
             android:name=".ui.messenger.ChatHeadOverlayService"
             android:exported="false"
-            android:stopWithTask="false" />
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-requested floating chat head overlay for Messenger conversations" />
+        </service>
 ''' + m[close:]
 manifest.write_text(m, encoding="utf-8")
 
@@ -285,6 +300,10 @@ activity.write_text(a, encoding="utf-8")
 
 checks = [
     "android.permission.SYSTEM_ALERT_WINDOW" in m,
+    "android.permission.FOREGROUND_SERVICE" in m,
+    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" in m,
+    'android:foregroundServiceType="specialUse"' in m,
+    "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" in m,
     'android:name=".ui.messenger.ChatHeadOverlayService"' in m,
     "Settings.ACTION_MANAGE_OVERLAY_PERMISSION" in service.read_text(encoding="utf-8"),
     "TYPE_APPLICATION_OVERLAY" in service.read_text(encoding="utf-8"),
