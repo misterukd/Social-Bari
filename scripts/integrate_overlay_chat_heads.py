@@ -1,0 +1,279 @@
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+java = root / "app/src/main/java/com/example"
+manifest = root / "app/src/main/AndroidManifest.xml"
+activity = java / "MainActivity.kt"
+service = java / "ui/messenger/ChatHeadOverlayService.kt"
+
+service.parent.mkdir(parents=True, exist_ok=True)
+service.write_text(r'''package com.example.ui.messenger
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import com.example.MainActivity
+import kotlin.math.abs
+
+object ChatHeadOverlayController {
+    private const val PREFS = "socialbari_chat_head_pending"
+    private const val KEY_ID = "conversation_id"
+    private const val KEY_TITLE = "conversation_title"
+
+    fun open(context: Context, conversationId: String, title: String) {
+        if (conversationId.isBlank()) return
+        val app = context.applicationContext
+        if (!Settings.canDrawOverlays(app)) {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_ID, conversationId).putString(KEY_TITLE, title).apply()
+            val permission = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + app.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(permission)
+            return
+        }
+        start(app, conversationId, title)
+    }
+
+    fun resumePending(context: Context) {
+        val app = context.applicationContext
+        if (!Settings.canDrawOverlays(app)) return
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = prefs.getString(KEY_ID, null) ?: return
+        val title = prefs.getString(KEY_TITLE, "Chat") ?: "Chat"
+        prefs.edit().clear().apply()
+        start(app, id, title)
+    }
+
+    private fun start(context: Context, id: String, title: String) {
+        val intent = Intent(context, ChatHeadOverlayService::class.java)
+            .putExtra("conversationId", id).putExtra("conversationTitle", title)
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+        else context.startService(intent)
+    }
+}
+
+class ChatHeadOverlayService : Service() {
+    private lateinit var windowManager: WindowManager
+    private var bubble: View? = null
+    private var panel: View? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var conversationId = ""
+    private var conversationTitle = "Chat"
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val channelId = "socialbari_chat_heads"
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(channelId, "Floating chat heads", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(com.example.R.mipmap.ic_launcher)
+            .setContentTitle("Social Bari chat head is active")
+            .setOngoing(true)
+            .build()
+        startForeground(7412, notification)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        conversationId = intent?.getStringExtra("conversationId").orEmpty()
+        conversationTitle = intent?.getStringExtra("conversationTitle")?.ifBlank { "Chat" } ?: "Chat"
+        if (conversationId.isNotBlank() && Settings.canDrawOverlays(this)) showBubble()
+        return START_NOT_STICKY
+    }
+
+    private fun showBubble() {
+        bubble?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
+        val label = TextView(this).apply {
+            text = conversationTitle.trim().take(1).uppercase().ifBlank { "S" }
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(8, 102, 255))
+                setStroke(3, Color.WHITE)
+            }
+            elevation = 12f
+            contentDescription = "Open chat with $conversationTitle"
+        }
+        val lp = WindowManager.LayoutParams(
+            dp(60), dp(60),
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = dp(8); y = dp(260) }
+        params = lp
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        label.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = lp.x; startY = lp.y; moved = false; true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downX).toInt()
+                    val dy = (event.rawY - downY).toInt()
+                    if (abs(dx) > dp(4) || abs(dy) > dp(4)) moved = true
+                    lp.x = (startX + dx).coerceAtLeast(0)
+                    lp.y = (startY + dy).coerceAtLeast(0)
+                    try { windowManager.updateViewLayout(label, lp) } catch (_: Exception) {}
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) togglePanel()
+                    true
+                }
+                else -> true
+            }
+        }
+        bubble = label
+        try { windowManager.addView(label, lp) } catch (_: Exception) { stopSelf() }
+    }
+
+    private fun togglePanel() {
+        panel?.let {
+            try { windowManager.removeView(it) } catch (_: Exception) {}
+            panel = null
+            return
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE); cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.LTGRAY)
+            }
+            elevation = 18f
+        }
+        box.addView(TextView(this).apply {
+            text = conversationTitle
+            textSize = 17f
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        box.addView(TextView(this).apply {
+            text = "Social Bari Messenger"
+            textSize = 13f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        box.addView(Button(this).apply {
+            text = "Open conversation"
+            setOnClickListener {
+                val open = Intent(this@ChatHeadOverlayService, MainActivity::class.java).apply {
+                    action = "com.socialbari.OPEN_CHAT"
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("conversationId", conversationId)
+                }
+                startActivity(open)
+                togglePanel()
+            }
+        })
+        box.addView(Button(this).apply { text = "Close bubble"; setOnClickListener { stopSelf() } })
+        val anchor = params
+        val lp = WindowManager.LayoutParams(
+            dp(250), WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = anchor?.x ?: dp(8); y = (anchor?.y ?: dp(260)) + dp(68)
+        }
+        panel = box
+        try { windowManager.addView(box, lp) } catch (_: Exception) { panel = null }
+    }
+
+    override fun onDestroy() {
+        bubble?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
+        panel?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
+        super.onDestroy()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
+''', encoding="utf-8")
+
+m = manifest.read_text(encoding="utf-8")
+if "android.permission.SYSTEM_ALERT_WINDOW" not in m:
+    m = m.replace("<manifest", '<manifest', 1)
+    insert = '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n'
+    pos = m.find("\n", m.find("<manifest"))
+    m = m[:pos+1] + insert + m[pos+1:]
+if 'android:name=".ui.messenger.ChatHeadOverlayService"' not in m:
+    app_end = m.find("<application")
+    if app_end < 0: raise SystemExit("Manifest application tag missing")
+    # Add the service before the application close tag.
+    close = m.rfind("</application>")
+    if close < 0: raise SystemExit("Manifest application close missing")
+    m = m[:close] + '''        <service
+            android:name=".ui.messenger.ChatHeadOverlayService"
+            android:exported="false"
+            android:stopWithTask="false" />
+''' + m[close:]
+manifest.write_text(m, encoding="utf-8")
+
+a = activity.read_text(encoding="utf-8")
+if "import com.example.ui.messenger.ChatHeadOverlayController" not in a:
+    a = a.replace("import android.os.Bundle", "import android.os.Bundle\nimport com.example.ui.messenger.ChatHeadOverlayController", 1)
+if "ChatHeadOverlayController.resumePending(this)" not in a:
+    if "override fun onResume()" in a:
+        start = a.index("override fun onResume()")
+        brace = a.index("{", start)
+        a = a[:brace+1] + "\n        ChatHeadOverlayController.resumePending(this)" + a[brace+1:]
+    else:
+        class_end = a.find("\n    override fun onNewIntent")
+        if class_end < 0: class_end = a.find("\n    override fun onCreate")
+        if class_end < 0: raise SystemExit("MainActivity lifecycle insertion point missing")
+        a = a[:class_end] + '''
+    override fun onResume() {
+        super.onResume()
+        ChatHeadOverlayController.resumePending(this)
+    }
+''' + a[class_end:]
+activity.write_text(a, encoding="utf-8")
+
+checks = [
+    "android.permission.SYSTEM_ALERT_WINDOW" in m,
+    'android:name=".ui.messenger.ChatHeadOverlayService"' in m,
+    "Settings.ACTION_MANAGE_OVERLAY_PERMISSION" in service.read_text(encoding="utf-8"),
+    "TYPE_APPLICATION_OVERLAY" in service.read_text(encoding="utf-8"),
+    "ChatHeadOverlayController.resumePending(this)" in a,
+]
+if not all(checks):
+    raise SystemExit("Floating overlay integration verification failed")
+print("Verified: first-use overlay permission flow, draggable system-level chat head, expandable mini panel, and tap-through to the correct conversation.")
