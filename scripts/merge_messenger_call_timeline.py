@@ -72,6 +72,21 @@ if extra_close in s:
 elif correct_branch not in s:
     raise SystemExit("Timeline message-to-call branch structure anchor missing")
 
+# The unified timeline adds an if/else inside the LazyColumn item. The
+# original two separate items had one additional scope boundary; close the
+# enclosing when expression before rendering the reply preview/composer.
+preview_anchor = '''            }
+
+            if (replyingTo != null) {'''
+preview_fixed = '''            }
+            }
+
+            if (replyingTo != null) {'''
+if preview_anchor in s:
+    s = s.replace(preview_anchor, preview_fixed, 1)
+elif preview_fixed not in s:
+    raise SystemExit("Timeline success/when closing-brace anchor missing")
+
 # Preserve the original reply-preview conditional; this timeline change does not need to rewrite it.
 
 if 'items(visibleMessages, key = { it.id })' in s or 'items(inlineCallEvents, key = { "call_" + it.id })' in s:
