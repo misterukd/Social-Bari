@@ -1294,6 +1294,9 @@ jobs:
           python3 scripts/patch_messenger_brand_icon.py source/socialbari_work
 
 
+      - name: Add non-destructive Profile Photos and Videos tabs
+        run: python3 scripts/add_profile_media_tabs.py source/socialbari_work
+
       - name: Apply Facebook-inspired Social Bari Feed layout
         run: python3 scripts/apply_facebook_feed_layout.py source/socialbari_work
 
