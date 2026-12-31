@@ -35,6 +35,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
     var reports by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var staff by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var subscriptions by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var payments by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var logs by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var targetUid by remember { mutableStateOf("") }
     var staffRole by remember { mutableStateOf("MODERATOR") }
@@ -71,6 +72,9 @@ fun AdminControlScreen(onBack: () -> Unit) {
                     }
                     subscriptions = db.collection("subscriptions").limit(100).get().await().documents.map { d ->
                         d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
+                    }
+                    payments = db.collection("payment_requests").whereEqualTo("status", "PENDING").limit(100).get().await().documents.map { d ->
+                        d.data.orEmpty().toMutableMap().apply { put("id", d.id) }
                     }
 
                     // Reconcile private subscription entitlements with the minimal public
@@ -136,7 +140,7 @@ fun AdminControlScreen(onBack: () -> Unit) {
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             if (role != "NONE" && role != "CHECKING") {
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
-                    listOf("Overview", "Users", "Reports", "Staff", "Subscriptions", "Audit").forEachIndexed { i, title ->
+                    listOf("Overview", "Users", "Reports", "Staff", "Subscriptions", "Payments", "Audit").forEachIndexed { i, title ->
                         Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title, maxLines = 1) })
                     }
                 }
@@ -277,6 +281,56 @@ fun AdminControlScreen(onBack: () -> Unit) {
                             finally { busy = false }
                         } }) { Text("Revoke subscription") }
                     } else Text("Only the Owner can manage subscriptions.")
+                    5 -> if (owner) {
+                        Text("Payment Requests • Owner only", style = MaterialTheme.typography.titleMedium)
+                        Text("Only pending bKash/Nagad requests are shown. Approval or rejection is recorded in the audit log.", style = MaterialTheme.typography.bodySmall)
+                        if (payments.isEmpty()) {
+                            Text("No pending payment requests.")
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(payments, key = { it["id"].toString() }) { payment ->
+                                    val id = payment["id"].toString()
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text("৳${payment["amount"] ?: "—"} • ${payment["method"] ?: "Payment"}", style = MaterialTheme.typography.titleMedium)
+                                            Text("User: ${payment["userId"] ?: "—"}")
+                                            Text("Sender: ${payment["senderPhone"] ?: "—"}")
+                                            Text("Transaction ID: ${payment["transactionId"] ?: "—"}")
+                                            Text("Duration: ${payment["durationDays"] ?: "—"} days")
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(enabled = !busy, onClick = { scope.launch {
+                                                    busy = true
+                                                    try {
+                                                        db.collection("payment_requests").document(id).update(mapOf(
+                                                            "status" to "APPROVED",
+                                                            "reviewedBy" to uid,
+                                                            "reviewedAt" to FieldValue.serverTimestamp()
+                                                        )).await()
+                                                        db.collection("admin_audit_logs").document().set(audit("PAYMENT_APPROVED", payment["userId"].toString(), id)).await()
+                                                        notice = "Payment request approved"; refresh()
+                                                    } catch (t: Throwable) { problem = t.message ?: "Payment approval failed" }
+                                                    finally { busy = false }
+                                                } }) { Text("Approve") }
+                                                OutlinedButton(enabled = !busy, onClick = { scope.launch {
+                                                    busy = true
+                                                    try {
+                                                        db.collection("payment_requests").document(id).update(mapOf(
+                                                            "status" to "REJECTED",
+                                                            "reviewedBy" to uid,
+                                                            "reviewedAt" to FieldValue.serverTimestamp()
+                                                        )).await()
+                                                        db.collection("admin_audit_logs").document().set(audit("PAYMENT_REJECTED", payment["userId"].toString(), id)).await()
+                                                        notice = "Payment request rejected"; refresh()
+                                                    } catch (t: Throwable) { problem = t.message ?: "Payment rejection failed" }
+                                                    finally { busy = false }
+                                                } }) { Text("Reject") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else Text("Only the Owner can review payments.")
                     else -> if (owner) LazyColumn {
                         items(logs, key = { it["id"].toString() }) { item ->
                             Card(Modifier.fillMaxWidth()) {
