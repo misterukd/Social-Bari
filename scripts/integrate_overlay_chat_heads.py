@@ -18,6 +18,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -32,29 +33,36 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.abs
 
 object ChatHeadOverlayController {
     private const val PREFS = "socialbari_chat_head_pending"
     private const val KEY_ID = "conversation_id"
     private const val KEY_TITLE = "conversation_title"
+    private const val KEY_PHOTO = "conversation_photo"
 
-    fun open(context: Context, conversationId: String, title: String) {
+    fun open(context: Context, conversationId: String, title: String, photoUrl: String = "") {
         if (conversationId.isBlank()) return
         val app = context.applicationContext
         if (!Settings.canDrawOverlays(app)) {
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(KEY_ID, conversationId).putString(KEY_TITLE, title).apply()
+                .putString(KEY_ID, conversationId).putString(KEY_TITLE, title).putString(KEY_PHOTO, photoUrl).apply()
             val permission = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:" + app.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(permission)
             return
         }
-        start(app, conversationId, title)
+        start(app, conversationId, title, photoUrl)
     }
 
     fun resumePending(context: Context) {
@@ -63,13 +71,14 @@ object ChatHeadOverlayController {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val id = prefs.getString(KEY_ID, null) ?: return
         val title = prefs.getString(KEY_TITLE, "Chat") ?: "Chat"
+        val photo = prefs.getString(KEY_PHOTO, "") ?: ""
         prefs.edit().clear().apply()
-        start(app, id, title)
+        start(app, id, title, photo)
     }
 
-    private fun start(context: Context, id: String, title: String) {
+    private fun start(context: Context, id: String, title: String, photoUrl: String) {
         val intent = Intent(context, ChatHeadOverlayService::class.java)
-            .putExtra("conversationId", id).putExtra("conversationTitle", title)
+            .putExtra("conversationId", id).putExtra("conversationTitle", title).putExtra("photoUrl", photoUrl)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
         else context.startService(intent)
     }
@@ -82,6 +91,9 @@ class ChatHeadOverlayService : Service() {
     private var params: WindowManager.LayoutParams? = null
     private var conversationId = ""
     private var conversationTitle = "Chat"
+    private var photoUrl = ""
+    private val imageExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -105,13 +117,14 @@ class ChatHeadOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         conversationId = intent?.getStringExtra("conversationId").orEmpty()
         conversationTitle = intent?.getStringExtra("conversationTitle")?.ifBlank { "Chat" } ?: "Chat"
+        photoUrl = intent?.getStringExtra("photoUrl").orEmpty()
         if (conversationId.isNotBlank() && Settings.canDrawOverlays(this)) showBubble()
         return START_NOT_STICKY
     }
 
     private fun showBubble() {
         bubble?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
-        val label = TextView(this).apply {
+        val initials = TextView(this).apply {
             text = conversationTitle.trim().take(1).uppercase().ifBlank { "S" }
             textSize = 22f
             setTextColor(Color.WHITE)
@@ -122,8 +135,45 @@ class ChatHeadOverlayService : Service() {
                 setColor(Color.rgb(8, 102, 255))
                 setStroke(3, Color.WHITE)
             }
+        }
+        val avatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(8, 102, 255))
+                setStroke(3, Color.WHITE)
+            }
+            clipToOutline = true
+            contentDescription = "Profile photo of $conversationTitle"
+        }
+        val label = FrameLayout(this).apply {
+            addView(avatar, FrameLayout.LayoutParams(dp(60), dp(60)))
+            addView(initials, FrameLayout.LayoutParams(dp(60), dp(60)))
             elevation = 12f
             contentDescription = "Open chat with $conversationTitle"
+        }
+        if (photoUrl.isNotBlank()) {
+            imageExecutor.execute {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL(photoUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        instanceFollowRedirects = true
+                    }
+                    val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                    if (bitmap != null) mainHandler.post {
+                        if (bubble === label) {
+                            avatar.setImageBitmap(bitmap)
+                            initials.visibility = View.GONE
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Keep the initials fallback if the profile image cannot be loaded.
+                } finally {
+                    connection?.disconnect()
+                }
+            }
         }
         val lp = WindowManager.LayoutParams(
             dp(60), dp(60),
@@ -282,8 +332,8 @@ if ms_import not in ms:
         raise SystemExit("MessengerScreens imports not found; cannot wire floating chat head")
     insert_at = import_lines[-1].end()
     ms = ms[:insert_at] + "\n" + ms_import + ms[insert_at:]
-if "ChatHeadOverlayController.open(chatHeadContext, conv.id, title)" not in ms:
-    raise SystemExit("Open chat head menu action was not injected before overlay integration")
+if "ChatHeadOverlayController.open(chatHeadContext, conv.id, title, photo.orEmpty())" not in ms:
+    raise SystemExit("Open chat head menu action must pass the friend profile photo URL")
 messenger_screen.write_text(ms, encoding="utf-8")
 
 a = activity.read_text(encoding="utf-8")
@@ -315,6 +365,8 @@ checks = [
     'android:name=".ui.messenger.ChatHeadOverlayService"' in m,
     "Settings.ACTION_MANAGE_OVERLAY_PERMISSION" in service.read_text(encoding="utf-8"),
     "TYPE_APPLICATION_OVERLAY" in service.read_text(encoding="utf-8"),
+    "BitmapFactory.decodeStream(it)" in service.read_text(encoding="utf-8"),
+    "photoUrl" in service.read_text(encoding="utf-8"),
     "ChatHeadOverlayController.resumePending(this)" in a,
 ]
 if not all(checks):
