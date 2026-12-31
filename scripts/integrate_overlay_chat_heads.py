@@ -247,6 +247,21 @@ if 'android:name=".ui.messenger.ChatHeadOverlayService"' not in m:
 ''' + m[close:]
 manifest.write_text(m, encoding="utf-8")
 
+# The long-press menu is injected by add_messenger_friend_chat_actions.py earlier in the workflow.
+# Import the overlay controller there so its Open chat head action resolves at compile time.
+messenger_screen = java / "ui/messenger/MessengerScreens.kt"
+ms = messenger_screen.read_text(encoding="utf-8")
+ms_import = "import com.example.ui.messenger.ChatHeadOverlayController"
+if ms_import not in ms:
+    import_lines = list(re.finditer(r"(?m)^import [^\n]+$", ms))
+    if not import_lines:
+        raise SystemExit("MessengerScreens imports not found; cannot wire floating chat head")
+    insert_at = import_lines[-1].end()
+    ms = ms[:insert_at] + "\n" + ms_import + ms[insert_at:]
+if "ChatHeadOverlayController.open(chatHeadContext, conv.id, title)" not in ms:
+    raise SystemExit("Open chat head menu action was not injected before overlay integration")
+messenger_screen.write_text(ms, encoding="utf-8")
+
 a = activity.read_text(encoding="utf-8")
 if "import com.example.ui.messenger.ChatHeadOverlayController" not in a:
     a = a.replace("import android.os.Bundle", "import android.os.Bundle\nimport com.example.ui.messenger.ChatHeadOverlayController", 1)
