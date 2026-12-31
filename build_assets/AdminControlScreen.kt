@@ -67,6 +67,30 @@ fun AdminControlScreen(onBack: () -> Unit) {
                     staff = db.collection("admins").limit(100).get().await().documents.map { d ->
                         d.data.orEmpty().toMutableMap().apply { put("uid", d.id) }
                     }
+                    // Backfill public badge metadata for active staff roles assigned before
+                    // verified_badges was introduced. Existing records and other data remain intact.
+                    val staffBadgeBatch = db.batch()
+                    var staffBadgeWrites = 0
+                    for (member in staff) {
+                        val staffUid = member["uid"]?.toString().orEmpty()
+                        val staffMemberRole = member["role"]?.toString().orEmpty()
+                        if (staffUid.isBlank() || staffUid == OWNER_UID ||
+                            member["active"] != true ||
+                            staffMemberRole !in listOf("ADMIN", "MODERATOR")) continue
+                        staffBadgeBatch.set(
+                            db.collection("verified_badges").document(staffUid),
+                            mapOf(
+                                "userId" to staffUid,
+                                "badgeType" to staffMemberRole,
+                                "role" to staffMemberRole,
+                                "active" to true,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            ),
+                            SetOptions.merge()
+                        )
+                        staffBadgeWrites++
+                    }
+                    if (staffBadgeWrites > 0) staffBadgeBatch.commit().await()
                     logs = db.collection("admin_audit_logs").limit(50).get().await().documents.map { d ->
                         d.data.orEmpty().toMutableMap().apply { put("id", d.id) }
                     }
