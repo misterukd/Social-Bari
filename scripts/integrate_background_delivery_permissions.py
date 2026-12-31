@@ -3,85 +3,160 @@ import sys
 
 root = Path(sys.argv[1])
 main = root / "app/src/main/java/com/example/MainActivity.kt"
-s = main.read_text(encoding="utf-8")
-nl = chr(10)
+source = main.read_text(encoding="utf-8")
+nl = "\n"
 
 imports = [
-    ("import android.Manifest", "package com.example"),
-    ("import android.content.pm.PackageManager", "import android.Manifest"),
-    ("import android.os.Build", "import android.content.pm.PackageManager"),
-    ("import android.app.NotificationManager", "import android.os.Build"),
-    ("import android.provider.Settings", "import android.app.NotificationManager"),
-    ("import androidx.activity.compose.rememberLauncherForActivityResult", "import androidx.activity.compose.setContent"),
-    ("import androidx.activity.result.contract.ActivityResultContracts", "import androidx.activity.compose.rememberLauncherForActivityResult"),
-    ("import androidx.core.content.ContextCompat", "import androidx.activity.result.contract.ActivityResultContracts"),
-    ("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.CircularProgressIndicator"),
-    ("import androidx.compose.material3.TextButton", "import androidx.compose.material3.Text"),
-    ("import androidx.compose.runtime.setValue", "import androidx.compose.runtime.getValue"),
-]
-for imp, anchor in imports:
-    if imp not in s:
-        if anchor not in s:
-            raise SystemExit("Missing MainActivity import anchor: " + anchor)
-        s = s.replace(anchor, anchor + nl + imp, 1)
-
-anchor = (
-    "    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()"
-    + nl + nl + "    LaunchedEffect(firebaseUser.uid) {"
-)
-lines = [
-    "    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()",
-    "    var showFullScreenAccessPrompt by remember(firebaseUser.uid) { mutableStateOf(false) }",
-    "    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->",
-    "        if (granted && Build.VERSION.SDK_INT >= 34) {",
-    "            val manager = context.getSystemService(NotificationManager::class.java)",
-    "            showFullScreenAccessPrompt = manager != null && !manager.canUseFullScreenIntent()",
-    "        }",
-    "    }",
-    "",
-    "    LaunchedEffect(firebaseUser.uid) {",
-    "        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {",
-    "            val prefs = context.getSharedPreferences(\"socialbari_delivery_permissions\", android.content.Context.MODE_PRIVATE)",
-    "            if (!prefs.getBoolean(\"notification_prompted\", false)) {",
-    "                prefs.edit().putBoolean(\"notification_prompted\", true).apply()",
-    "                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)",
-    "            }",
-    "        } else if (Build.VERSION.SDK_INT >= 34) {",
-    "            val manager = context.getSystemService(NotificationManager::class.java)",
-    "            showFullScreenAccessPrompt = manager != null && !manager.canUseFullScreenIntent()",
-    "        }",
-    "    }",
-    "",
-    "    if (showFullScreenAccessPrompt && Build.VERSION.SDK_INT >= 34) {",
-    "        AlertDialog(onDismissRequest = { showFullScreenAccessPrompt = false },",
-    "            title = { Text(\"Enable incoming call screen\") },",
-    "            text = { Text(\"Allow Social Bari to use full-screen call alerts when the app is not open. Status-bar call alerts remain available if you skip this.\") },",
-    "            confirmButton = { TextButton(onClick = {",
-    "                showFullScreenAccessPrompt = false",
-    "                runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {",
-    "                    data = android.net.Uri.parse(\"package:\" + context.packageName)",
-    "                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)",
-    "                }) }",
-    "            }) { Text(\"Open settings\") } },",
-    "            dismissButton = { TextButton(onClick = { showFullScreenAccessPrompt = false }) { Text(\"Later\") } }",
-    "        )",
-    "    }",
-    "",
-    "    LaunchedEffect(firebaseUser.uid) {",
-]
-replacement = nl.join(lines)
-if anchor not in s:
-    raise SystemExit("AuthenticatedSessionHost permission insertion anchor missing")
-s = s.replace(anchor, replacement, 1)
-for needle in [
-    "notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)",
-    "canUseFullScreenIntent()",
-    "Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT",
-    "socialbari_delivery_permissions",
-    "import androidx.compose.runtime.setValue",
+    "import android.Manifest",
+    "import android.content.pm.PackageManager",
+    "import android.os.Build",
+    "import android.app.NotificationManager",
+    "import android.provider.Settings",
+    "import androidx.activity.compose.rememberLauncherForActivityResult",
+    "import androidx.activity.result.contract.ActivityResultContracts",
     "import androidx.core.content.ContextCompat",
-]:
-    if needle not in s:
-        raise SystemExit("Background delivery permission integration missing: " + needle)
-main.write_text(s, encoding="utf-8")
-print("Verified first-session notification permission and Android 14 full-screen call access prompt.")
+    "import androidx.compose.material3.AlertDialog",
+    "import androidx.compose.material3.TextButton",
+    "import androidx.compose.runtime.setValue",
+    "import androidx.compose.runtime.setValue",
+]
+for imp in imports:
+    if imp not in source:
+        source = source.replace("package com.example\n", "package com.example\n" + imp + "\n", 1)
+
+anchor = "    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()"
+if anchor not in source:
+    raise SystemExit("AuthenticatedSessionHost profileState anchor missing")
+
+# Remove any previous version of this permission wizard before inserting the current one.
+start_marker = "    // SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_START"
+end_marker = "    // SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_END"
+if start_marker in source and end_marker in source:
+    a = source.index(start_marker)
+    b = source.index(end_marker, a) + len(end_marker)
+    source = source[:a] + source[b:]
+
+wizard = r'''
+    // SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_START
+    val permissionContext = LocalContext.current
+    var permissionStep by remember(firebaseUser.uid) { mutableStateOf(0) }
+    var showPermissionWizard by remember(firebaseUser.uid) { mutableStateOf(false) }
+    val permissionPrefs = remember(permissionContext) {
+        permissionContext.getSharedPreferences("socialbari_first_run_permissions", android.content.Context.MODE_PRIVATE)
+    }
+    val permissionItems = remember {
+        listOf("notifications", "chat_head", "full_screen_call", "microphone", "camera")
+    }
+    val runtimePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        permissionStep += 1
+    }
+
+    fun permissionGranted(key: String): Boolean = when (key) {
+        "notifications" -> Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        "chat_head" -> Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(permissionContext)
+        "full_screen_call" -> Build.VERSION.SDK_INT < 34 ||
+            (permissionContext.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true)
+        "microphone" -> ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        "camera" -> ContextCompat.checkSelfPermission(permissionContext, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        else -> true
+    }
+
+    LaunchedEffect(firebaseUser.uid) {
+        if (!permissionPrefs.getBoolean("setup_completed", false)) {
+            permissionStep = 0
+            showPermissionWizard = true
+        }
+    }
+
+    val currentPermissionKey = permissionItems.getOrNull(permissionStep)
+    val permissionTitle = when (currentPermissionKey) {
+        "notifications" -> "Allow notifications"
+        "chat_head" -> "Allow floating Chat Heads"
+        "full_screen_call" -> "Allow incoming call screen"
+        "microphone" -> "Allow microphone"
+        "camera" -> "Allow camera"
+        else -> ""
+    }
+    val permissionDescription = when (currentPermissionKey) {
+        "notifications" -> "Social Bari needs notifications to alert you about new messages, friend activity and incoming calls."
+        "chat_head" -> "Allow display over other apps so Messenger Chat Heads can float above other apps. You can skip this and enable it later."
+        "full_screen_call" -> "Allow full-screen notifications so an incoming audio or video call can appear while Social Bari is not open."
+        "microphone" -> "Microphone access is used only when you start or answer an audio/video call or record a voice message."
+        "camera" -> "Camera access is used when you start a video call or take a photo inside Social Bari."
+        else -> ""
+    }
+
+    if (showPermissionWizard && currentPermissionKey != null) {
+        if (permissionGranted(currentPermissionKey)) {
+            LaunchedEffect(currentPermissionKey, permissionStep) { permissionStep += 1 }
+        } else {
+            AlertDialog(
+                onDismissRequest = { permissionStep += 1 },
+                title = { Text(permissionTitle) },
+                text = { Text(permissionDescription + "\n\nYou can change this permission later in Android Settings.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        when (currentPermissionKey) {
+                            "notifications" -> if (Build.VERSION.SDK_INT >= 33)
+                                runtimePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else permissionStep += 1
+                            "chat_head" -> {
+                                if (Build.VERSION.SDK_INT >= 23) {
+                                    runCatching {
+                                        permissionContext.startActivity(Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            android.net.Uri.parse("package:" + permissionContext.packageName)
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }
+                                }
+                                permissionStep += 1
+                            }
+                            "full_screen_call" -> {
+                                if (Build.VERSION.SDK_INT >= 34) {
+                                    runCatching {
+                                        permissionContext.startActivity(Intent(
+                                            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                            android.net.Uri.parse("package:" + permissionContext.packageName)
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }
+                                }
+                                permissionStep += 1
+                            }
+                            "microphone" -> runtimePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            "camera" -> runtimePermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    }) { Text("Allow / Continue") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { permissionStep += 1 }) { Text("Skip for now") }
+                }
+            )
+        }
+    } else if (showPermissionWizard && currentPermissionKey == null) {
+        LaunchedEffect(firebaseUser.uid) {
+            permissionPrefs.edit().putBoolean("setup_completed", true).apply()
+            showPermissionWizard = false
+        }
+    }
+    // SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_END
+'''
+source = source.replace(anchor, anchor + wizard, 1)
+
+required = [
+    "SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_START",
+    "Allow floating Chat Heads",
+    "Settings.ACTION_MANAGE_OVERLAY_PERMISSION",
+    "Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT",
+    "Manifest.permission.RECORD_AUDIO",
+    "Manifest.permission.CAMERA",
+    "setup_completed"
+]
+for item in required:
+    if item not in source:
+        raise SystemExit("Permission wizard verification failed: " + item)
+
+main.write_text(source, encoding="utf-8")
+print("Installed first-run sequential permission wizard: notifications, overlay Chat Heads, full-screen calls, microphone and camera.")
