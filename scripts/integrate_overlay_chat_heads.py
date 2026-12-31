@@ -238,13 +238,17 @@ permissions = [
     '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
     '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
 ]
-manifest_start = m.find("<manifest")
-manifest_line_end = m.find("\n", manifest_start)
+# Insert permissions immediately before the application element. Do not assume
+# the manifest root occupies its own line: the source ZIP may contain a one-line XML
+# document, and inserting after a missing newline corrupts the namespace declaration.
+app_start = m.find("<application")
+if app_start < 0:
+    raise SystemExit("Manifest application tag missing")
 for permission in permissions:
     name = permission.split('"')[1]
     if name not in m:
-        m = m[:manifest_line_end+1] + permission + "\\n" + m[manifest_line_end+1:]
-        manifest_line_end += len(permission) + 1
+        m = m[:app_start] + permission + "\n    " + m[app_start:]
+        app_start = m.find("<application", app_start + len(permission) + 1)
 if 'android:name=".ui.messenger.ChatHeadOverlayService"' not in m:
     app_end = m.find("<application")
     if app_end < 0: raise SystemExit("Manifest application tag missing")
@@ -262,6 +266,10 @@ if 'android:name=".ui.messenger.ChatHeadOverlayService"' not in m:
         </service>
 ''' + m[close:]
 manifest.write_text(m, encoding="utf-8")
+# Parse the final manifest now so malformed XML fails here, before Gradle tests.
+import xml.etree.ElementTree as ET
+ET.parse(manifest)
+
 
 # The long-press menu is injected by add_messenger_friend_chat_actions.py earlier in the workflow.
 # Import the overlay controller there so its Open chat head action resolves at compile time.
