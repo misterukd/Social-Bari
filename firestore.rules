@@ -538,14 +538,16 @@ service cloud.firestore {
       match /profileFields/{fieldId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(fieldId) && (
           request.auth.uid == userId ||
-          (resource.data.ownerId == userId && (
+          (resource.data.ownerId == userId &&
+          resource.data.fieldId in ['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook'] && (
             resource.data.visibility == 'PUBLIC' ||
             (resource.data.visibility == 'FRIENDS' && areFriends(request.auth.uid, userId))
           ))
         );
         allow list: if isSignedIn() && (
           request.auth.uid == userId ||
-          (resource.data.ownerId == userId && (
+          (resource.data.ownerId == userId &&
+          resource.data.fieldId in ['nickname', 'occupation', 'workplace', 'education', 'website', 'interests', 'favoriteQuote', 'familyInfo', 'skills', 'languages', 'favoriteSong', 'favoriteMovie', 'favoriteBook'] && (
             resource.data.visibility == 'PUBLIC' ||
             (resource.data.visibility == 'FRIENDS' && areFriends(request.auth.uid, userId))
           ))
