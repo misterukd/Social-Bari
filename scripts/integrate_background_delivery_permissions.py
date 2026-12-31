@@ -41,29 +41,53 @@ wizard = r'''
     // SOCIAL_BARI_FIRST_RUN_PERMISSION_WIZARD_START
     val permissionContext = LocalContext.current
     var showPermissionWizard by remember(firebaseUser.uid) { mutableStateOf(false) }
+    var permissionStep by remember(firebaseUser.uid) { mutableStateOf(0) }
     val permissionPrefs = remember(permissionContext) {
         permissionContext.getSharedPreferences("socialbari_first_run_permissions", android.content.Context.MODE_PRIVATE)
     }
-    val runtimePermissions = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-            add(Manifest.permission.RECORD_AUDIO)
-            add(Manifest.permission.CAMERA)
-            add(Manifest.permission.READ_CONTACTS)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
+    val stepTitles = buildList {
+        if (Build.VERSION.SDK_INT >= 33) add("Notifications")
+        add("Microphone")
+        add("Camera")
+        add("Contacts")
+        add("Location")
+        add("Chat Heads")
+        add("Full-screen calls")
+        add("Background battery access")
+        add("Autostart")
+    }
+    val stepDescriptions = buildList {
+        if (Build.VERSION.SDK_INT >= 33) add("Get alerts for new messages, calls and important Social Bari updates.")
+        add("Allow microphone access for voice messages and audio/video calls.")
+        add("Allow camera access for video calls and taking photos.")
+        add("Allow contacts access to help you find people you know.")
+        add("Allow location access for nearby features. Social Bari requests location only while you use the app.")
+        add("Allow Display over other apps so Messenger Chat Heads can appear above other apps.")
+        add("Allow full-screen call alerts so incoming calls can appear clearly when your phone is locked.")
+        add("Open Android battery settings to reduce restrictions on background notifications and calls. Android may not allow every app to receive this exemption.")
+        add("Open App info and enable Autostart if your phone provides this option. The setting varies by phone brand.")
+    }
+    val stepPermissions = buildList<String?> {
+        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        add(Manifest.permission.RECORD_AUDIO)
+        add(Manifest.permission.CAMERA)
+        add(Manifest.permission.READ_CONTACTS)
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(null)
+        add(null)
+        add(null)
+        add(null)
     }
     val runtimePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ -> }
-
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        permissionStep = (permissionStep + 1).coerceAtMost(stepTitles.lastIndex)
+    }
     fun isPermissionGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(permissionContext, permission) == PackageManager.PERMISSION_GRANTED
 
-    val runtimePermissionSummary = remember {
-        "Notifications • Microphone • Camera • Contacts • Location"
-    }
+    val currentPermission = stepPermissions.getOrNull(permissionStep)
+    val currentPermissionGranted = currentPermission == null || isPermissionGranted(currentPermission)
     val overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(permissionContext)
     val fullScreenGranted = Build.VERSION.SDK_INT < 34 ||
         (permissionContext.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true)
@@ -73,76 +97,98 @@ wizard = r'''
     LaunchedEffect(firebaseUser.uid) {
         if (!permissionPrefs.getBoolean("setup_completed", false)) showPermissionWizard = true
     }
-
-    if (showPermissionWizard) {
+    if (showPermissionWizard && permissionStep <= stepTitles.lastIndex) {
+        val stepName = stepTitles[permissionStep]
+        val stepDescription = stepDescriptions[permissionStep]
+        val stepProgress = permissionStep + 1
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("Set up Social Bari permissions") },
+            title = {
+                Column {
+                    Text("Social Bari setup", style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Text(stepName, style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(8.dp))
+                    Text(stepProgress.toString() + " of " + stepTitles.size.toString(), style = MaterialTheme.typography.labelMedium)
+                }
+            },
             text = {
                 Column {
-                    Text("Allow the permissions needed for Messenger, calls, friends, posts, video and nearby features.")
-                    Spacer(Modifier.height(10.dp))
-                    Text("App permissions: $runtimePermissionSummary")
-                    Text("Special access: Display over other apps (Chat Heads), Full-screen call alerts and Battery Optimization exemption for reliable background delivery.")
-                    Text("Background Autostart: open App info and enable Autostart if your phone provides that option. The exact switch depends on the phone brand.")
-                    Spacer(Modifier.height(8.dp))
-                    Text("Photos and videos: Android Photo Picker will let you select media without granting broad storage access.")
-                    Spacer(Modifier.height(8.dp))
-                    Text("You can skip any permission. Features that need a declined permission may not work until you enable it.")
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { stepProgress.toFloat() / stepTitles.size.toFloat() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    Text(stepDescription, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        when (permissionStep) {
+                            0 -> if (currentPermissionGranted) "Already allowed" else "Tap Allow to show the Android permission prompt."
+                            1 -> if (currentPermissionGranted) "Already allowed" else "Microphone access is needed for voice and calls."
+                            2 -> if (currentPermissionGranted) "Already allowed" else "Camera access is needed for video calls."
+                            3 -> if (currentPermissionGranted) "Already allowed" else "Contacts access is optional and can be skipped."
+                            4 -> if (currentPermissionGranted) "Already allowed" else "Location access is optional and can be skipped."
+                            5 -> if (overlayGranted) "Already allowed" else "Android Settings will open for this access."
+                            6 -> if (fullScreenGranted) "Already allowed" else "Android Settings will open for this access."
+                            7 -> if (batteryOptimizationExempt) "Already allowed" else "Android Settings will open for this access."
+                            else -> "Autostart is an optional phone-brand setting."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
-                Column {
-                    TextButton(onClick = {
-                        val missing = runtimePermissions.filterNot { isPermissionGranted(it) }
-                        if (missing.isNotEmpty()) runtimePermissionLauncher.launch(missing.toTypedArray())
-                    }) { Text("Allow app permissions together") }
-                    TextButton(onClick = {
-                        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(permissionContext)) {
-                            runCatching {
-                                permissionContext.startActivity(Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    android.net.Uri.parse("package:" + permissionContext.packageName)
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                TextButton(onClick = {
+                    when (permissionStep) {
+                        in 0..4 -> {
+                            val permission = currentPermission
+                            if (permission != null && !isPermissionGranted(permission)) runtimePermissionLauncher.launch(permission)
+                            else permissionStep = (permissionStep + 1).coerceAtMost(stepTitles.lastIndex)
+                        }
+                        5 -> {
+                            if (!overlayGranted && Build.VERSION.SDK_INT >= 23) runCatching {
+                                permissionContext.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + permissionContext.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
+                            permissionStep = (permissionStep + 1).coerceAtMost(stepTitles.lastIndex)
                         }
-                    }) { Text(if (overlayGranted) "Chat Heads access: Allowed" else "Allow Chat Heads (Settings)") }
-                    TextButton(onClick = {
-                        if (Build.VERSION.SDK_INT >= 34 && !fullScreenGranted) {
-                            runCatching {
-                                permissionContext.startActivity(Intent(
-                                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                                    android.net.Uri.parse("package:" + permissionContext.packageName)
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        6 -> {
+                            if (!fullScreenGranted && Build.VERSION.SDK_INT >= 34) runCatching {
+                                permissionContext.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:" + permissionContext.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
+                            permissionStep = (permissionStep + 1).coerceAtMost(stepTitles.lastIndex)
                         }
-                    }) { Text(if (fullScreenGranted) "Full-screen calls: Allowed" else "Allow full-screen calls (Settings)") }
-                    TextButton(onClick = {
-                        if (Build.VERSION.SDK_INT >= 23 && !batteryOptimizationExempt) {
-                            runCatching {
-                                permissionContext.startActivity(Intent(
-                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    android.net.Uri.parse("package:" + permissionContext.packageName)
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        7 -> {
+                            if (!batteryOptimizationExempt && Build.VERSION.SDK_INT >= 23) runCatching {
+                                permissionContext.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + permissionContext.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
+                            permissionStep = (permissionStep + 1).coerceAtMost(stepTitles.lastIndex)
                         }
-                    }) { Text(if (batteryOptimizationExempt) "Background battery access: Allowed" else "Allow background battery access (Settings)") }
-                    TextButton(onClick = {
-                        runCatching {
-                            permissionContext.startActivity(Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                android.net.Uri.parse("package:" + permissionContext.packageName)
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        else -> {
+                            runCatching {
+                                permissionContext.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + permissionContext.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                            permissionPrefs.edit().putBoolean("setup_completed", true).apply()
+                            showPermissionWizard = false
                         }
-                    }) { Text("Open App info (Autostart settings)") }
+                    }
+                }) {
+                    Text(when (permissionStep) {
+                        in 0..4 -> if (currentPermissionGranted) "Continue" else "Allow permission"
+                        5 -> if (overlayGranted) "Continue" else "Open Settings"
+                        6 -> if (fullScreenGranted) "Continue" else "Open Settings"
+                        7 -> if (batteryOptimizationExempt) "Continue" else "Open Settings"
+                        else -> "Open Autostart settings"
+                    })
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { permissionStep = (permissionStep + 1).coerceAtMost(stepTitles.lastIndex) }) { Text("Skip") }
                     TextButton(onClick = {
                         permissionPrefs.edit().putBoolean("setup_completed", true).apply()
                         showPermissionWizard = false
-                    }) { Text("Continue to Social Bari") }
-                    TextButton(onClick = {
-                        permissionPrefs.edit().putBoolean("setup_completed", true).apply()
-                        showPermissionWizard = false
-                    }) { Text("Skip for now") }
+                    }) { Text("Finish") }
                 }
             }
         )
