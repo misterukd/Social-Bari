@@ -128,7 +128,7 @@ if overlay.exists():
             .putExtra("conversationTitle", title.ifBlank { "Chat" })
             .putExtra("photoUrl", photoUrl)
             .putExtra("unreadCount", unread)
-            # No transient preview flag: create/update the persistent draggable bubble.'''
+            // No transient preview flag: create/update the persistent draggable bubble.'''
     if old_preview in overlay_source:
         overlay_source = overlay_source.replace(old_preview, new_preview, 1)
     if '.putExtra("showMessagePreview", true)' in overlay_source:
