@@ -18,7 +18,7 @@ imports = [
 ]
 for imp in imports:
     if imp not in source:
-        source = source.replace("package com.example\\n", "package com.example\\n" + imp + "\\n", 1)
+        source = source.replace("package com.example\n", "package com.example\\n" + imp + "\\n", 1)
 
 anchor = "    val profileState by sessionViewModel.profileState.collectAsStateWithLifecycle()"
 if anchor not in source:
