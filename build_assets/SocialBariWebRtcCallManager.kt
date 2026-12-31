@@ -835,7 +835,8 @@ fun SocialBariWebRtcCallDialog(
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        if (isActive || state is SocialBariCallState.Connecting) {
+                        if (isActive || state is SocialBariCallState.Connecting ||
+                            state is SocialBariCallState.Outgoing || state is SocialBariCallState.Ringing) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
