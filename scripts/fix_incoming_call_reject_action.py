@@ -8,6 +8,13 @@ manifest = root / "app/src/main/AndroidManifest.xml"
 receiver = java / "ui/messenger/IncomingCallActionReceiver.kt"
 
 s = service.read_text(encoding="utf-8")
+# The notification service references the receiver by class name; import its package explicitly.
+receiver_import = "import com.example.ui.messenger.IncomingCallActionReceiver"
+if receiver_import not in s:
+    package_end = s.find("\\n")
+    if package_end < 0 or not s.startswith("package "):
+        raise SystemExit("Messaging service package declaration missing")
+    s = s[:package_end + 1] + "\\n" + receiver_import + "\\n" + s[package_end + 1:]
 old = '.setContentIntent(pending).addAction(android.R.drawable.sym_action_call, "Answer", pending).build()'
 new = '''.setContentIntent(pending)
             .addAction(android.R.drawable.sym_action_call, "Answer", pending)
