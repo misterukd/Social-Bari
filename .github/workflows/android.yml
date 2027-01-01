@@ -951,6 +951,13 @@ jobs:
           grep -Fq 'ChatHeadOverlayController.showIncomingPreview(' source/socialbari_work/app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt
           grep -Fq 'android.permission.SYSTEM_ALERT_WINDOW' source/socialbari_work/app/src/main/AndroidManifest.xml
           grep -Fq 'TYPE_APPLICATION_OVERLAY' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+
+      - name: Replace placeholder chat-head popup with real floating Messenger thread
+        run: |
+          python3 scripts/patch_real_chat_head_window.py source/socialbari_work
+          grep -Fq 'ChatThreadScreen(' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+          grep -Fq 'ChatHeadOverlayController.activeViewModel' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
+          grep -Fq 'ChatHeadWindowActivity' source/socialbari_work/app/src/main/AndroidManifest.xml
           echo 'Verified manual Open chat head permission flow and system overlay service.'
 
       - name: Add persistent unread count badge to floating chat head
