@@ -110,6 +110,10 @@ new_effect = """                        val keyboardInsetBottom = WindowInsets.i
                         }"""
 if old_effect in m:
     m = m.replace(old_effect, new_effect, 1)
+elif "snapshotFlow { messageListState.layoutInfo.viewportEndOffset }" in m:
+    # The preceding keyboard fix already installs a viewport-resize observer.
+    # Keep that compatible implementation rather than injecting unavailable IME APIs.
+    pass
 elif new_effect not in m:
     raise SystemExit("Messenger message auto-scroll effect did not match")
 screens.write_text(m, encoding="utf-8")
