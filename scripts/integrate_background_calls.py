@@ -178,7 +178,10 @@ class IncomingCallActivity : ComponentActivity() {
             LaunchedEffect(state) {
                 if (state is SocialBariCallState.Incoming || state is SocialBariCallState.Connecting ||
                     state is SocialBariCallState.Active) callWasVisible = true
-                if (callWasVisible && (state is SocialBariCallState.Idle || state is SocialBariCallState.Failed)) {
+                val isMissedCall = state is SocialBariCallState.Failed &&
+                    (state as SocialBariCallState.Failed).message.contains("মিসড")
+                if ((callWasVisible && (state is SocialBariCallState.Idle || state is SocialBariCallState.Failed)) ||
+                    isMissedCall) {
                     val notifications = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
                     notifications.cancel(callId.hashCode())
                     if (state is SocialBariCallState.Failed && (state as SocialBariCallState.Failed).message.contains("মিসড")) {
