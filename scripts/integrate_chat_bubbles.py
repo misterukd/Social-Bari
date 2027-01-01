@@ -265,7 +265,9 @@ if 'val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["av
             val shortcut = ShortcutInfo.Builder(this, shortcutId)
                 .setShortLabel(title.take(30))
                 .setLongLabel(title.take(60))
-                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))''', '''            val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["avatarUrl"].orEmpty()) }
+                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))''', '''            // Do not block the FCM callback on a remote avatar download; show the alert and chat bubble immediately.
+            // The floating overlay loads the sender photo independently after it is displayed.
+            val avatarIcon: IconCompat? = null
             val person = Person.Builder().setName(title)
                 .setIcon(avatarIcon?.toIcon() ?: Icon.createWithResource(this, R.mipmap.ic_launcher))
                 .setImportant(true).build()
