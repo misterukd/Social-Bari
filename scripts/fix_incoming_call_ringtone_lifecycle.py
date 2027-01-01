@@ -69,7 +69,7 @@ new_listener = '''    fun listenForIncomingCalls() {
                     "MISSED", "CANCELLED", "REJECTED", "ENDED" -> {
                         if (callId == invite.id && _state.value is SocialBariCallState.Incoming) {
                             stopRingbackTone()
-                            _state.value = if (invite.getString("status") == "MISSED")
+                            _state.value = if (invite.getString("status") in listOf("MISSED", "CANCELLED", "ENDED"))
                                 SocialBariCallState.Failed("মিসড কল") else SocialBariCallState.Idle
                         }
                     }
@@ -106,7 +106,7 @@ new_open = '''    fun openIncomingCall(id: String, callerName: String, video: Bo
                 remoteUid = caller
                 isVideoCall = doc.getString("callType") == "VIDEO"
 
-                if (status == "MISSED") {
+                if (status in listOf("MISSED", "CANCELLED", "ENDED")) {
                     stopRingbackTone()
                     _state.value = SocialBariCallState.Failed("মিসড কল")
                     return@addOnSuccessListener
@@ -147,7 +147,7 @@ new_open = '''    fun openIncomingCall(id: String, callerName: String, video: Bo
                         "MISSED", "CANCELLED", "REJECTED", "ENDED" -> {
                             stopRingbackTone()
                             if (_state.value is SocialBariCallState.Incoming) {
-                                _state.value = if (updated.getString("status") == "MISSED")
+                                _state.value = if (updated.getString("status") in listOf("MISSED", "CANCELLED", "ENDED"))
                                     SocialBariCallState.Failed("মিসড কল") else SocialBariCallState.Idle
                             }
                         }
@@ -163,11 +163,31 @@ new_open = '''    fun openIncomingCall(id: String, callerName: String, video: Bo
 '''
 m = m[:start] + new_open + m[end:]
 
+old_end_call = '''            val terminalStatus = if (current is SocialBariCallState.Outgoing || current is SocialBariCallState.Ringing || current is SocialBariCallState.Connecting) "MISSED" else "ENDED"
+            db.collection("calls").document(id).update(
+                mapOf("status" to terminalStatus, "endedAt" to FieldValue.serverTimestamp(),
+                    "durationSeconds" to duration, "updatedAt" to FieldValue.serverTimestamp())
+            )'''
+new_end_call = '''            // The deployed Firestore Rules permit call participants to write ENDED,
+            // but do not permit the caller to write MISSED. A denied MISSED update leaves
+            // the callee's ringtone running. The recipient maps an unanswered ENDED to missed.
+            val terminalStatus = "ENDED"
+            db.collection("calls").document(id).update(
+                mapOf("status" to terminalStatus, "endedAt" to FieldValue.serverTimestamp(),
+                    "durationSeconds" to duration, "updatedAt" to FieldValue.serverTimestamp())
+            ).addOnFailureListener { Log.w(TAG, "Could not end call in Firestore", it) }'''
+if old_end_call not in m:
+    raise SystemExit("Outgoing-call end status anchor missing")
+m = m.replace(old_end_call, new_end_call, 1)
+
 for marker in [
     "if (incomingRingtone?.isPlaying == true) return",
     "val documents = snapshot?.documents.orEmpty()",
     "if (status !in listOf(\"CALLING\", \"RINGING\"))",
-    '"MISSED", "CANCELLED", "REJECTED", "ENDED"'
+    '"MISSED", "CANCELLED", "REJECTED", "ENDED"',
+    'val terminalStatus = "ENDED"',
+    'Could not end call in Firestore',
+    'listOf("MISSED", "CANCELLED", "ENDED")'
 ]:
     if marker not in m:
         raise SystemExit("Call lifecycle patch verification failed: " + marker)
