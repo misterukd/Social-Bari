@@ -92,7 +92,11 @@ if "private fun showIncomingCallNotification" not in s:
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(NotificationChannel(
                 CALL_CHANNEL_ID, "Incoming calls", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Voice and video call alerts"; lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC })
+            ).apply {
+                description = "Voice and video call alerts"
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setSound(null, null)
+            })
         }
         val intent = Intent(this, IncomingCallActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -115,7 +119,7 @@ if "private fun showIncomingCallNotification" not in s:
 """
     if old not in s: raise SystemExit("Expected FCM handler not found")
     s = s.replace(old, new, 1)
-    s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts"\n        private const val CALL_CHANNEL_ID = "socialbari_incoming_calls"')
+    s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts"\n        private const val CALL_CHANNEL_ID = "socialbari_incoming_calls_v2"')
     service.write_text(s)
 
 # Dedicated activity lets a user answer when the Messenger UI is not open.
