@@ -660,7 +660,7 @@ class SocialBariWebRtcCallManager(
 
     fun close() {
         incomingListener?.remove(); incomingListener = null
-        if (_state.value !is SocialBariCallState.Idle) endCall() else cleanup()
+        if (_state.value is SocialBariCallState.Idle || _state.value is SocialBariCallState.Failed) cleanup() else endCall()
     }
 
     override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
