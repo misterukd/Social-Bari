@@ -159,8 +159,10 @@ if "BubbleMetadata" not in s:
                 putExtra("conversationId", conversationId)
                 putExtra("senderId", senderId)
             }
+            // Android requires bubble PendingIntents to be mutable so System UI can attach bubble metadata.
+            // The target is an explicit in-app Activity and the destination extras are set above.
             val bubblePending = PendingIntent.getActivity(this, shortcutId.hashCode(), bubbleIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
             val person = Person.Builder().setName(title).setImportant(true).build()
             val shortcut = ShortcutInfo.Builder(this, shortcutId)
                 .setShortLabel(title.take(30))
