@@ -130,6 +130,111 @@ push_pos = r.index("sendMessagePush(conversation.id, msgRef.id)", summary_pos)
 assert message_pos < summary_pos < push_pos
 assert "CoroutineScope(SupervisorJob() + Dispatchers.IO).launch" in r
 assert "conversation?.let { repository.markConversationRead(it, messages) }" in v
+
+# 3) Clear the conversation-level Unread marker independently from message receipts.
+# Firestore batches are limited to 500 writes. Keep a safety margin and chunk receipts.
+old_read = '''    suspend fun markConversationRead(conversation: Conversation, messages: List<ChatMessage>) {
+        val uid = auth.currentUser?.uid ?: return
+        try {
+            val batch = db.batch()
+            var hasUpdates = false
+            if (uid in conversation.unreadUserIds) {
+                batch.update(
+                    db.collection("conversations").document(conversation.id),
+                    mapOf(
+                        "unreadUserIds" to FieldValue.arrayRemove(uid),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                hasUpdates = true
+            }
+            val receiptsEnabled = try {
+                db.collection("users").document(uid).get().await().getBoolean("readReceiptsEnabled") ?: true
+            } catch (_: Exception) { true }
+            messages.filter { uid !in it.deliveredToIds || (receiptsEnabled && uid !in it.readByIds) }.forEach { msg ->
+                val receiptUpdate = mutableMapOf<String, Any>(
+                    "deliveredToIds" to FieldValue.arrayUnion(uid),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (receiptsEnabled) receiptUpdate["readByIds"] = FieldValue.arrayUnion(uid)
+                batch.update(db.collection("messages").document(msg.id), receiptUpdate)
+                hasUpdates = true
+            }
+            if (hasUpdates) {
+                batch.commit().await()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+'''
+new_read = '''    suspend fun markConversationRead(conversation: Conversation, messages: List<ChatMessage>) {
+        val uid = auth.currentUser?.uid ?: return
+        val conversationPath = "conversations/${conversation.id}"
+
+        // Clear the inbox Unread marker first, in its own write. It must not be
+        // coupled to the number of message receipt writes in this conversation.
+        if (uid in conversation.unreadUserIds) {
+            try {
+                db.collection("conversations").document(conversation.id).update(
+                    mapOf(
+                        "unreadUserIds" to FieldValue.arrayRemove(uid),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, conversationPath)
+                android.util.Log.e("SocialBariMessenger", "Failed to clear conversation Unread state: $conversationPath", e)
+            }
+        }
+
+        val receiptsEnabled = try {
+            db.collection("users").document(uid).get().await().getBoolean("readReceiptsEnabled") ?: true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("SocialBariMessenger", "Could not read readReceiptsEnabled; preserving default=true", e)
+            true
+        }
+
+        val pending = messages.filter {
+            uid !in it.deliveredToIds || (receiptsEnabled && uid !in it.readByIds)
+        }
+        // Firestore permits at most 500 writes per batch; use 450 to leave headroom.
+        pending.chunked(450).forEachIndexed { index, chunk ->
+            try {
+                val batch = db.batch()
+                chunk.forEach { msg ->
+                    val receiptUpdate = mutableMapOf<String, Any>(
+                        "deliveredToIds" to FieldValue.arrayUnion(uid),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    if (receiptsEnabled) receiptUpdate["readByIds"] = FieldValue.arrayUnion(uid)
+                    batch.update(db.collection("messages").document(msg.id), receiptUpdate)
+                }
+                batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "SocialBariMessenger",
+                    "Failed to commit read receipts for ${conversation.id}, chunk ${index + 1}/${(pending.size + 449) / 450}",
+                    e
+                )
+                handleFirestoreError(e, OperationType.UPDATE, "messages/${conversation.id}")
+            }
+        }
+    }
+
+'''
+if (old_read in r) {
+  r = r.replace(old_read, new_read, 1)
+} else if (!r.includes("pending.chunked(450)")) {
+  throw new Error("Existing markConversationRead implementation did not match; refusing unsafe replacement");
+}
+if (!r.includes("pending.chunked(450)") || !r.includes("Failed to clear conversation Unread state")) throw new Error("Read-state chunking verification failed");
 repo.write_text(r, encoding="utf-8")
 vm.write_text(v, encoding="utf-8")
 print("PASS: Firestore message/preview updates do not wait for FCM push")
