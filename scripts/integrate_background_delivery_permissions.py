@@ -112,27 +112,34 @@ wizard = r'''
 source = source.replace(anchor, anchor + wizard, 1)
 
 
-# Make incoming-message Chat Heads persistent instead of showing a five-second preview.
+# Preserve the five-second incoming-message preview AND create the persistent Chat Head.
+# The preview card is transient; the draggable bubble and unread badge must remain after it fades.
 overlay = root / "app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt"
 if overlay.exists():
     overlay_source = overlay.read_text(encoding="utf-8")
-    old_preview = '''        val intent = Intent(app, ChatHeadOverlayService::class.java)
-            .putExtra("conversationId", conversationId)
-            .putExtra("conversationTitle", title.ifBlank { "Chat" })
-            .putExtra("photoUrl", photoUrl)
-            .putExtra("messagePreview", message)
-            .putExtra("unreadCount", unread)
-            .putExtra("showMessagePreview", true)'''
-    new_preview = '''        val intent = Intent(app, ChatHeadOverlayService::class.java)
-            .putExtra("conversationId", conversationId)
-            .putExtra("conversationTitle", title.ifBlank { "Chat" })
-            .putExtra("photoUrl", photoUrl)
-            .putExtra("unreadCount", unread)
-            // No transient preview flag: create/update the persistent draggable bubble.'''
-    if old_preview in overlay_source:
-        overlay_source = overlay_source.replace(old_preview, new_preview, 1)
-    if '.putExtra("showMessagePreview", true)' in overlay_source:
-        raise SystemExit("Transient-only incoming Chat Head path still exists")
+    old_start = '''            if (intent?.getBooleanExtra("showMessagePreview", false) == true) {
+                val count = intent.getIntExtra("unreadCount", ChatHeadOverlayController.unreadCount(this, incomingId))
+                updateUnreadBadge(incomingId, count)
+                showMessagePreview(incomingId, incomingTitle, incomingPhoto, intent.getStringExtra("messagePreview").orEmpty())
+            } else {'''
+    new_start = '''            if (intent?.getBooleanExtra("showMessagePreview", false) == true) {
+                val count = intent.getIntExtra("unreadCount", ChatHeadOverlayController.unreadCount(this, incomingId))
+                conversationId = incomingId
+                conversationTitle = incomingTitle
+                photoUrl = incomingPhoto
+                updateUnreadBadge(incomingId, count)
+                // Create/update the persistent bubble first; the preview is an additional five-second card.
+                showBubble()
+                showMessagePreview(incomingId, incomingTitle, incomingPhoto, intent.getStringExtra("messagePreview").orEmpty())
+            } else {'''
+    if old_start in overlay_source:
+        overlay_source = overlay_source.replace(old_start, new_start, 1)
+    elif new_start not in overlay_source:
+        raise SystemExit("Could not safely locate incoming preview branch; refusing broad Chat Head changes")
+    if '.putExtra("showMessagePreview", true)' not in overlay_source:
+        raise SystemExit("Five-second incoming-message preview flag is missing")
+    if "showBubble()\n                showMessagePreview(" not in overlay_source:
+        raise SystemExit("Persistent bubble plus transient preview verification failed")
     overlay.write_text(overlay_source, encoding="utf-8")
 
 # Keep message notifications in the notification shade until the user dismisses them.
