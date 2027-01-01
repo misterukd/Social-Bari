@@ -781,6 +781,9 @@ jobs:
           python3 scripts/integrate_background_calls.py source/socialbari_work
           echo 'Verified FCM background call notification integration.'
 
+      - name: Fix incoming call ringtone timing, cancellation and audible alert
+        run: python3 scripts/fix_incoming_call_ringtone_lifecycle.py source/socialbari_work
+
       - name: Integrate Messenger call history
         run: |
           python3 scripts/integrate_messenger_call_history.py source/socialbari_work
