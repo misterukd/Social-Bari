@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - fix/home-bottom-navigation-order
+      - fix/call-screen-and-universal-chat-scroll
   pull_request:
     branches:
       - main
