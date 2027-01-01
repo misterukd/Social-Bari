@@ -206,8 +206,7 @@ class SocialBariWebRtcCallManager(
                 val caller = doc.getString("callerId").orEmpty()
                 val status = doc.getString("status").orEmpty()
                 if (!doc.exists() || doc.getString("calleeId") != uid ||
-                    doc.getString("conversationId") != conversationId ||
-                    status !in listOf("CALLING", "RINGING") || caller.isBlank()
+                    doc.getString("conversationId") != conversationId || caller.isBlank()
                 ) {
                     fail("কলটি আর চালু নেই")
                     return@addOnSuccessListener
@@ -215,6 +214,16 @@ class SocialBariWebRtcCallManager(
                 callId = id
                 remoteUid = caller
                 isVideoCall = video
+                // The caller may cancel before this device receives/opens the FCM call screen.
+                // Preserve that terminal state as a missed call instead of silently discarding it.
+                if (status == "MISSED") {
+                    _state.value = SocialBariCallState.Failed("মিসড কল")
+                    return@addOnSuccessListener
+                }
+                if (status !in listOf("CALLING", "RINGING")) {
+                    fail("কলটি আর চালু নেই")
+                    return@addOnSuccessListener
+                }
                 _state.value = SocialBariCallState.Incoming(id, callerName, video)
                 startIncomingRingtone()
                 callListener?.remove()
