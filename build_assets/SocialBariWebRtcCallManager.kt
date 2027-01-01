@@ -355,7 +355,7 @@ class SocialBariWebRtcCallManager(
         if (id != null) {
             val duration = callStartedAtMs?.let { ((System.currentTimeMillis() - it) / 1000L).coerceAtLeast(0L) } ?: 0L
             val current = _state.value
-            val terminalStatus = if (current is SocialBariCallState.Outgoing || current is SocialBariCallState.Ringing) "CANCELLED" else "ENDED"
+            val terminalStatus = if (current is SocialBariCallState.Outgoing || current is SocialBariCallState.Ringing) "MISSED" else "ENDED"
             db.collection("calls").document(id).update(
                 mapOf("status" to terminalStatus, "endedAt" to FieldValue.serverTimestamp(),
                     "durationSeconds" to duration, "updatedAt" to FieldValue.serverTimestamp())
