@@ -112,14 +112,30 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                             }
                         }
                         LaunchedEffect(messageListState) {
-                            snapshotFlow { messageListState.layoutInfo.viewportEndOffset }
-                                .distinctUntilChanged()
-                                .collect {
-                                    if (wasAtBottom) {
+                            // Observe both the viewport and bottom position in one stream. When
+                            // the keyboard resizes the list, preserve the pre-resize bottom state;
+                            // do not let the shortened viewport incorrectly mark the user as scrolled up.
+                            var previousViewportEnd: Int? = null
+                            var shouldFollowBeforeResize = true
+                            snapshotFlow {
+                                val info = messageListState.layoutInfo
+                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                                val atBottom = info.totalItemsCount == 0 || lastVisible >= info.totalItemsCount - 2
+                                Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)
+                            }.distinctUntilChanged()
+                                .collect { (viewportEnd, totalCount, atBottomNow) ->
+                                    val viewportResized = previousViewportEnd != null &&
+                                        previousViewportEnd != viewportEnd
+                                    if (viewportResized && shouldFollowBeforeResize && totalCount > 0) {
                                         androidx.compose.runtime.withFrameNanos { }
                                         val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
-                                        if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
+                                        if (lastIndex >= 0) messageListState.scrollToItem(lastIndex)
+                                        wasAtBottom = true
+                                    } else {
+                                        wasAtBottom = atBottomNow
                                     }
+                                    previousViewportEnd = viewportEnd
+                                    shouldFollowBeforeResize = wasAtBottom
                                 }
                         }'''
 if old in s:
