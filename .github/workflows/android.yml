@@ -9,6 +9,7 @@ on:
       - main
       - fix/home-bottom-navigation-order
       - fix/call-screen-and-universal-chat-scroll
+      - fix/messenger-instant-delivery-read-state
   pull_request:
     branches:
       - main
