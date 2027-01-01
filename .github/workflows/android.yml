@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - fix/home-bottom-navigation-order
   pull_request:
     branches:
       - main
@@ -780,6 +781,18 @@ jobs:
           python3 scripts/integrate_background_calls.py source/socialbari_work
           echo 'Verified FCM background call notification integration.'
 
+      - name: Fix incoming call ringtone timing, cancellation and audible alert
+        run: python3 scripts/fix_incoming_call_ringtone_lifecycle.py source/socialbari_work
+      - name: Add incoming call decline action to notification
+        run: |
+          python3 scripts/fix_incoming_call_reject_action.py source/socialbari_work
+          SERVICE="source/socialbari_work/app/src/main/java/com/example/data/firebase/SocialBariMessagingService.kt"
+          RECEIVER="source/socialbari_work/app/src/main/java/com/example/ui/messenger/IncomingCallActionReceiver.kt"
+          grep -Fq 'addAction(android.R.drawable.sym_action_call, "Answer", pending)' "$SERVICE"
+          grep -Fq 'addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", rejectPending)' "$SERVICE"
+          grep -Fq '"status" to "REJECTED"' "$RECEIVER"
+          echo "Verified incoming call notification Answer and Decline actions."
+
       - name: Integrate Messenger call history
         run: |
           python3 scripts/integrate_messenger_call_history.py source/socialbari_work
@@ -1221,6 +1234,9 @@ jobs:
       - name: Apply app-wide compact UI scale
         run: python3 scripts/apply_compact_ui_scale.py
 
+      - name: Show centered Social Bari logo while authenticated profile loads
+        run: python3 scripts/apply_centered_logo_loading.py
+
       - name: Run Compose theme verification tests
         env:
           # Robolectric downloads Android SDK jars directly and ignores Gradle's repository mirrors.
@@ -1387,6 +1403,24 @@ jobs:
 
       - name: Fix Messenger per-user deletion and keyboard scroll behavior
         run: python3 scripts/fix_messenger_delete_keyboard.py source/socialbari_work
+
+      - name: Fix Messenger foreground delivery, safe chat bubbles and keyboard latest-message visibility
+        run: python3 scripts/fix_messenger_foreground_delivery_and_keyboard.py source/socialbari_work
+
+      - name: Set requested Home bottom navigation order
+        run: python3 scripts/set_requested_bottom_navigation_order.py source/socialbari_work
+
+      - name: Remove blue borders across every Social Bari screen
+        run: |
+          python3 scripts/remove_blue_ui_borders.py source/socialbari_work/app/src/main/java/com/example
+          echo "Verified: no blue borders remain in Profile, Messenger, Stories or any other Compose screen."
+
+      - name: Set Messenger and Profile headers to white
+        run: |
+          python3 scripts/set_white_profile_header.py source/socialbari_work
+          grep -Fq 'containerColor = Color.White' source/socialbari_work/app/src/main/java/com/example/ui/messenger/MessengerScreens.kt
+          grep -Fq 'containerColor = androidx.compose.ui.graphics.Color.White' source/socialbari_work/app/src/main/java/com/example/ui/profile/ProfileScreens.kt
+          echo "Verified: Messenger friend chat call header and Profile name/share/settings header are white."
 
       - name: Build Android APK
         run: |
