@@ -1411,6 +1411,9 @@ jobs:
       - name: Fix Messenger foreground delivery, safe chat bubbles and keyboard latest-message visibility
         run: python3 scripts/fix_messenger_foreground_delivery_and_keyboard.py source/socialbari_work
 
+      - name: Fix Messenger instant message delivery and Read-state race
+        run: python3 scripts/fix_messenger_instant_delivery_read_state.py source/socialbari_work
+
       - name: Set requested Home bottom navigation order
         run: python3 scripts/set_requested_bottom_navigation_order.py source/socialbari_work
 
