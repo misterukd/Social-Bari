@@ -174,22 +174,23 @@ new_read = '''    suspend fun markConversationRead(conversation: Conversation, m
 
         // Clear the inbox Unread marker first, in its own write. It must not be
         // coupled to the number of message receipt writes in this conversation.
-        // Always issue arrayRemove while the thread is open. Do not trust the
-        // inbox snapshot's cached unreadUserIds list: it may be stale or may have
-        // arrived before the message listener. arrayRemove is idempotent and
-        // safely clears only this signed-in participant's marker.
-        try {
-            db.collection("conversations").document(conversation.id).update(
-                mapOf(
-                    "unreadUserIds" to FieldValue.arrayRemove(uid),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, conversationPath)
-            android.util.Log.e("SocialBariMessenger", "Failed to clear conversation Unread state: $conversationPath", e)
+        // The combined conversation/message listener may emit repeatedly. Only
+        // write when this snapshot still contains the signed-in user's Unread marker;
+        // otherwise updatedAt would trigger another snapshot and create a write loop.
+        if (uid in conversation.unreadUserIds) {
+            try {
+                db.collection("conversations").document(conversation.id).update(
+                    mapOf(
+                        "unreadUserIds" to FieldValue.arrayRemove(uid),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.UPDATE, conversationPath)
+                android.util.Log.e("SocialBariMessenger", "Failed to clear conversation Unread state: $conversationPath", e)
+            }
         }
 
         val receiptsEnabled = try {
