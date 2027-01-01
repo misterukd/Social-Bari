@@ -185,6 +185,7 @@ new_read = '''    suspend fun markConversationRead(conversation: Conversation, m
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
+                android.util.Log.i("SocialBariMessenger", "Cleared conversation Unread marker: $conversationPath")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
