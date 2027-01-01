@@ -98,6 +98,44 @@ if "import kotlinx.coroutines.flow.distinctUntilChanged" not in s:
         raise SystemExit("Coroutine launch import anchor missing")
     s = s.replace(anchor, anchor + "import kotlinx.coroutines.flow.distinctUntilChanged\n", 1)
 s = s.replace("    val messengerImeBottom = WindowInsets.ime.getBottom(LocalDensity.current)\n", "")
+# Replace the earlier bottom-only observer with one stable viewport/count observer.
+old_observer = '''    var wasAtBottom by remember { mutableStateOf(true) }
+    LaunchedEffect(messageListState) {
+        snapshotFlow {
+            val info = messageListState.layoutInfo
+            info.totalItemsCount == 0 || (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - 2
+        }.collect { wasAtBottom = it }
+    }'''
+new_observer = '''    var wasAtBottom by remember { mutableStateOf(true) }
+    LaunchedEffect(messageListState) {
+        var previousViewportEnd: Int? = null
+        var previousTotalCount: Int? = null
+        snapshotFlow {
+            val info = messageListState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val atBottom = info.totalItemsCount == 0 || lastVisible >= info.totalItemsCount - 2
+            Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)
+        }.distinctUntilChanged()
+            .collect { (viewportEnd, totalCount, atBottomNow) ->
+                val viewportChanged = previousViewportEnd != null && previousViewportEnd != viewportEnd
+                val itemCountChanged = previousTotalCount != null && previousTotalCount != totalCount
+                // Follow new messages and keyboard resize only if the user was already at the bottom.
+                if (wasAtBottom && (viewportChanged || itemCountChanged) && totalCount > 0) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
+                    if (lastIndex >= 0) messageListState.scrollToItem(lastIndex)
+                    wasAtBottom = true
+                } else {
+                    wasAtBottom = atBottomNow
+                }
+                previousViewportEnd = viewportEnd
+                previousTotalCount = totalCount
+            }
+    }'''
+if old_observer in s:
+    s = s.replace(old_observer, new_observer, 1)
+elif new_observer not in s:
+    raise SystemExit("Stable Messenger viewport observer anchor missing")
 old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size) {
                             if (wasAtBottom) {
                                 val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
@@ -111,52 +149,7 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                 if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
                             }
                         }
-                        LaunchedEffect(messageListState) {
-                            // Observe both the viewport and bottom position in one stream. When
-                            // the keyboard resizes the list, preserve the pre-resize bottom state;
-                            // do not let the shortened viewport incorrectly mark the user as scrolled up.
-                            var previousViewportEnd: Int? = null
-                            var previousTotalCount: Int? = null
-                            var shouldFollowBeforeResize = true
-                            var largestViewportEnd = 0
-                            snapshotFlow {
-                                val info = messageListState.layoutInfo
-                                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                                val atBottom = info.totalItemsCount == 0 || lastVisible >= info.totalItemsCount - 2
-                                Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)
-                            }.distinctUntilChanged()
-                                .collect { (viewportEnd, totalCount, atBottomNow) ->
-                                    if (viewportEnd > largestViewportEnd) largestViewportEnd = viewportEnd
-                                    // A keyboard reduces the available LazyColumn viewport. Detect
-                                    // that reduction from the device's own measured layout instead
-                                    // of relying on OEM-specific IME inset reporting.
-                                    val keyboardLikelyOpen = largestViewportEnd > 0 &&
-                                        viewportEnd < largestViewportEnd - 120
-                                    val viewportResized = previousViewportEnd != null &&
-                                        previousViewportEnd != viewportEnd
-                                    val itemCountIncreased = previousTotalCount != null &&
-                                        totalCount > previousTotalCount!!
-                                    // Keep the newest item aligned when the viewport changes in either
-                                    // direction. In particular, keyboard dismissal expands the viewport;
-                                    // that transition must also restore the latest message on screen.
-                                    // keyboardLikelyOpen remains a fallback for OEMs whose viewport
-                                    // reports a delayed or partial resize.
-                                    val shouldScrollToLatest =
-                                        (viewportResized && (shouldFollowBeforeResize || keyboardLikelyOpen)) ||
-                                        (itemCountIncreased && (shouldFollowBeforeResize || keyboardLikelyOpen))
-                                    if (shouldScrollToLatest && totalCount > 0) {
-                                        androidx.compose.runtime.withFrameNanos { }
-                                        val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
-                                        if (lastIndex >= 0) messageListState.scrollToItem(lastIndex)
-                                        wasAtBottom = true
-                                    } else {
-                                        wasAtBottom = atBottomNow
-                                    }
-                                    previousViewportEnd = viewportEnd
-                                    previousTotalCount = totalCount
-                                    shouldFollowBeforeResize = wasAtBottom || keyboardLikelyOpen
-                                }
-                        }'''
+                        // Latest-item alignment is handled by the stable viewport observer above.'
 if old in s:
     s = s.replace(old, new, 1)
 elif "snapshotFlow { messageListState.layoutInfo.viewportEndOffset }" not in s:
@@ -208,10 +201,9 @@ checks = [
     (screen, 'call.get("hiddenFor") as? List<*>'),
     (screen, 'snapshotFlow {'),
     (screen, 'Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)'),
-    (screen, 'shouldFollowBeforeResize'),
-    (screen, 'val itemCountIncreased = previousTotalCount != null'),
-    (screen, 'val keyboardLikelyOpen = largestViewportEnd > 0'),
-    (screen, 'viewportResized && (shouldFollowBeforeResize || keyboardLikelyOpen)'),
+    (screen, 'val viewportChanged = previousViewportEnd != null'),
+    (screen, 'val itemCountChanged = previousTotalCount != null'),
+    (screen, 'if (wasAtBottom && (viewportChanged || itemCountChanged) && totalCount > 0)'),
     (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
