@@ -81,10 +81,10 @@ new_start = '''    override fun onStartCommand(intent: Intent?, flags: Int, star
         val incomingPhoto = intent?.getStringExtra("photoUrl").orEmpty()
         if (incomingId.isNotBlank() && Settings.canDrawOverlays(this)) {
             if (intent?.getBooleanExtra("showMessagePreview", false) == true) {
+                val count = intent.getIntExtra("unreadCount", ChatHeadOverlayController.unreadCount(this, incomingId))
                 conversationId = incomingId
                 conversationTitle = incomingTitle
                 photoUrl = incomingPhoto
-                val count = intent.getIntExtra("unreadCount", ChatHeadOverlayController.unreadCount(this, incomingId))
                 updateUnreadBadge(incomingId, count)
                 // Create/update the persistent bubble first; the preview is an additional five-second card.
                 showBubble()
