@@ -116,6 +116,7 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                             // the keyboard resizes the list, preserve the pre-resize bottom state;
                             // do not let the shortened viewport incorrectly mark the user as scrolled up.
                             var previousViewportEnd: Int? = null
+                            var previousTotalCount: Int? = null
                             var shouldFollowBeforeResize = true
                             snapshotFlow {
                                 val info = messageListState.layoutInfo
@@ -126,7 +127,14 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                 .collect { (viewportEnd, totalCount, atBottomNow) ->
                                     val viewportResized = previousViewportEnd != null &&
                                         previousViewportEnd != viewportEnd
-                                    if (viewportResized && shouldFollowBeforeResize && totalCount > 0) {
+                                    // A newly received message increases totalItemsCount before
+                                    // the LazyColumn has scrolled. Preserve the previous bottom
+                                    // state instead of misclassifying that new last item as a
+                                    // manual scroll-up by the user.
+                                    val itemCountIncreased = previousTotalCount != null &&
+                                        totalCount > previousTotalCount!!
+                                    if ((viewportResized || itemCountIncreased) &&
+                                        shouldFollowBeforeResize && totalCount > 0) {
                                         androidx.compose.runtime.withFrameNanos { }
                                         val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
                                         if (lastIndex >= 0) messageListState.scrollToItem(lastIndex)
@@ -135,6 +143,7 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                         wasAtBottom = atBottomNow
                                     }
                                     previousViewportEnd = viewportEnd
+                                    previousTotalCount = totalCount
                                     shouldFollowBeforeResize = wasAtBottom
                                 }
                         }'''
@@ -190,6 +199,7 @@ checks = [
     (screen, 'snapshotFlow {'),
     (screen, 'Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)'),
     (screen, 'shouldFollowBeforeResize'),
+    (screen, 'val itemCountIncreased = previousTotalCount != null'),
     (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
