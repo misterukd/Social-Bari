@@ -187,7 +187,9 @@ checks = [
     (screen, '.whereArrayContains("participantIds", deletingUid)'),
     (screen, 'batch.update(callDoc.reference, "hiddenFor", FieldValue.arrayUnion(deletingUid))'),
     (screen, 'call.get("hiddenFor") as? List<*>'),
-    (screen, 'snapshotFlow { messageListState.layoutInfo.viewportEndOffset }'),
+    (screen, 'snapshotFlow {'),
+    (screen, 'Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)'),
+    (screen, 'shouldFollowBeforeResize'),
     (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
