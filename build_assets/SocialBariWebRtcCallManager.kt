@@ -201,6 +201,12 @@ class SocialBariWebRtcCallManager(
 
     fun openIncomingCall(id: String, callerName: String, video: Boolean) {
         if (_state.value !is SocialBariCallState.Idle) return
+        // Start ringing immediately when the high-priority call push opens this screen;
+        // do not wait for the Firestore round-trip before alerting the callee.
+        callId = id
+        isVideoCall = video
+        _state.value = SocialBariCallState.Incoming(id, callerName, video)
+        startIncomingRingtone()
         db.collection("calls").document(id).get()
             .addOnSuccessListener { doc ->
                 val caller = doc.getString("callerId").orEmpty()
@@ -208,6 +214,7 @@ class SocialBariWebRtcCallManager(
                 if (!doc.exists() || doc.getString("calleeId") != uid ||
                     doc.getString("conversationId") != conversationId || caller.isBlank()
                 ) {
+                    stopRingbackTone()
                     fail("কলটি আর চালু নেই")
                     return@addOnSuccessListener
                 }
@@ -217,15 +224,15 @@ class SocialBariWebRtcCallManager(
                 // The caller may cancel before this device receives/opens the FCM call screen.
                 // Preserve that terminal state as a missed call instead of silently discarding it.
                 if (status == "MISSED") {
+                    stopRingbackTone()
                     _state.value = SocialBariCallState.Failed("মিসড কল")
                     return@addOnSuccessListener
                 }
                 if (status !in listOf("CALLING", "RINGING")) {
+                    stopRingbackTone()
                     fail("কলটি আর চালু নেই")
                     return@addOnSuccessListener
                 }
-                _state.value = SocialBariCallState.Incoming(id, callerName, video)
-                startIncomingRingtone()
                 callListener?.remove()
                 callListener = doc.reference.addSnapshotListener { updated, listenerError ->
                     if (listenerError != null || updated == null || !updated.exists()) return@addSnapshotListener
@@ -247,7 +254,10 @@ class SocialBariWebRtcCallManager(
                     ).addOnFailureListener { failFirebase("কলের রিংিং অবস্থা আপডেট", it) }
                 }
             }
-            .addOnFailureListener { failFirebase("ইনকামিং কল যাচাই", it) }
+            .addOnFailureListener {
+                stopRingbackTone()
+                failFirebase("ইনকামিং কল যাচাই", it)
+            }
     }
 
     fun startOutgoing(peerId: String, video: Boolean) {
