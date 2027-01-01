@@ -118,6 +118,7 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                             var previousViewportEnd: Int? = null
                             var previousTotalCount: Int? = null
                             var shouldFollowBeforeResize = true
+                            var largestViewportEnd = 0
                             snapshotFlow {
                                 val info = messageListState.layoutInfo
                                 val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -125,16 +126,22 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                 Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)
                             }.distinctUntilChanged()
                                 .collect { (viewportEnd, totalCount, atBottomNow) ->
+                                    if (viewportEnd > largestViewportEnd) largestViewportEnd = viewportEnd
+                                    // A keyboard reduces the available LazyColumn viewport. Detect
+                                    // that reduction from the device's own measured layout instead
+                                    // of relying on OEM-specific IME inset reporting.
+                                    val keyboardLikelyOpen = largestViewportEnd > 0 &&
+                                        viewportEnd < largestViewportEnd - 120
                                     val viewportResized = previousViewportEnd != null &&
                                         previousViewportEnd != viewportEnd
-                                    // A newly received message increases totalItemsCount before
-                                    // the LazyColumn has scrolled. Preserve the previous bottom
-                                    // state instead of misclassifying that new last item as a
-                                    // manual scroll-up by the user.
                                     val itemCountIncreased = previousTotalCount != null &&
                                         totalCount > previousTotalCount!!
-                                    if ((viewportResized || itemCountIncreased) &&
-                                        shouldFollowBeforeResize && totalCount > 0) {
+                                    // Always reveal the newest item when the keyboard is visible.
+                                    // This avoids different keyboard/window-inset behavior across phones.
+                                    val shouldScrollToLatest =
+                                        (viewportResized && keyboardLikelyOpen) ||
+                                        (itemCountIncreased && (shouldFollowBeforeResize || keyboardLikelyOpen))
+                                    if (shouldScrollToLatest && totalCount > 0) {
                                         androidx.compose.runtime.withFrameNanos { }
                                         val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
                                         if (lastIndex >= 0) messageListState.scrollToItem(lastIndex)
@@ -144,7 +151,7 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                     }
                                     previousViewportEnd = viewportEnd
                                     previousTotalCount = totalCount
-                                    shouldFollowBeforeResize = wasAtBottom
+                                    shouldFollowBeforeResize = wasAtBottom || keyboardLikelyOpen
                                 }
                         }'''
 if old in s:
@@ -200,6 +207,7 @@ checks = [
     (screen, 'Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)'),
     (screen, 'shouldFollowBeforeResize'),
     (screen, 'val itemCountIncreased = previousTotalCount != null'),
+    (screen, 'val keyboardLikelyOpen = largestViewportEnd > 0'),
     (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
