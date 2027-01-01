@@ -136,10 +136,13 @@ new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                         previousViewportEnd != viewportEnd
                                     val itemCountIncreased = previousTotalCount != null &&
                                         totalCount > previousTotalCount!!
-                                    // Always reveal the newest item when the keyboard is visible.
-                                    // This avoids different keyboard/window-inset behavior across phones.
+                                    // Keep the newest item aligned when the viewport changes in either
+                                    // direction. In particular, keyboard dismissal expands the viewport;
+                                    // that transition must also restore the latest message on screen.
+                                    // keyboardLikelyOpen remains a fallback for OEMs whose viewport
+                                    // reports a delayed or partial resize.
                                     val shouldScrollToLatest =
-                                        (viewportResized && keyboardLikelyOpen) ||
+                                        (viewportResized && (shouldFollowBeforeResize || keyboardLikelyOpen)) ||
                                         (itemCountIncreased && (shouldFollowBeforeResize || keyboardLikelyOpen))
                                     if (shouldScrollToLatest && totalCount > 0) {
                                         androidx.compose.runtime.withFrameNanos { }
@@ -208,6 +211,7 @@ checks = [
     (screen, 'shouldFollowBeforeResize'),
     (screen, 'val itemCountIncreased = previousTotalCount != null'),
     (screen, 'val keyboardLikelyOpen = largestViewportEnd > 0'),
+    (screen, 'viewportResized && (shouldFollowBeforeResize || keyboardLikelyOpen)'),
     (screen, 'androidx.compose.runtime.withFrameNanos { }'),
     (repo, 'conversations.filter { uid !in it.hiddenForIds }')
 ]
