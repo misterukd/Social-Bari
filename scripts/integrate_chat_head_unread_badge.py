@@ -84,10 +84,10 @@ new_start = '''    override fun onStartCommand(intent: Intent?, flags: Int, star
                 conversationId = incomingId
                 conversationTitle = incomingTitle
                 photoUrl = incomingPhoto
-                // Keep the persistent draggable chat head alive while the preview fades.
-                showBubble()
                 val count = intent.getIntExtra("unreadCount", ChatHeadOverlayController.unreadCount(this, incomingId))
                 updateUnreadBadge(incomingId, count)
+                // Create/update the persistent bubble first; the preview is an additional five-second card.
+                showBubble()
                 showMessagePreview(incomingId, incomingTitle, incomingPhoto, intent.getStringExtra("messagePreview").orEmpty())
             } else {
                 conversationId = incomingId
