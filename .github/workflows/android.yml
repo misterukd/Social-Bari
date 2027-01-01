@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - fix/home-bottom-navigation-order
   pull_request:
     branches:
       - main
