@@ -110,8 +110,9 @@ new_effect = """                        val keyboardInsetBottom = WindowInsets.i
                         }"""
 if old_effect in m:
     m = m.replace(old_effect, new_effect, 1)
-elif "snapshotFlow { messageListState.layoutInfo.viewportEndOffset }" in m:
-    # The preceding keyboard fix already installs a viewport-resize observer.
+elif ("Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)" in m
+      and "shouldFollowBeforeResize" in m):
+    # The preceding keyboard fix already installs the newer viewport-resize observer.
     # Keep that compatible implementation rather than injecting unavailable IME APIs.
     pass
 elif new_effect not in m:
@@ -121,5 +122,8 @@ screens.write_text(m, encoding="utf-8")
 assert "PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE" in service.read_text(encoding="utf-8")
 assert "Could not process incoming FCM message" in service.read_text(encoding="utf-8")
 assert "Floating preview unavailable" in service.read_text(encoding="utf-8")
-assert ("keyboardInsetBottom > 0" in screens.read_text(encoding="utf-8") or "snapshotFlow { messageListState.layoutInfo.viewportEndOffset }" in screens.read_text(encoding="utf-8"))
+screen_result = screens.read_text(encoding="utf-8")
+assert ("keyboardInsetBottom > 0" in screen_result or
+        ("Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)" in screen_result
+         and "shouldFollowBeforeResize" in screen_result))
 print("Verified: mutable bubble PendingIntent; guarded FCM/overlay failures; resolved FCM body preview; latest message scrolls above keyboard.")
