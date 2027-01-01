@@ -57,12 +57,18 @@ fun IncomingCallAccessGate() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val notificationsPermissionGranted = Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-    val notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-    val fullScreenAllowed = Build.VERSION.SDK_INT < 34 ||
-        context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    val notificationsPermissionGranted = remember(refresh, uid) {
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+    val notificationsEnabled = remember(refresh, uid) {
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    val fullScreenAllowed = remember(refresh, uid) {
+        Build.VERSION.SDK_INT < 34 ||
+            context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
