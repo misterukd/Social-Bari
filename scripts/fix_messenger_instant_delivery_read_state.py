@@ -229,13 +229,15 @@ new_read = '''    suspend fun markConversationRead(conversation: Conversation, m
     }
 
 '''
-if (old_read in r) {
-  r = r.replace(old_read, new_read, 1)
-} else if (!r.includes("pending.chunked(450)")) {
-  throw new Error("Existing markConversationRead implementation did not match; refusing unsafe replacement");
-}
-if (!r.includes("pending.chunked(450)") || !r.includes("Failed to clear conversation Unread state")) throw new Error("Read-state chunking verification failed");
+if old_read in r:
+    r = r.replace(old_read, new_read, 1)
+elif "pending.chunked(450)" not in r:
+    raise SystemExit("Existing markConversationRead implementation did not match; refusing unsafe replacement")
+if "pending.chunked(450)" not in r or "Failed to clear conversation Unread state" not in r:
+    raise SystemExit("Read-state chunking verification failed")
+
 repo.write_text(r, encoding="utf-8")
 vm.write_text(v, encoding="utf-8")
 print("PASS: Firestore message/preview updates do not wait for FCM push")
 print("PASS: combined conversation/message listeners reconcile Read on initial state and updates")
+print("PASS: conversation Unread marker is cleared independently and receipts are chunked")
