@@ -142,14 +142,7 @@ old = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.s
                                 if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
                             }
                         }'''
-new = '''                        LaunchedEffect(ui.data.size, inlineCallEvents.size) {
-                            if (wasAtBottom) {
-                                androidx.compose.runtime.withFrameNanos { }
-                                val lastIndex = messageListState.layoutInfo.totalItemsCount - 1
-                                if (lastIndex >= 0) messageListState.animateScrollToItem(lastIndex)
-                            }
-                        }
-                        // Latest-item alignment is handled by the stable viewport observer above.'
+new = '''                        // Latest-item alignment is handled by the stable viewport observer above.'''
 if old in s:
     s = s.replace(old, new, 1)
 elif "snapshotFlow { messageListState.layoutInfo.viewportEndOffset }" not in s:
