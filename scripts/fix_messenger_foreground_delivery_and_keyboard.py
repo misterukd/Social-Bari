@@ -111,9 +111,10 @@ new_effect = """                        val keyboardInsetBottom = WindowInsets.i
 if old_effect in m:
     m = m.replace(old_effect, new_effect, 1)
 elif ("Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)" in m
-      and "shouldFollowBeforeResize" in m):
-    # The preceding keyboard fix already installs the newer viewport-resize observer.
-    # Keep that compatible implementation rather than injecting unavailable IME APIs.
+      and "val viewportChanged = previousViewportEnd != null" in m
+      and "if (wasAtBottom && (viewportChanged || itemCountChanged) && totalCount > 0)" in m):
+    # The preceding keyboard fix installs the stable viewport/count observer.
+    # Keep it rather than injecting a second, competing IME scroll effect.
     pass
 elif new_effect not in m:
     raise SystemExit("Messenger message auto-scroll effect did not match")
@@ -125,5 +126,5 @@ assert "Floating preview unavailable" in service.read_text(encoding="utf-8")
 screen_result = screens.read_text(encoding="utf-8")
 assert ("keyboardInsetBottom > 0" in screen_result or
         ("Triple(info.viewportEndOffset, info.totalItemsCount, atBottom)" in screen_result
-         and "shouldFollowBeforeResize" in screen_result))
+         and "if (wasAtBottom && (viewportChanged || itemCountChanged) && totalCount > 0)" in screen_result))
 print("Verified: mutable bubble PendingIntent; guarded FCM/overlay failures; resolved FCM body preview; latest message scrolls above keyboard.")
