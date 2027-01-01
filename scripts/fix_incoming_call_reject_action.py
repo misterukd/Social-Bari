@@ -19,7 +19,7 @@ if old in s:
     if anchor not in s:
         raise SystemExit("Incoming call notification builder anchor missing")
     if "val rejectPending = PendingIntent.getBroadcast" not in s:
-        block = '''        val rejectIntent = Intent(this, IncomingCallActionReceiver::class.java).apply {
+        block = '''        val rejectIntent = Intent(this, com.example.ui.messenger.IncomingCallActionReceiver::class.java).apply {
             action = IncomingCallActionReceiver.ACTION_REJECT
             putExtra(IncomingCallActionReceiver.EXTRA_CALL_ID, callId)
         }
