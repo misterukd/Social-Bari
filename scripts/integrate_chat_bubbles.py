@@ -311,7 +311,7 @@ if old_intent in s:
 s = s.replace('''        val conversationId = data["conversationId"].orEmpty()
         val senderId = data["senderId"].orEmpty()
         if (Build.VERSION.SDK_INT >= 30''', '''        if (Build.VERSION.SDK_INT >= 30''', 1)
-for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'setAllowBubbles(true)', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
+for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'setAllowBubbles(true)', 'val avatarIcon: IconCompat? = null', 'setSuppressNotification(false)']:
     if needle not in s:
         raise SystemExit("Messaging service runtime fix missing: " + needle)
 service.write_text(s)
