@@ -6,6 +6,8 @@ import android.content.Context
 import android.util.Log
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.media.Ringtone
+import android.media.RingtoneManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,9 +120,32 @@ class SocialBariWebRtcCallManager(
     private var outgoingTimeout: Runnable? = null
     private var ringTone: ToneGenerator? = null
     private var ringToneTask: Runnable? = null
+    private var incomingRingtone: Ringtone? = null
 
     private fun startRingbackTone() = startLoopingTone(AudioManager.STREAM_VOICE_CALL)
-    private fun startIncomingRingtone() = startLoopingTone(AudioManager.STREAM_RING)
+
+    private fun startIncomingRingtone() {
+        stopIncomingRingtone()
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            if (uri != null) {
+                incomingRingtone = RingtoneManager.getRingtone(appContext, uri)?.also { ringtone ->
+                    ringtone.audioAttributes = android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    if (android.os.Build.VERSION.SDK_INT >= 28) ringtone.isLooping = true
+                    ringtone.play()
+                }
+            }
+        }.onFailure { Log.w(TAG, "Could not play incoming call ringtone", it) }
+    }
+
+    private fun stopIncomingRingtone() {
+        runCatching { incomingRingtone?.stop() }
+        incomingRingtone = null
+    }
 
     private fun startLoopingTone(stream: Int) {
         stopRingbackTone()
@@ -143,6 +168,7 @@ class SocialBariWebRtcCallManager(
         ringToneTask = null
         runCatching { ringTone?.stopTone(); ringTone?.release() }
         ringTone = null
+        stopIncomingRingtone()
     }
 
     fun listenForIncomingCalls() {
@@ -175,22 +201,52 @@ class SocialBariWebRtcCallManager(
 
     fun openIncomingCall(id: String, callerName: String, video: Boolean) {
         if (_state.value !is SocialBariCallState.Idle) return
+        // Start ringing immediately when the high-priority call push opens this screen;
+        // do not wait for the Firestore round-trip before alerting the callee.
+        callId = id
+        isVideoCall = video
+        _state.value = SocialBariCallState.Incoming(id, callerName, video)
+        startIncomingRingtone()
         db.collection("calls").document(id).get()
             .addOnSuccessListener { doc ->
                 val caller = doc.getString("callerId").orEmpty()
                 val status = doc.getString("status").orEmpty()
                 if (!doc.exists() || doc.getString("calleeId") != uid ||
-                    doc.getString("conversationId") != conversationId ||
-                    status !in listOf("CALLING", "RINGING") || caller.isBlank()
+                    doc.getString("conversationId") != conversationId || caller.isBlank()
                 ) {
+                    stopRingbackTone()
                     fail("কলটি আর চালু নেই")
                     return@addOnSuccessListener
                 }
                 callId = id
                 remoteUid = caller
                 isVideoCall = video
-                _state.value = SocialBariCallState.Incoming(id, callerName, video)
-                startIncomingRingtone()
+                // The caller may cancel before this device receives/opens the FCM call screen.
+                // Preserve that terminal state as a missed call instead of silently discarding it.
+                if (status == "MISSED") {
+                    stopRingbackTone()
+                    _state.value = SocialBariCallState.Failed("মিসড কল")
+                    return@addOnSuccessListener
+                }
+                if (status !in listOf("CALLING", "RINGING")) {
+                    stopRingbackTone()
+                    fail("কলটি আর চালু নেই")
+                    return@addOnSuccessListener
+                }
+                callListener?.remove()
+                callListener = doc.reference.addSnapshotListener { updated, listenerError ->
+                    if (listenerError != null || updated == null || !updated.exists()) return@addSnapshotListener
+                    when (updated.getString("status")) {
+                        "MISSED", "CANCELLED", "REJECTED", "ENDED" -> {
+                            stopRingbackTone()
+                            if (_state.value is SocialBariCallState.Incoming) {
+                                _state.value = if (updated.getString("status") == "MISSED")
+                                    SocialBariCallState.Failed("মিসড কল") else SocialBariCallState.Idle
+                            }
+                        }
+                        "ACCEPTED" -> stopRingbackTone()
+                    }
+                }
                 if (status == "CALLING") {
                     doc.reference.update(
                         "status", "RINGING",
@@ -198,7 +254,10 @@ class SocialBariWebRtcCallManager(
                     ).addOnFailureListener { failFirebase("কলের রিংিং অবস্থা আপডেট", it) }
                 }
             }
-            .addOnFailureListener { failFirebase("ইনকামিং কল যাচাই", it) }
+            .addOnFailureListener {
+                stopRingbackTone()
+                failFirebase("ইনকামিং কল যাচাই", it)
+            }
     }
 
     fun startOutgoing(peerId: String, video: Boolean) {
@@ -314,8 +373,10 @@ class SocialBariWebRtcCallManager(
         val id = callId
         if (id != null) {
             val duration = callStartedAtMs?.let { ((System.currentTimeMillis() - it) / 1000L).coerceAtLeast(0L) } ?: 0L
+            val current = _state.value
+            val terminalStatus = if (current is SocialBariCallState.Outgoing || current is SocialBariCallState.Ringing || current is SocialBariCallState.Connecting) "MISSED" else "ENDED"
             db.collection("calls").document(id).update(
-                mapOf("status" to "ENDED", "endedAt" to FieldValue.serverTimestamp(),
+                mapOf("status" to terminalStatus, "endedAt" to FieldValue.serverTimestamp(),
                     "durationSeconds" to duration, "updatedAt" to FieldValue.serverTimestamp())
             )
         }
@@ -462,7 +523,7 @@ class SocialBariWebRtcCallManager(
                 return@addSnapshotListener
             }
             when (doc.getString("status")) {
-                "REJECTED", "ENDED" -> {
+                "REJECTED", "ENDED", "MISSED", "CANCELLED" -> {
                     stopRingbackTone()
                     cancelNoAnswerTimeout()
                     cleanup()
@@ -552,9 +613,10 @@ class SocialBariWebRtcCallManager(
         val task = Runnable {
             if (callId == id && (_state.value is SocialBariCallState.Outgoing || _state.value is SocialBariCallState.Ringing)) {
                 db.collection("calls").document(id).update(
-                    mapOf("status" to "ENDED", "updatedAt" to FieldValue.serverTimestamp())
+                    mapOf("status" to "MISSED", "endedAt" to FieldValue.serverTimestamp(),
+                        "durationSeconds" to 0L, "updatedAt" to FieldValue.serverTimestamp())
                 )
-                fail("বন্ধু উত্তর দেননি। কলটি শেষ হয়েছে।")
+                fail("বন্ধু উত্তর দেননি। কলটি মিসড হয়েছে।")
             }
         }
         outgoingTimeout = task
@@ -617,7 +679,7 @@ class SocialBariWebRtcCallManager(
 
     fun close() {
         incomingListener?.remove(); incomingListener = null
-        if (_state.value !is SocialBariCallState.Idle) endCall() else cleanup()
+        if (_state.value is SocialBariCallState.Idle || _state.value is SocialBariCallState.Failed) cleanup() else endCall()
     }
 
     override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit

@@ -92,7 +92,11 @@ if "private fun showIncomingCallNotification" not in s:
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(NotificationChannel(
                 CALL_CHANNEL_ID, "Incoming calls", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Voice and video call alerts"; lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC })
+            ).apply {
+                description = "Voice and video call alerts"
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setSound(null, null)
+            })
         }
         val intent = Intent(this, IncomingCallActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -115,7 +119,7 @@ if "private fun showIncomingCallNotification" not in s:
 """
     if old not in s: raise SystemExit("Expected FCM handler not found")
     s = s.replace(old, new, 1)
-    s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts"\n        private const val CALL_CHANNEL_ID = "socialbari_incoming_calls"')
+    s = s.replace('private const val CHANNEL_ID = "socialbari_alerts"', 'private const val CHANNEL_ID = "socialbari_alerts"\n        private const val CALL_CHANNEL_ID = "socialbari_incoming_calls_v2"')
     service.write_text(s)
 
 # Dedicated activity lets a user answer when the Messenger UI is not open.
@@ -136,7 +140,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -165,6 +174,35 @@ class IncomingCallActivity : ComponentActivity() {
         setContent {
             val manager = remember(callId, uid) { SocialBariWebRtcCallManager(applicationContext, db, conversationId, uid) }
             val state by manager.state.collectAsStateWithLifecycle()
+            var callWasVisible by remember { mutableStateOf(false) }
+            LaunchedEffect(state) {
+                if (state is SocialBariCallState.Incoming || state is SocialBariCallState.Connecting ||
+                    state is SocialBariCallState.Active) callWasVisible = true
+                val isMissedCall = state is SocialBariCallState.Failed &&
+                    (state as SocialBariCallState.Failed).message.contains("মিসড")
+                if ((callWasVisible && (state is SocialBariCallState.Idle || state is SocialBariCallState.Failed)) ||
+                    isMissedCall) {
+                    val notifications = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                    notifications.cancel(callId.hashCode())
+                    if (state is SocialBariCallState.Failed && (state as SocialBariCallState.Failed).message.contains("মিসড")) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            notifications.createNotificationChannel(android.app.NotificationChannel(
+                                "socialbari_missed_calls", "Missed calls", android.app.NotificationManager.IMPORTANCE_DEFAULT
+                            ))
+                        }
+                        val missed = androidx.core.app.NotificationCompat.Builder(this@IncomingCallActivity, "socialbari_missed_calls")
+                            .setSmallIcon(com.example.R.mipmap.ic_launcher)
+                            .setContentTitle("Missed call")
+                            .setContentText("Missed call from " + (intent.getStringExtra(EXTRA_CALLER_NAME) ?: "Social-Bari user"))
+                            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_MISSED_CALL)
+                            .setAutoCancel(true)
+                            .build()
+                        notifications.notify(callId.hashCode(), missed)
+                        delay(1800)
+                    }
+                    finish()
+                }
+            }
             val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
                 val audio = result[Manifest.permission.RECORD_AUDIO] == true || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 val video = intent.getBooleanExtra(EXTRA_VIDEO, false)

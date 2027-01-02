@@ -116,10 +116,10 @@ old_header = """            TopAppBar(
             )"""
 new_header = """            TopAppBar(
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0866FF),
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White
+                    containerColor = Color.White,
+                    titleContentColor = Color(0xFF1C1B1F),
+                    navigationIconContentColor = Color(0xFF1C1B1F),
+                    actionIconContentColor = Color(0xFF1C1B1F)
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -131,7 +131,7 @@ new_header = """            TopAppBar(
                         }
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(threadTitle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                Text(threadTitle, color = Color(0xFF1C1B1F), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                                 if (conv?.type == "DIRECT" && peerId != null) com.example.ui.components.VerifiedBadge(userId = peerId)
                             }
                             Text(
@@ -140,7 +140,7 @@ new_header = """            TopAppBar(
                                     conv?.type == "DIRECT" && peer?.onlineVisible == true -> "Active now"
                                     else -> " "
                                 },
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = Color(0xFF65656B),
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
@@ -148,20 +148,20 @@ new_header = """            TopAppBar(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back), tint = Color(0xFF1C1B1F))
                     }
                 },
                 actions = {
                     if (conv?.type == "DIRECT" && peerId != null) {
                         IconButton(onClick = { requestCall(false, peerId) }) {
-                            Icon(Icons.Rounded.Call, contentDescription = "Audio call", tint = Color.White)
+                            Icon(Icons.Rounded.Call, contentDescription = "Audio call", tint = Color(0xFF1C1B1F))
                         }
                         IconButton(onClick = { requestCall(true, peerId) }) {
-                            Icon(Icons.Rounded.Videocam, contentDescription = "Video call", tint = Color.White)
+                            Icon(Icons.Rounded.Videocam, contentDescription = "Video call", tint = Color(0xFF1C1B1F))
                         }
                     }
                     if (conv?.type == "GROUP") IconButton(onClick = { showGroupInfoDialog = true }) {
-                        Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.chat_group_info), tint = Color.White)
+                        Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.chat_group_info), tint = Color(0xFF1C1B1F))
                     }
                 }
             )"""

@@ -159,8 +159,10 @@ if "BubbleMetadata" not in s:
                 putExtra("conversationId", conversationId)
                 putExtra("senderId", senderId)
             }
+            // Android requires bubble PendingIntents to be mutable so System UI can attach bubble metadata.
+            // The target is an explicit in-app Activity and the destination extras are set above.
             val bubblePending = PendingIntent.getActivity(this, shortcutId.hashCode(), bubbleIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
             val person = Person.Builder().setName(title).setImportant(true).build()
             val shortcut = ShortcutInfo.Builder(this, shortcutId)
                 .setShortLabel(title.take(30))
@@ -265,7 +267,9 @@ if 'val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["av
             val shortcut = ShortcutInfo.Builder(this, shortcutId)
                 .setShortLabel(title.take(30))
                 .setLongLabel(title.take(60))
-                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))''', '''            val avatarIcon = runBlocking(Dispatchers.IO) { loadBubbleAvatarIcon(data["avatarUrl"].orEmpty()) }
+                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))''', '''            // Do not block the FCM callback on a remote avatar download; show the alert and chat bubble immediately.
+            // The floating overlay loads the sender photo independently after it is displayed.
+            val avatarIcon: IconCompat? = null
             val person = Person.Builder().setName(title)
                 .setIcon(avatarIcon?.toIcon() ?: Icon.createWithResource(this, R.mipmap.ic_launcher))
                 .setImportant(true).build()
@@ -309,7 +313,7 @@ if old_intent in s:
 s = s.replace('''        val conversationId = data["conversationId"].orEmpty()
         val senderId = data["senderId"].orEmpty()
         if (Build.VERSION.SDK_INT >= 30''', '''        if (Build.VERSION.SDK_INT >= 30''', 1)
-for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'setAllowBubbles(true)', 'loadBubbleAvatarIcon', 'avatarUrl', 'setSuppressNotification(false)']:
+for needle in ['socialbari_alerts_v3', 'setSound(', 'DEFAULT_NOTIFICATION_URI', 'setAllowBubbles(true)', 'val avatarIcon: IconCompat? = null', 'setSuppressNotification(false)']:
     if needle not in s:
         raise SystemExit("Messaging service runtime fix missing: " + needle)
 service.write_text(s)
