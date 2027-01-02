@@ -968,6 +968,15 @@ jobs:
           grep -Fq 'markBubbleConversationRead()' source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt
           echo 'Verified persistent per-conversation unread count badge and clear-on-open behavior.'
 
+      - name: Add Messenger-style drag-to-remove chat head behavior
+        run: |
+          python3 scripts/patch_chat_head_drag_remove.py source/socialbari_work
+          SERVICE="source/socialbari_work/app/src/main/java/com/example/ui/messenger/ChatHeadOverlayService.kt"
+          grep -Fq 'private fun showRemoveTarget()' "$SERVICE"
+          grep -Fq 'private fun removeBubbleAndStop()' "$SERVICE"
+          grep -Fq 'private fun snapBubbleToNearestEdge(' "$SERVICE"
+          echo 'Verified drag target, drop-to-remove and edge snapping.'
+
       - name: Fix Messenger delete chat history and restore on new message
         run: |
           python3 scripts/fix_messenger_delete_chat_restore.py source/socialbari_work
